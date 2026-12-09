@@ -203,9 +203,12 @@ date: 2026-12-04
 
 ### Obsidian
 
-- 把 **`.cairn/` 目录本身**作为 vault 打开。项目根作为 vault 时，Obsidian 预期不会索引 `.cairn/` 这种点开头的目录（本轮未启动 Obsidian 实测）。
-- frontmatter 的 `aliases` 是 Obsidian 的标准属性，可直接搜索；关系块里的相对链接会进入关系图谱。
-- 自动 id 会作为文件名显示在图中；需要可读名字时用 `--id exp-sourcemap-off`。
+详细步骤见 **[中文使用说明 · Obsidian](docs/USAGE.zh-CN.md#obsidian两种拓扑视图)** / **[English · Obsidian](docs/USAGE.en.md#obsidian-two-topology-views)**。
+
+- **关系图谱**：把 **`.cairn/` 目录本身**作为 vault → Graph view；边来自节点末尾 `<!-- cairn:relations -->` 里的相对 Markdown 链接。
+- **Mermaid 拓扑**：`cairn render --direction <方向> --out .cairn/cache-graph.md`（或 `docs/…`），在 Obsidian 预览该文件即可。
+- `aliases` 可搜索；图谱上常见自动 id 文件名，可读 id 用 `--id`。
+- 项目根当 vault 时，点开头 `.cairn/` 可能不进索引——优先单独开 `.cairn` vault（M0 未做 Obsidian GUI 实测）。
 
 ### Gitea / GitHub / VS Code
 

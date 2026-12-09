@@ -148,18 +148,81 @@ cairn doctor                # 悬空引用、定案缺证据、重复卡点
 
 数据即 Markdown，兼容主流工具：
 
-### Obsidian
+### Obsidian：两种拓扑视图
 
-1. **把 `.cairn/` 目录本身**设为 vault（不要只开项目根，否则点开头的目录可能不进索引）。
-2. 打开任意 `nodes/*.md`：关系块是相对链接，可在关系图谱里看到边。
-3. `aliases` 在 frontmatter 里，Obsidian 原生支持搜索。
+cairn 不把数据复制进你的个人知识库；在 Obsidian 里看拓扑有两种常用方式，可单独用也可同时用。
 
-> 仓库内 M0 对 Obsidian 的**图形界面尚未实测**；若链接不进图谱，见 [ADR 0006](decisions/0006-gui-compatibility.md) 的改判条件。
+| 方式 | 看什么 | 适合 |
+|---|---|---|
+| **关系图谱**（Graph view） | 每个节点一篇笔记，边 = 正文末尾的 Markdown 相对链接 | 日常点开实验/卡点、沿边走、搜 `aliases` |
+| **Mermaid 预览** | `cairn render --out` 生成的 flowchart 快照 | 汇报、截图、只看某条方向/某个卡点 |
+
+#### A. 关系图谱（可交互拓扑）
+
+1. 启动 Obsidian → **打开文件夹作为仓库**（Open folder as vault）。
+2. 选择研究项目里的 **`.cairn` 目录**（路径形如 `…/your-project/.cairn`）。
+   - **不要**只把「项目根」当 vault 再等 `.cairn` 出现：点开头目录在「父 vault」里有时**不会被索引**，图谱里会几乎没有边。
+   - 真相源就是 Git 里的 `.cairn/`，单独开这个小 vault 即可。
+3. 等待索引完成后，打开左侧 **关系图谱**（或命令面板：`Graph view`）。
+   - **全局图谱**：整张探索网（`nodes/` 下所有笔记 + 链接）。
+   - **局部图谱**：打开任意 `nodes/exp-….md`，右侧/local graph 只看该节点邻居一圈。
+4. 笔记正文末尾有程序维护的关系块（保存节点后自动生成），例如：
+   ```markdown
+   <!-- cairn:relations -->
+   - 属于方向: [dir-cache](dir-cache.md)
+   - 撞到卡点: [blk-ci-quota](blk-ci-quota.md)
+   <!-- /cairn:relations -->
+   ```
+   在笔记里点击 `[dir-cache](dir-cache.md)` 会跳转；图谱里相同链接会显示为**边**。
+5. **搜索**：frontmatter 的 `aliases` 是 Obsidian 标准字段，可用快速切换/搜索命中别名。
+6. **图上显示名**：文件名多为自动 id（`exp-261204-01-a1b2`）；人类可读标题在 frontmatter `title` 与正文 `#` 标题。若希望文件名在图谱上更好认，记录时用 `--id exp-sourcemap-off`。
+
+**图谱里边很少或为空时**，按顺序检查：
+
+- vault 根目录是否就是包含 `nodes/` 的那一层（`.cairn/`）；
+- **设置 → 文件与链接**：勿只认 wikilink 而忽略普通 Markdown 链接；
+- 节点是否至少用 CLI 保存过一次（旧手写文件可能只有 frontmatter、没有关系块链接）；
+- 多根只读并集若链到 vault 外的 `../`，Obsidian 不会画那些边（见 ADR 0006）。
+
+> M0 **未在 Obsidian GUI 内逐条实测**；若相对 `[id](id.md)` 仍不进图谱，见 [ADR 0006](decisions/0006-gui-compatibility.md) 改判条件（例如未来的 `--wikilinks` 或 vault 镜像导出）。
+
+#### B. Mermaid 拓扑图（预览）
+
+1. 在**项目根**（有 `.cairn/` 的上一级）执行导出（路径按你的 vault 调整）：
+   ```bash
+   # vault 就是 .cairn/ 时，把图写在 vault 内便于侧边栏打开
+   cairn render --out .cairn/trail-graph.md
+   cairn render --direction dir-cache --out .cairn/cache-graph.md
+   cairn render --blocker blk-ci-quota --out .cairn/quota-graph.md
+
+   # vault 是整个项目根时，写到仓库内任意 md 即可
+   cairn render --direction dir-cache --out docs/cairn-cache.md
+   ```
+2. 在 Obsidian 中打开该 `.md` 文件，切换到 **阅读/预览**（Live preview 或 Reading view）。
+3. 文件内含 ` ```mermaid ` 代码块与图例；Obsidian 内置 Mermaid 会渲染为带颜色的 flowchart（方向 / 假设 / 实验 / 卡点 / 结论）。
+4. **数据更新后**需重新执行 `cairn render --out …` 覆盖文件；这是快照，不会自动随 `log` 刷新。
+
+全库节点很多时，优先 `--direction` 或 `--blocker` 子图，避免一张图过密。
+
+#### C. 用本仓库快速试
+
+```bash
+cd /path/to/cairn
+bun src/cli.ts --root test/fixtures/neutral \
+  render --direction dir-cache --out test/fixtures/neutral/.cairn/cache-graph.md
+```
+
+Obsidian 打开文件夹：`test/fixtures/neutral/.cairn` → 预览 `cache-graph.md`，并打开 Graph 查看 `nodes/` 链接网。
+
+#### D. 与主知识库并存
+
+- **推荐**：`.cairn/` 单独一个小 vault；主 Obsidian 库保持只读引用（不要复制 `nodes/` 当真相源）。
+- **折中**：主 vault = 项目根，只在 `docs/` 放 `render` 出的只读 Mermaid 页，日常仍用 CLI / Graph 小 vault 查节点。
 
 ### Gitea / GitHub / VS Code
 
 - 直接浏览仓库里的 `.cairn/nodes/*.md`。
-- 或导出带 Mermaid 的 Markdown：
+- 或导出带 Mermaid 的 Markdown（Obsidian 同样适用）：
 
 ```bash
 cairn render --out docs/trail.md

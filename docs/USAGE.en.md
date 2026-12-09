@@ -143,18 +143,81 @@ On save, cairn appends a **relations block** (do not edit by hand):
 
 ## 4. View in popular GUIs (no custom app)
 
-### Obsidian
+### Obsidian: two topology views
 
-1. Open **the `.cairn/` folder itself** as a vault.
-2. Relation links at the bottom of each note show up in the graph.
-3. `aliases` in frontmatter work with Obsidian search.
+cairn does not copy trail data into your personal vault. In Obsidian you typically use **one or both** of the following.
 
-> In-repo validation used Mermaid 11 in Chromium; **Obsidian GUI was not live-tested** in M0. See [ADR 0006](decisions/0006-gui-compatibility.md) if links do not appear in the graph.
+| Mode | What you see | Best for |
+|---|---|---|
+| **Graph view** | One note per node; edges = relative Markdown links in the relations block | Click through experiments/blockers, local neighborhood, `aliases` search |
+| **Mermaid preview** | Flowchart snapshot from `cairn render --out` | Reports, screenshots, one direction or blocker at a time |
+
+#### A. Graph view (interactive topology)
+
+1. Obsidian → **Open folder as vault**.
+2. Select the **`.cairn` folder** inside your research repo (`…/your-project/.cairn`).
+   - Avoid using only the **project root** as vault and hoping `.cairn` gets indexed — hidden folders are often skipped, so the graph can look empty.
+   - The Git-tracked `.cairn/` is the source of truth; a dedicated small vault is enough.
+3. After indexing, open **Graph view** (command palette: `Graph view`).
+   - **Global graph**: entire trail under `nodes/`.
+   - **Local graph**: open any `nodes/exp-….md` to see one hop of neighbors.
+4. Each saved note ends with a machine-maintained block, for example:
+   ```markdown
+   <!-- cairn:relations -->
+   - 属于方向: [dir-cache](dir-cache.md)
+   - 撞到卡点: [blk-ci-quota](blk-ci-quota.md)
+   <!-- /cairn:relations -->
+   ```
+   (Relation labels may be localized; links stay `[id](id.md)`.) Clicks navigate; the graph draws the same links as edges.
+5. Search **`aliases`** in YAML frontmatter like any Obsidian property.
+6. **Labels on the graph** often show file ids (`exp-261204-01-a1b2`); human titles live in `title` and the `#` heading. Use `--id exp-sourcemap-off` when recording for cleaner filenames.
+
+**If the graph has few or no edges**, check:
+
+- Vault root is exactly the folder that contains `nodes/` (`.cairn/`);
+- **Settings → Files & Links**: do not restrict links to wikilinks only;
+- Nodes were saved at least once via CLI so relations blocks exist;
+- Cross-root `../` links outside the vault are omitted (see ADR 0006).
+
+> M0 validated Mermaid in Chromium but **did not live-test Obsidian GUI**. If `[id](id.md)` links do not appear in the graph, see [ADR 0006](decisions/0006-gui-compatibility.md) (future `--wikilinks` or vault mirror export).
+
+#### B. Mermaid topology (preview)
+
+1. From the **project root** (parent of `.cairn/`):
+   ```bash
+   # When vault IS .cairn/, write graphs inside it
+   cairn render --out .cairn/trail-graph.md
+   cairn render --direction dir-cache --out .cairn/cache-graph.md
+   cairn render --blocker blk-ci-quota --out .cairn/quota-graph.md
+
+   # When vault is the whole repo
+   cairn render --direction dir-cache --out docs/cairn-cache.md
+   ```
+2. Open the `.md` file in Obsidian and switch to **Reading / Live preview**.
+3. The fenced `mermaid` block renders as a colored flowchart (direction / hypothesis / experiment / blocker / finding).
+4. Re-run `cairn render --out …` after data changes; the file is a snapshot, not live-linked to `log`.
+
+Prefer `--direction` or `--blocker` when the full graph is too dense.
+
+#### C. Quick try (this repo)
+
+```bash
+cd /path/to/cairn
+bun src/cli.ts --root test/fixtures/neutral \
+  render --direction dir-cache --out test/fixtures/neutral/.cairn/cache-graph.md
+```
+
+Open vault: `test/fixtures/neutral/.cairn` → preview `cache-graph.md` and Graph view on `nodes/`.
+
+#### D. Alongside a main vault
+
+- **Recommended**: separate small vault for `.cairn/`; do not duplicate `nodes/` into a personal knowledge base.
+- **Compromise**: main vault = project root; keep read-only Mermaid pages under `docs/`; use CLI or the `.cairn` vault for note-level navigation.
 
 ### Gitea / GitHub / VS Code
 
 - Browse `.cairn/nodes/*.md` in the repo.
-- Or export renderable Markdown:
+- Or export renderable Markdown (same files work in Obsidian preview):
 
 ```bash
 cairn render --out docs/trail.md
@@ -165,6 +228,7 @@ cairn render --direction dir-cache --out docs/cache.md
 
 ```bash
 cairn render > graph.mmd
+cairn render --blocker blk-ci-quota
 ```
 
 ---
