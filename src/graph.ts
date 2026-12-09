@@ -1,0 +1,686 @@
+/**
+ * 图索引与派生状态。
+ *
+ * 派生规则（不写进文件）：
+ * - 假设状态：只看 final 实验；同时有 final support 与 final refute -> mixed。
+ * - 结论作废：任一 finding.supersedes 指向它即作废（链式仍算作废）。
+ * - 卡点已解：status=resolved，且 resolvedBy 里至少有一个仍然有效的节点；
+ *   若解药全是已作废的结论，则标为 dubious（视为未解）。
+ * - 可重开：blocked 实验 / dead 方向所撞卡点已解；或 assumes 的前提已作废；或条件与当前默认值不同。
+ */
+
+import { CairnError } from "./errors.ts";
+import {
+  KIND_LABEL,
+  stripHeading,
+  type AnyNode,
+  type BlockerNode,
+  type BlockerStatus,
+  type DirectionNode,
+  type ExperimentNode,
+  type FindingNode,
+  type HypothesisNode,
+  type HypothesisStatus,
+  type Kind,
+} from "./model.ts";
+import { similarTitlePairs } from "./similarity.ts";
+import { type LoadIssue, type Store } from "./store.ts";
+
+export interface ConditionDiff {
+  axis: string;
+  expected: string;
+  actual?: string;
+  status: "differs" | "missing" | "untracked";
+}
+
+export interface StalePremise {
+  id: string;
+  title: string;
+  supersededBy: string[];
+}
+
+export interface ResolvedBlockerInfo {
+  id: string;
+  title: string;
+  by: string[];
+}
+
+export interface ReopenSignals {
+  retryable: boolean;
+  resolvedBlockers: ResolvedBlockerInfo[];
+  stalePremises: StalePremise[];
+  conditionDiffs: ConditionDiff[];
+}
+
+export interface BlockerState {
+  declared: BlockerStatus;
+  effective: "open" | "resolved" | "dubious";
+  resolvers: AnyNode[];
+  supersededResolvers: string[];
+  note?: string;
+}
+
+export interface Coverage {
+  total: number;
+  adjudicated: number;
+  percent: number;
+}
+
+export interface DuplicateExperiment {
+  id: string;
+  matches: string[];
+  reason: "title" | "blocker" | "both";
+}
+
+interface RefField {
+  field: string;
+  values: string[];
+  expect: Kind[];
+}
+
+function normalizeRef(value: string): string {
+  return value.normalize("NFKC").trim().toLowerCase();
+}
+
+function refFields(node: AnyNode): RefField[] {
+  switch (node.kind) {
+    case "direction":
+      return [
+        { field: "needs", values: node.needs, expect: ["finding"] },
+        { field: "hits", values: node.hits, expect: ["blocker"] },
+        { field: "assumes", values: node.assumes, expect: ["finding"] },
+      ];
+    case "hypothesis":
+      return [{ field: "direction", values: node.direction, expect: ["direction"] }];
+    case "experiment":
+      return [
+        { field: "direction", values: node.direction, expect: ["direction"] },
+        { field: "hypothesis", values: node.hypothesis, expect: ["hypothesis"] },
+        { field: "from", values: node.from, expect: ["experiment"] },
+        { field: "hits", values: node.hits, expect: ["blocker"] },
+        { field: "yields", values: node.yields, expect: ["finding"] },
+        { field: "assumes", values: node.assumes, expect: ["finding"] },
+      ];
+    case "blocker":
+      return [{ field: "resolvedBy", values: node.resolvedBy, expect: ["experiment", "finding"] }];
+    case "finding":
+      return [
+        { field: "supersedes", values: node.supersedes, expect: ["finding"] },
+        { field: "assumes", values: node.assumes, expect: ["finding"] },
+      ];
+  }
+}
+
+export class Graph {
+  readonly nodes: Map<string, AnyNode>;
+  readonly issues: LoadIssue[];
+  private readonly titleIndex = new Map<string, string[]>();
+  private readonly aliasIndex = new Map<string, string[]>();
+  private readonly normalizedIdIndex = new Map<string, string[]>();
+  private readonly supersededIndex = new Map<string, string[]>();
+
+  constructor(readonly store: Store) {
+    this.nodes = store.nodes;
+    this.issues = store.issues.map((issue) => ({ ...issue }));
+    this.buildIndexes();
+    this.canonicalizeRefs();
+    this.buildSuperseded();
+  }
+
+  private buildIndexes(): void {
+    for (const node of this.nodes.values()) {
+      const idKey = normalizeRef(node.id);
+      pushIndex(this.normalizedIdIndex, idKey, node.id);
+      pushIndex(this.titleIndex, normalizeRef(node.title), node.id);
+      for (const alias of node.aliases) pushIndex(this.aliasIndex, normalizeRef(alias), node.id);
+    }
+  }
+
+  private canonicalizeRefs(): void {
+    for (const node of this.nodes.values()) {
+      for (const refField of refFields(node)) {
+        for (let index = 0; index < refField.values.length; index++) {
+          const raw = refField.values[index]!.trim();
+          if (!raw) continue;
+          const resolved = this.resolveExactRef(raw);
+          if (resolved.status === "unique") {
+            refField.values[index] = resolved.id;
+            const target = this.nodes.get(resolved.id);
+            if (target && !refField.expect.includes(target.kind)) {
+              this.issues.push({
+                severity: "warning",
+                code: "ref-kind",
+                message: `${node.id}.${refField.field} 指向 ${resolved.id}（${KIND_LABEL[target.kind]}），预期是 ${refField.expect.map((kind) => KIND_LABEL[kind]).join(" / ")}`,
+                ...(node.file ? { file: node.file } : {}),
+              });
+            }
+          } else if (resolved.status === "ambiguous") {
+            this.issues.push({
+              severity: "error",
+              code: "ref-ambiguous",
+              message: `${node.id}.${refField.field} 引用不唯一: "${raw}"（候选: ${resolved.ids.join(", ")}）`,
+              ...(node.file ? { file: node.file } : {}),
+            });
+          } else {
+            this.issues.push({
+              severity: "error",
+              code: "ref-missing",
+              message: `${node.id}.${refField.field} 引用了不存在的节点: "${raw}"`,
+              ...(node.file ? { file: node.file } : {}),
+            });
+          }
+        }
+      }
+    }
+  }
+
+  private resolveExactRef(raw: string): { status: "unique"; id: string } | { status: "ambiguous"; ids: string[] } | { status: "missing" } {
+    const key = normalizeRef(raw);
+    const byId = this.normalizedIdIndex.get(key) ?? [];
+    if (byId.length === 1) return { status: "unique", id: byId[0]! };
+    if (byId.length > 1) return { status: "ambiguous", ids: [...byId] };
+
+    const candidates = new Set<string>();
+    for (const id of this.titleIndex.get(key) ?? []) candidates.add(id);
+    for (const id of this.aliasIndex.get(key) ?? []) candidates.add(id);
+    if (candidates.size === 1) return { status: "unique", id: [...candidates][0]! };
+    if (candidates.size > 1) return { status: "ambiguous", ids: [...candidates] };
+    return { status: "missing" };
+  }
+
+  private buildSuperseded(): void {
+    for (const node of this.nodes.values()) {
+      if (node.kind !== "finding") continue;
+      for (const target of node.supersedes) {
+        if (!this.nodes.has(target)) continue;
+        const list = this.supersededIndex.get(target);
+        if (list) list.push(node.id);
+        else this.supersededIndex.set(target, [node.id]);
+      }
+    }
+  }
+
+  node(id: string): AnyNode | undefined {
+    return this.nodes.get(id);
+  }
+
+  require(id: string): AnyNode {
+    const node = this.nodes.get(id);
+    if (!node) throw new CairnError("not-found", `找不到节点: ${id}`);
+    return node;
+  }
+
+  byKind(kind: Kind): AnyNode[] {
+    return [...this.nodes.values()].filter((node) => node.kind === kind);
+  }
+
+  directions(): DirectionNode[] {
+    return this.byKind("direction") as DirectionNode[];
+  }
+
+  hypotheses(): HypothesisNode[] {
+    return this.byKind("hypothesis") as HypothesisNode[];
+  }
+
+  experiments(): ExperimentNode[] {
+    return this.byKind("experiment") as ExperimentNode[];
+  }
+
+  blockers(): BlockerNode[] {
+    return this.byKind("blocker") as BlockerNode[];
+  }
+
+  findings(): FindingNode[] {
+    return this.byKind("finding") as FindingNode[];
+  }
+
+  /** 精确匹配 id / 标题 / 别名；返回全部同键候选。 */
+  findExact(input: string): AnyNode[] {
+    const raw = input.trim();
+    if (!raw) return [];
+    const key = normalizeRef(raw);
+    const byId = this.normalizedIdIndex.get(key) ?? [];
+    if (byId.length > 0) return byId.map((id) => this.nodes.get(id)!).filter(Boolean);
+
+    const candidates = new Set<string>();
+    for (const id of this.titleIndex.get(key) ?? []) candidates.add(id);
+    for (const id of this.aliasIndex.get(key) ?? []) candidates.add(id);
+    return [...candidates].map((id) => this.nodes.get(id)!).filter(Boolean);
+  }
+
+  isSuperseded(id: string): boolean {
+    return this.supersededIndex.has(id);
+  }
+
+  supersededBy(id: string): string[] {
+    return [...(this.supersededIndex.get(id) ?? [])];
+  }
+
+  hypothesisStatus(id: string): HypothesisStatus {
+    const experiments = this.experiments().filter((experiment) => experiment.hypothesis.includes(id));
+    let supported = false;
+    let refuted = false;
+    for (const experiment of experiments) {
+      if (!experiment.final) continue;
+      if (experiment.verdict === "support") supported = true;
+      if (experiment.verdict === "refute") refuted = true;
+    }
+    if (supported && refuted) return "mixed";
+    if (refuted) return "refuted";
+    if (supported) return "supported";
+    return "open";
+  }
+
+  experimentsForHypothesis(id: string): ExperimentNode[] {
+    return this.experiments().filter((experiment) => experiment.hypothesis.includes(id));
+  }
+
+  experimentsForDirection(id: string): ExperimentNode[] {
+    return this.experiments().filter((experiment) => experiment.direction.includes(id));
+  }
+
+  blockersForDirection(id: string): BlockerNode[] {
+    const direction = this.nodes.get(id);
+    if (!direction || direction.kind !== "direction") return [];
+    return direction.hits
+      .map((blockerId) => this.nodes.get(blockerId))
+      .filter((node): node is BlockerNode => node?.kind === "blocker");
+  }
+
+  yieldedBy(findingId: string): ExperimentNode[] {
+    return this.experiments().filter((experiment) => experiment.yields.includes(findingId));
+  }
+
+  usersOfPremise(findingId: string): AnyNode[] {
+    return [...this.nodes.values()].filter((node) => {
+      if (node.kind === "experiment" || node.kind === "finding" || node.kind === "direction") {
+        return node.assumes.includes(findingId);
+      }
+      return false;
+    });
+  }
+
+  blockerState(id: string): BlockerState {
+    const blocker = this.require(id);
+    if (blocker.kind !== "blocker") throw new CairnError("not-blocker", `${id} 不是卡点`);
+    const resolvers = blocker.resolvedBy
+      .map((resolverId) => this.nodes.get(resolverId))
+      .filter((node): node is AnyNode => Boolean(node));
+    const supersededResolvers = resolvers
+      .filter((node) => node.kind === "finding" && this.isSuperseded(node.id))
+      .map((node) => node.id);
+
+    if (blocker.status === "open") {
+      return { declared: "open", effective: "open", resolvers, supersededResolvers };
+    }
+    if (blocker.resolvedBy.length === 0) {
+      return {
+        declared: "resolved",
+        effective: "resolved",
+        resolvers,
+        supersededResolvers,
+        note: "已标为解掉，但没有记录 resolvedBy",
+      };
+    }
+    const valid = resolvers.filter(
+      (node) => !(node.kind === "finding" && this.isSuperseded(node.id)),
+    );
+    if (valid.length > 0) {
+      return {
+        declared: "resolved",
+        effective: "resolved",
+        resolvers,
+        supersededResolvers,
+        ...(supersededResolvers.length > 0 ? { note: `部分解药已作废: ${supersededResolvers.join(", ")}` } : {}),
+      };
+    }
+    const allMissing = resolvers.length === 0;
+    return {
+      declared: "resolved",
+      effective: "dubious",
+      resolvers,
+      supersededResolvers,
+      note: allMissing ? "resolvedBy 指向的节点不存在" : "解掉它的结论已作废",
+    };
+  }
+
+  conditionDiffs(conditions: readonly string[]): ConditionDiff[] {
+    const actual = new Map<string, string>();
+    for (const condition of conditions) {
+      const index = condition.indexOf("=");
+      if (index <= 0) continue;
+      actual.set(condition.slice(0, index).trim(), condition.slice(index + 1).trim());
+    }
+
+    const diffs: ConditionDiff[] = [];
+    for (const [axis, expected] of Object.entries(this.store.config.conditions)) {
+      const value = actual.get(axis);
+      if (value === undefined) diffs.push({ axis, expected, status: "missing" });
+      else if (value !== expected) diffs.push({ axis, expected, actual: value, status: "differs" });
+    }
+    for (const [axis, value] of actual) {
+      if (!Object.prototype.hasOwnProperty.call(this.store.config.conditions, axis)) {
+        diffs.push({ axis, expected: "", actual: value, status: "untracked" });
+      }
+    }
+    return diffs;
+  }
+
+  stalePremisesFor(node: AnyNode): StalePremise[] {
+    if (!("assumes" in node)) return [];
+    const out: StalePremise[] = [];
+    for (const premiseId of node.assumes) {
+      if (!this.isSuperseded(premiseId)) continue;
+      const premise = this.nodes.get(premiseId);
+      out.push({
+        id: premiseId,
+        title: premise?.title ?? "(缺失)",
+        supersededBy: this.supersededBy(premiseId),
+      });
+    }
+    return out;
+  }
+
+  reopenSignals(node: AnyNode): ReopenSignals {
+    const resolvedBlockers: ResolvedBlockerInfo[] = [];
+    const isBlockedExperiment = node.kind === "experiment" && node.verdict === "blocked";
+    const isDeadDirection = node.kind === "direction" && node.status === "dead";
+    if (isBlockedExperiment || isDeadDirection) {
+      for (const blockerId of node.hits) {
+        const blocker = this.nodes.get(blockerId);
+        if (!blocker || blocker.kind !== "blocker") continue;
+        const state = this.blockerState(blockerId);
+        if (state.effective === "resolved") {
+          resolvedBlockers.push({
+            id: blocker.id,
+            title: blocker.title,
+            by: state.resolvers.map((resolver) => resolver.id),
+          });
+        }
+      }
+    }
+
+    const stalePremises = this.stalePremisesFor(node);
+    const conditionDiffs =
+      node.kind === "experiment" || node.kind === "finding" ? this.conditionDiffs(node.conditions) : [];
+
+    return {
+      retryable: resolvedBlockers.length > 0,
+      resolvedBlockers,
+      stalePremises,
+      conditionDiffs,
+    };
+  }
+
+  /** 任一重开信号（卡点已解 / 前提作废 / 条件变化）。 */
+  hasReopenSignal(node: AnyNode): boolean {
+    const signals = this.reopenSignals(node);
+    return (
+      signals.retryable ||
+      signals.stalePremises.length > 0 ||
+      signals.conditionDiffs.some((diff) => diff.status === "differs")
+    );
+  }
+
+  coverage(): Coverage {
+    const experiments = this.experiments();
+    const adjudicated = experiments.filter(
+      (experiment) => experiment.verdict !== "open" && experiment.verdict !== "untriaged",
+    ).length;
+    return {
+      total: experiments.length,
+      adjudicated,
+      percent: experiments.length === 0 ? 100 : Math.round((adjudicated / experiments.length) * 100),
+    };
+  }
+
+  /** 卡点“挡住”的数量：blocked 实验 + dead 方向。 */
+  blockedCount(blockerId: string): number {
+    let count = 0;
+    for (const experiment of this.experiments()) {
+      if (experiment.verdict === "blocked" && experiment.hits.includes(blockerId)) count++;
+    }
+    for (const direction of this.directions()) {
+      if (direction.status === "dead" && direction.hits.includes(blockerId)) count++;
+    }
+    return count;
+  }
+
+  nodesHittingBlocker(blockerId: string): { experiments: ExperimentNode[]; directions: DirectionNode[] } {
+    return {
+      experiments: this.experiments().filter((experiment) => experiment.hits.includes(blockerId)),
+      directions: this.directions().filter((direction) => direction.hits.includes(blockerId)),
+    };
+  }
+
+  /** 起点到目标的最短路线（沿 from / 检验假设 / 属于方向 / 产出 反向）。 */
+  pathTo(targetId: string): AnyNode[] {
+    const target = this.require(targetId);
+    const predecessors = (node: AnyNode): string[] => {
+      switch (node.kind) {
+        case "experiment":
+          return [...node.from, ...node.hypothesis, ...node.direction];
+        case "hypothesis":
+          return [...node.direction];
+        case "finding":
+          return this.yieldedBy(node.id).map((experiment) => experiment.id);
+        default:
+          return [];
+      }
+    };
+
+    const chain: AnyNode[] = [target];
+    const visited = new Set<string>([target.id]);
+    let current = target;
+    for (let depth = 0; depth < 100; depth++) {
+      const nextId = predecessors(current).filter((id) => this.nodes.has(id) && !visited.has(id)).sort()[0];
+      if (!nextId) break;
+      const next = this.nodes.get(nextId)!;
+      chain.unshift(next);
+      visited.add(next.id);
+      current = next;
+    }
+    return chain;
+  }
+
+  duplicateBlockerPairs(threshold = 0.6): Array<{ a: string; b: string; score: number }> {
+    return similarTitlePairs(
+      this.blockers().map((blocker) => ({ id: blocker.id, title: blocker.title })),
+      threshold,
+    );
+  }
+
+  duplicateExperimentPairs(threshold = 0.6): Array<{ a: string; b: string; score: number }> {
+    return similarTitlePairs(
+      this.experiments().map((experiment) => ({ id: experiment.id, title: experiment.title })),
+      threshold,
+    );
+  }
+
+  /** 新实验（未判读 / 进行中）疑似重复：命中已有定案否定的标题或同一个卡点。 */
+  duplicateNewExperiments(threshold = 0.6): DuplicateExperiment[] {
+    const experiments = this.experiments();
+    const refutes = experiments.filter(
+      (experiment) => experiment.verdict === "refute" && experiment.final,
+    );
+    const fresh = experiments.filter(
+      (experiment) => experiment.verdict === "open" || experiment.verdict === "untriaged",
+    );
+    if (fresh.length === 0 || refutes.length === 0) return [];
+
+    const matches = new Map<string, Set<string>>();
+    const reasons = new Map<string, Set<"title" | "blocker">>();
+    const add = (id: string, otherId: string, reason: "title" | "blocker") => {
+      let set = matches.get(id);
+      if (!set) {
+        set = new Set();
+        matches.set(id, set);
+      }
+      set.add(otherId);
+      let reasonSet = reasons.get(id);
+      if (!reasonSet) {
+        reasonSet = new Set();
+        reasons.set(id, reasonSet);
+      }
+      reasonSet.add(reason);
+    };
+
+    const byBlocker = new Map<string, string[]>();
+    for (const experiment of refutes) {
+      for (const blockerId of experiment.hits) {
+        const list = byBlocker.get(blockerId);
+        if (list) list.push(experiment.id);
+        else byBlocker.set(blockerId, [experiment.id]);
+      }
+    }
+    for (const experiment of fresh) {
+      for (const blockerId of experiment.hits) {
+        for (const refuteId of byBlocker.get(blockerId) ?? []) add(experiment.id, refuteId, "blocker");
+      }
+    }
+
+    const combined = [...fresh, ...refutes].map((experiment) => ({ id: experiment.id, title: experiment.title }));
+    const refuteIds = new Set(refutes.map((experiment) => experiment.id));
+    const freshIds = new Set(fresh.map((experiment) => experiment.id));
+    for (const pair of similarTitlePairs(combined, threshold)) {
+      if (freshIds.has(pair.a) && refuteIds.has(pair.b)) add(pair.a, pair.b, "title");
+      if (freshIds.has(pair.b) && refuteIds.has(pair.a)) add(pair.b, pair.a, "title");
+    }
+
+    return fresh
+      .filter((experiment) => matches.has(experiment.id))
+      .map((experiment) => {
+        const reasonSet = reasons.get(experiment.id)!;
+        return {
+          id: experiment.id,
+          matches: [...matches.get(experiment.id)!].sort(),
+          reason: reasonSet.size > 1 ? "both" : (reasonSet.values().next().value ?? "title"),
+        } as DuplicateExperiment;
+      });
+  }
+
+  /** 邻域：用于 render --direction / --blocker。 */
+  neighborhoodForDirection(directionId: string): Set<string> {
+    const direction = this.require(directionId);
+    if (direction.kind !== "direction") throw new CairnError("not-direction", `${directionId} 不是方向`);
+    const ids = new Set<string>([direction.id]);
+    for (const hypothesis of this.hypotheses()) {
+      if (hypothesis.direction.includes(direction.id)) ids.add(hypothesis.id);
+    }
+    for (const experiment of this.experimentsForDirection(direction.id)) {
+      ids.add(experiment.id);
+      for (const id of [...experiment.hypothesis, ...experiment.from]) ids.add(id);
+      for (const id of [...experiment.hits, ...experiment.yields, ...experiment.assumes]) ids.add(id);
+    }
+    for (const id of [...direction.hits, ...direction.needs, ...direction.assumes]) ids.add(id);
+    for (const id of [...ids]) {
+      const node = this.nodes.get(id);
+      if (node?.kind === "finding") {
+        for (const superseder of this.supersededBy(id)) ids.add(superseder);
+      }
+    }
+    return ids;
+  }
+
+  neighborhoodForBlocker(blockerId: string): Set<string> {
+    const blocker = this.require(blockerId);
+    if (blocker.kind !== "blocker") throw new CairnError("not-blocker", `${blockerId} 不是卡点`);
+    const ids = new Set<string>([blocker.id, ...blocker.resolvedBy]);
+    const hits = this.nodesHittingBlocker(blocker.id);
+    for (const experiment of hits.experiments) {
+      ids.add(experiment.id);
+      for (const id of [
+        ...experiment.direction,
+        ...experiment.hypothesis,
+        ...experiment.from,
+        ...experiment.yields,
+        ...experiment.assumes,
+      ]) {
+        ids.add(id);
+      }
+      const direction = experiment.direction[0];
+      if (direction) {
+        const node = this.nodes.get(direction);
+        if (node?.kind === "direction") {
+          for (const id of [...node.hits, ...node.needs]) ids.add(id);
+        }
+      }
+    }
+    for (const direction of hits.directions) {
+      ids.add(direction.id);
+      for (const id of [...direction.needs, ...direction.assumes]) ids.add(id);
+    }
+    return ids;
+  }
+
+  /** doctor 用的不变式扫描。 */
+  invariantIssues(): LoadIssue[] {
+    const issues: LoadIssue[] = [];
+    for (const node of this.nodes.values()) {
+      if (node.kind === "experiment") {
+        if (node.verdict === "refute" && node.final) {
+          if (node.conditions.length === 0) {
+            issues.push(issue(node, "error", "final-refute-no-conditions", `${node.id}: 定案否定缺少 conditions`));
+          }
+          if (node.evidence.length === 0) {
+            issues.push(issue(node, "error", "final-refute-no-evidence", `${node.id}: 定案否定缺少 evidence`));
+          }
+        }
+        if (node.verdict === "blocked" && node.hits.length === 0) {
+          issues.push(issue(node, "error", "blocked-no-blocker", `${node.id}: 被卡住但没有 hits`));
+        }
+        if (node.verdict === "inconclusive" && !node.result.trim() && !stripHeading(node.body)) {
+          issues.push(issue(node, "warning", "inconclusive-no-reason", `${node.id}: inconclusive 没写原因`));
+        }
+        if (node.final && node.verdict === "support" && node.evidence.length === 0) {
+          issues.push(issue(node, "warning", "final-support-no-evidence", `${node.id}: 定案支持没有 evidence`));
+        }
+      } else if (node.kind === "blocker") {
+        if (node.status === "resolved" && node.resolvedBy.length === 0) {
+          issues.push(issue(node, "warning", "resolved-no-resolver", `${node.id}: 已解但没有 resolvedBy`));
+        }
+        const state = this.blockerState(node.id);
+        if (state.effective === "dubious") {
+          issues.push(issue(node, "warning", "dubious-resolution", `${node.id}: ${state.note ?? "解药失效"}`));
+        }
+      } else if (node.kind === "hypothesis") {
+        if (this.experimentsForHypothesis(node.id).length === 0) {
+          issues.push(issue(node, "warning", "orphan-hypothesis", `${node.id}: 还没有实验检验它`));
+        }
+      } else if (node.kind === "direction") {
+        for (const needId of node.needs) {
+          if (this.isSuperseded(needId)) {
+            issues.push(issue(node, "warning", "needs-superseded", `${node.id}: 需要的前提 ${needId} 已作废`));
+          }
+        }
+      } else if (node.kind === "finding") {
+        if (node.supersedes.includes(node.id)) {
+          issues.push(issue(node, "error", "self-supersede", `${node.id}: 结论推翻自己`));
+        }
+      }
+    }
+
+    for (const pair of this.duplicateBlockerPairs()) {
+      issues.push({
+        severity: "warning",
+        code: "duplicate-blocker",
+        message: `疑似重复卡点: ${pair.a} / ${pair.b}（相似度 ${pair.score.toFixed(2)}）`,
+      });
+    }
+
+    return issues;
+  }
+}
+
+function pushIndex(index: Map<string, string[]>, key: string, id: string): void {
+  if (!key) return;
+  const list = index.get(key);
+  if (list) list.push(id);
+  else index.set(key, [id]);
+}
+
+function issue(node: AnyNode, severity: "error" | "warning", code: string, message: string): LoadIssue {
+  return { severity, code, message, ...(node.file ? { file: node.file } : {}) };
+}
+
+export { normalizeRef };

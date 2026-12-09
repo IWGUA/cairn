@@ -1,0 +1,863 @@
+/**
+ * 数据模型与 Markdown 编解码。
+ *
+ * 存储格式：一节点一 Markdown 文件，YAML frontmatter（受控子集）+ 正文。
+ * 解析器只支持本项目需要的 YAML 子集：标量、字符串列表、内联列表、一层映射；
+ * 不支持多行标量与深层嵌套（遇到会明确报错，而不是静默丢字段）。
+ */
+
+export const KINDS = ["direction", "hypothesis", "experiment", "blocker", "finding"] as const;
+export type Kind = (typeof KINDS)[number];
+
+export const VERDICTS = ["support", "refute", "inconclusive", "blocked", "open", "untriaged"] as const;
+export type Verdict = (typeof VERDICTS)[number];
+
+export const DIRECTION_STATUSES = ["active", "paused", "dead", "done"] as const;
+export type DirectionStatus = (typeof DIRECTION_STATUSES)[number];
+
+export const BLOCKER_TYPES = ["mechanism", "environment", "resource", "tooling", "knowledge", "unknown"] as const;
+export type BlockerType = (typeof BLOCKER_TYPES)[number];
+
+export const BLOCKER_STATUSES = ["open", "resolved"] as const;
+export type BlockerStatus = (typeof BLOCKER_STATUSES)[number];
+
+export const CONFIDENCES = ["low", "medium", "high"] as const;
+export type Confidence = (typeof CONFIDENCES)[number];
+
+export const KIND_PREFIX: Record<Kind, string> = {
+  direction: "dir",
+  hypothesis: "hyp",
+  experiment: "exp",
+  blocker: "blk",
+  finding: "fnd",
+};
+
+export const KIND_LABEL: Record<Kind, string> = {
+  direction: "方向",
+  hypothesis: "假设",
+  experiment: "实验",
+  blocker: "卡点",
+  finding: "结论",
+};
+
+export function kindLabel(kind: Kind): string {
+  return KIND_LABEL[kind];
+}
+
+export const KIND_ICON: Record<Kind, string> = {
+  direction: "🎯",
+  hypothesis: "💭",
+  experiment: "🧪",
+  blocker: "🧱",
+  finding: "📌",
+};
+
+export const VERDICT_LABEL: Record<Verdict, string> = {
+  support: "支持",
+  refute: "否定",
+  inconclusive: "不确定",
+  blocked: "被卡住",
+  open: "进行中",
+  untriaged: "未判读",
+};
+
+export const DIRECTION_STATUS_LABEL: Record<DirectionStatus, string> = {
+  active: "进行中",
+  paused: "暂停",
+  dead: "已判死",
+  done: "完成",
+};
+
+export const BLOCKER_TYPE_LABEL: Record<BlockerType, string> = {
+  mechanism: "机制性",
+  environment: "环境",
+  resource: "资源",
+  tooling: "工具",
+  knowledge: "知识缺口",
+  unknown: "未知",
+};
+
+export const BLOCKER_STATUS_LABEL: Record<BlockerStatus, string> = {
+  open: "未解",
+  resolved: "已解",
+};
+
+export interface NodeBase {
+  id: string;
+  kind: Kind;
+  title: string;
+  aliases: string[];
+  /** YYYY-MM-DD；空串表示未填。 */
+  date: string;
+  /** Markdown 正文（不含 frontmatter）。 */
+  body: string;
+  /** 源文件绝对路径；仅内存中有效，不写回。 */
+  file?: string;
+  /** 未识别的 frontmatter 字段，原样保留。 */
+  extra: Record<string, unknown>;
+}
+
+export interface DirectionNode extends NodeBase {
+  kind: "direction";
+  goal: string;
+  status: DirectionStatus;
+  needs: string[];
+  hits: string[];
+  assumes: string[];
+}
+
+export interface HypothesisNode extends NodeBase {
+  kind: "hypothesis";
+  direction: string[];
+}
+
+export interface ExperimentNode extends NodeBase {
+  kind: "experiment";
+  direction: string[];
+  hypothesis: string[];
+  from: string[];
+  method: string;
+  conditions: string[];
+  result: string;
+  verdict: Verdict;
+  final: boolean;
+  hits: string[];
+  yields: string[];
+  assumes: string[];
+  evidence: string[];
+  commit: string;
+}
+
+export interface BlockerNode extends NodeBase {
+  kind: "blocker";
+  type: BlockerType;
+  status: BlockerStatus;
+  resolvedBy: string[];
+}
+
+export interface FindingNode extends NodeBase {
+  kind: "finding";
+  confidence: string;
+  conditions: string[];
+  supersedes: string[];
+  assumes: string[];
+  evidence: string[];
+}
+
+export type AnyNode = DirectionNode | HypothesisNode | ExperimentNode | BlockerNode | FindingNode;
+
+/** 假设状态是派生量，不写进文件。 */
+export type HypothesisStatus = "open" | "supported" | "refuted" | "mixed";
+
+export const HYPOTHESIS_STATUS_LABEL: Record<HypothesisStatus, string> = {
+  open: "未定",
+  supported: "已支持",
+  refuted: "已证伪",
+  mixed: "结果混合",
+};
+
+/**
+ * 正文末尾自动生成的关系块。使用相对 Markdown 链接（而不是 [[wikilink]]），
+ * Obsidian / Gitea / GitHub / VS Code 都能识别；解析时从 body 中剥离，
+ * 保证搜索、校验和派生状态只看到用户正文。
+ */
+export const RELATIONS_START = "<!-- cairn:relations -->";
+export const RELATIONS_END = "<!-- /cairn:relations -->";
+
+export const ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+
+export function isValidId(id: string): boolean {
+  return ID_RE.test(id);
+}
+
+export function isKindValue(value: unknown): value is Kind {
+  return typeof value === "string" && (KINDS as readonly string[]).includes(value);
+}
+
+export function isVerdictValue(value: unknown): value is Verdict {
+  return typeof value === "string" && (VERDICTS as readonly string[]).includes(value);
+}
+
+export function isDirectionStatusValue(value: unknown): value is DirectionStatus {
+  return typeof value === "string" && (DIRECTION_STATUSES as readonly string[]).includes(value);
+}
+
+export function isBlockerTypeValue(value: unknown): value is BlockerType {
+  return typeof value === "string" && (BLOCKER_TYPES as readonly string[]).includes(value);
+}
+
+export function isBlockerStatusValue(value: unknown): value is BlockerStatus {
+  return typeof value === "string" && (BLOCKER_STATUSES as readonly string[]).includes(value);
+}
+
+// ---------------------------------------------------------------------------
+// 空节点构造器
+// ---------------------------------------------------------------------------
+
+function base(kind: Kind, id: string, title: string): NodeBase {
+  return { id, kind, title, aliases: [], date: "", body: "", extra: {} };
+}
+
+export function newDirection(id = "", title = ""): DirectionNode {
+  return { ...base("direction", id, title), kind: "direction", goal: "", status: "active", needs: [], hits: [], assumes: [] };
+}
+
+export function newHypothesis(id = "", title = ""): HypothesisNode {
+  return { ...base("hypothesis", id, title), kind: "hypothesis", direction: [] };
+}
+
+export function newExperiment(id = "", title = ""): ExperimentNode {
+  return {
+    ...base("experiment", id, title),
+    kind: "experiment",
+    direction: [],
+    hypothesis: [],
+    from: [],
+    method: "",
+    conditions: [],
+    result: "",
+    verdict: "open",
+    final: false,
+    hits: [],
+    yields: [],
+    assumes: [],
+    evidence: [],
+    commit: "",
+  };
+}
+
+export function newBlocker(id = "", title = ""): BlockerNode {
+  return {
+    ...base("blocker", id, title),
+    kind: "blocker",
+    type: "unknown",
+    status: "open",
+    resolvedBy: [],
+  };
+}
+
+export function newFinding(id = "", title = ""): FindingNode {
+  return {
+    ...base("finding", id, title),
+    kind: "finding",
+    confidence: "medium",
+    conditions: [],
+    supersedes: [],
+    assumes: [],
+    evidence: [],
+  };
+}
+
+export function blankNode(kind: Kind, title = ""): AnyNode {
+  switch (kind) {
+    case "direction":
+      return newDirection("", title);
+    case "hypothesis":
+      return newHypothesis("", title);
+    case "experiment":
+      return newExperiment("", title);
+    case "blocker":
+      return newBlocker("", title);
+    case "finding":
+      return newFinding("", title);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 校验
+// ---------------------------------------------------------------------------
+
+export function stripHeading(body: string): string {
+  return body.replace(/^\s*#\s+.*(?:\n|$)/, "").trim();
+}
+
+/** 证据指针：evidence 列表 + commit 字段（若未重复）。 */
+export function evidencePointers(node: ExperimentNode | FindingNode): string[] {
+  const pointers = [...node.evidence];
+  if (node.kind === "experiment" && node.commit.trim()) {
+    const ref = `commit:${node.commit.trim()}`;
+    if (!pointers.includes(ref)) pointers.push(ref);
+  }
+  return pointers;
+}
+
+export function conditionListErrors(conditions: string[]): string[] {
+  const errors: string[] = [];
+  for (const condition of conditions) {
+    if (!/^[^=\s]+=.+$/.test(condition.trim())) {
+      errors.push(`条件 "${condition}" 不是 轴=值 形式（例: runner=small）`);
+    }
+  }
+  return errors;
+}
+
+export function validateExperiment(node: ExperimentNode): string[] {
+  const errors: string[] = [];
+  if (node.final && !["support", "refute", "inconclusive"].includes(node.verdict)) {
+    errors.push(`final 只能用于 support / refute / inconclusive，当前是 ${node.verdict}`);
+  }
+  if (node.verdict === "refute" && node.final) {
+    if (node.conditions.length === 0) errors.push("定案否定必须记录 conditions（轴=值，至少 1 条）");
+    if (evidencePointers(node).length === 0) errors.push("定案否定必须至少 1 条 evidence（或 --commit）");
+  }
+  if (node.verdict === "blocked" && node.hits.length === 0) {
+    errors.push("blocked 必须用 --hits 指向至少 1 个卡点（新建用 --hits \"new:<标题>\"）");
+  }
+  if (node.verdict === "inconclusive" && !node.result.trim() && !stripHeading(node.body)) {
+    errors.push("inconclusive 必须写明原因（--result，例：样本不足 / 噪声 / 实现 bug / 环境）");
+  }
+  errors.push(...conditionListErrors(node.conditions));
+  return errors;
+}
+
+export function validateFinding(node: FindingNode): string[] {
+  const errors = conditionListErrors(node.conditions);
+  if (node.id && node.supersedes.includes(node.id)) errors.push("结论不能推翻自己");
+  if (node.id && node.assumes.includes(node.id)) errors.push("结论不能依赖自己");
+  return errors;
+}
+
+export function validateNode(node: AnyNode): string[] {
+  const errors: string[] = [];
+  if (!node.title.trim()) errors.push("title 不能为空");
+  if (node.id && !isValidId(node.id)) errors.push(`id "${node.id}" 只能包含字母、数字、点、下划线、连字符`);
+  if (node.kind === "experiment") {
+    errors.push(...validateExperiment(node));
+    if (node.id && (node.from.includes(node.id) || node.hypothesis.includes(node.id) || node.direction.includes(node.id))) {
+      errors.push("实验不能引用自己");
+    }
+  } else if (node.kind === "finding") {
+    errors.push(...validateFinding(node));
+  } else if (node.kind === "hypothesis" && node.id && node.direction.includes(node.id)) {
+    errors.push("假设不能引用自己");
+  } else if (node.kind === "direction" && node.id && [...node.needs, ...node.hits, ...node.assumes].includes(node.id)) {
+    errors.push("方向不能引用自己");
+  } else if (node.kind === "blocker" && node.id && node.resolvedBy.includes(node.id)) {
+    errors.push("卡点不能由自己解掉");
+  }
+  return errors;
+}
+
+// ---------------------------------------------------------------------------
+// YAML 子集解析
+// ---------------------------------------------------------------------------
+
+type YamlValue = string | number | boolean | null | YamlValue[];
+
+interface SplitFrontmatter {
+  yaml: string;
+  body: string;
+}
+
+interface SplitDocument {
+  lines: string[];
+  end: number;
+  body: string;
+}
+
+function splitDocument(text: string): SplitDocument | null {
+  let normalized = text;
+  if (normalized.charCodeAt(0) === 0xfeff) normalized = normalized.slice(1);
+  if (normalized.includes("\r")) normalized = normalized.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+  const lines = normalized.split("\n");
+  if (lines[0]?.trim() !== "---") return null;
+  let end = -1;
+  for (let i = 1; i < lines.length; i++) {
+    const line = lines[i] ?? "";
+    if (line === "---" || line === "...") {
+      end = i;
+      break;
+    }
+  }
+  if (end < 0) return null;
+  const body = lines.slice(end + 1).join("\n").replace(/^\n+/, "").trimEnd();
+  return { lines, end, body };
+}
+
+export function splitFrontmatter(text: string): SplitFrontmatter | null {
+  const document = splitDocument(text);
+  if (!document) return null;
+  return {
+    yaml: document.lines.slice(1, document.end).join("\n"),
+    body: document.body,
+  };
+}
+
+function splitFlowList(text: string): string[] {
+  const parts: string[] = [];
+  let current = "";
+  let quote: '"' | "'" | null = null;
+  for (let i = 0; i < text.length; i++) {
+    const char = text[i]!;
+    if (quote) {
+      current += char;
+      if (char === "\\" && quote === '"' && i + 1 < text.length) {
+        current += text[++i]!;
+      } else if (char === quote) {
+        quote = null;
+      }
+      continue;
+    }
+    if (char === '"' || char === "'") {
+      quote = char;
+      current += char;
+    } else if (char === ",") {
+      parts.push(current);
+      current = "";
+    } else {
+      current += char;
+    }
+  }
+  if (current.trim() !== "" || parts.length > 0) parts.push(current);
+  return parts.map((part) => part.trim()).filter((part) => part !== "");
+}
+
+function parseScalar(raw: string): YamlValue {
+  const value = raw.trim();
+  if (value === "") return "";
+  if (value.startsWith('"')) {
+    try {
+      return JSON.parse(value);
+    } catch {
+      return value.endsWith('"') ? value.slice(1, -1) : value.slice(1);
+    }
+  }
+  if (value.startsWith("'")) {
+    const inner = value.endsWith("'") && value.length >= 2 ? value.slice(1, -1) : value.slice(1);
+    return inner.replace(/''/g, "'");
+  }
+  if (value === "[]") return [];
+  if (value.startsWith("[") && value.endsWith("]")) {
+    return splitFlowList(value.slice(1, -1)).map(parseScalar);
+  }
+  if (value === "true") return true;
+  if (value === "false") return false;
+  if (value === "null" || value === "~") return null;
+  if (/^-?\d+$/.test(value)) return Number(value);
+  return value;
+}
+
+export function parseYamlSubset(text: string): Record<string, YamlValue> {
+  const lines = text.split("\n");
+  return parseYamlLines(lines, 0, lines.length);
+}
+
+function parseYamlLines(lines: readonly string[], start: number, end: number): Record<string, YamlValue> {
+  const data: Record<string, YamlValue> = {};
+  let pendingKey: string | null = null;
+  for (let lineNumber = start; lineNumber < end; lineNumber++) {
+    const line = lines[lineNumber] ?? "";
+    const trimmed = line.trim();
+    if (trimmed === "" || trimmed.startsWith("#")) continue;
+
+    if (trimmed.startsWith("- ") || trimmed === "-") {
+      if (!pendingKey) throw new Error(`第 ${lineNumber + 1} 行: 列表项没有对应的键`);
+      const item = parseScalar(trimmed === "-" ? "" : trimmed.slice(2));
+      const current = data[pendingKey];
+      if (current === null || current === undefined) {
+        data[pendingKey] = [item];
+      } else if (Array.isArray(current)) {
+        current.push(item);
+      } else {
+        throw new Error(`第 ${lineNumber + 1} 行: 键 "${pendingKey}" 已有标量值，不能再接列表`);
+      }
+      continue;
+    }
+
+    if (line.startsWith(" ") || line.startsWith("\t")) {
+      throw new Error(`第 ${lineNumber + 1} 行: 不支持嵌套或多行 YAML（只支持 key: value 与列表）`);
+    }
+
+    const colon = line.indexOf(":");
+    if (colon <= 0) throw new Error(`第 ${lineNumber + 1} 行: 无法解析 "${line}"`);
+    const key = line.slice(0, colon);
+    if (!/^[A-Za-z0-9_.-]+$/.test(key)) throw new Error(`第 ${lineNumber + 1} 行: 无法解析键 "${key}"`);
+    const rest = line.slice(colon + 1).trim();
+    if (rest === "") {
+      pendingKey = key;
+      data[key] = null;
+    } else {
+      data[key] = parseScalar(rest);
+      pendingKey = null;
+    }
+  }
+  return data;
+}
+
+// ---------------------------------------------------------------------------
+// 字段映射
+// ---------------------------------------------------------------------------
+
+function asString(value: unknown): string {
+  if (value === null || value === undefined) return "";
+  if (typeof value === "string") return value;
+  if (typeof value === "number" || typeof value === "boolean") return String(value);
+  if (Array.isArray(value)) return value.map(asString).filter(Boolean).join(", ");
+  return "";
+}
+
+function asArray(value: unknown): string[] {
+  if (value === null || value === undefined) return [];
+  if (Array.isArray(value)) return value.map(asString).map((item) => item.trim()).filter(Boolean);
+  const scalar = asString(value).trim();
+  return scalar ? [scalar] : [];
+}
+
+function asBoolean(value: unknown): boolean {
+  return value === true || value === "true" || value === 1 || value === "1";
+}
+
+function pick(data: Record<string, YamlValue>, ...keys: string[]): YamlValue | undefined {
+  for (const key of keys) {
+    if (Object.prototype.hasOwnProperty.call(data, key)) return data[key];
+  }
+  return undefined;
+}
+
+const COMMON_KEYS = ["id", "kind", "title", "aliases", "alias", "date"];
+const KIND_KEYS: Record<Kind, string[]> = {
+  direction: ["goal", "status", "needs", "hits", "assumes"],
+  hypothesis: ["direction"],
+  experiment: [
+    "direction",
+    "hypothesis",
+    "from",
+    "method",
+    "conditions",
+    "result",
+    "verdict",
+    "final",
+    "hits",
+    "yields",
+    "assumes",
+    "evidence",
+    "commit",
+  ],
+  blocker: ["type", "status", "resolvedBy", "resolved_by", "resolved-by"],
+  finding: ["confidence", "conditions", "supersedes", "assumes", "evidence"],
+};
+
+const KNOWN_KEYS = Object.fromEntries(
+  KINDS.map((kind) => [kind, new Set([...COMMON_KEYS, ...KIND_KEYS[kind]])]),
+) as Record<Kind, Set<string>>;
+
+export interface ParseOutcome {
+  node: AnyNode | null;
+  error: string | null;
+}
+
+export function parseNode(text: string, file?: string): ParseOutcome {
+  const document = splitDocument(text);
+  if (!document) return { node: null, error: "缺少 YAML frontmatter（文件需以 --- 开头，并在正文前以 --- 结束）" };
+
+  let data: Record<string, YamlValue>;
+  try {
+    data = parseYamlLines(document.lines, 1, document.end);
+  } catch (error) {
+    return { node: null, error: `frontmatter 解析失败: ${(error as Error).message}` };
+  }
+
+  const id = asString(data.id).trim();
+  if (!id) return { node: null, error: "缺少 id" };
+  if (!isValidId(id)) return { node: null, error: `id "${id}" 格式非法` };
+
+  const kindRaw = asString(data.kind).trim();
+  if (!isKindValue(kindRaw)) return { node: null, error: `无效的 kind: ${kindRaw || "(空)"}` };
+
+  const title = asString(data.title).trim();
+  if (!title) return { node: null, error: `${id}: 缺少 title` };
+
+  const aliases = asArray(pick(data, "aliases", "alias"));
+  const date = asString(data.date).trim();
+  const common: NodeBase = {
+    id,
+    kind: kindRaw,
+    title,
+    aliases,
+    date,
+    body: stripRelations(document.body),
+    extra: {},
+    ...(file ? { file } : {}),
+  };
+
+  const known = KNOWN_KEYS[kindRaw];
+  const extra: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(data)) {
+    if (!known.has(key)) extra[key] = value;
+  }
+
+  let node: AnyNode;
+
+  switch (kindRaw) {
+    case "direction": {
+      const statusRaw = asString(data.status).trim() || "active";
+      if (!isDirectionStatusValue(statusRaw)) return { node: null, error: `${id}: 无效的 status "${statusRaw}"` };
+      node = {
+        ...common,
+        kind: "direction",
+        goal: asString(data.goal),
+        status: statusRaw,
+        needs: asArray(data.needs),
+        hits: asArray(data.hits),
+        assumes: asArray(data.assumes),
+        extra,
+      };
+      break;
+    }
+    case "hypothesis": {
+      node = {
+        ...common,
+        kind: "hypothesis",
+        direction: asArray(data.direction),
+        extra,
+      };
+      break;
+    }
+    case "experiment": {
+      const verdictRaw = asString(data.verdict).trim() || "open";
+      if (!isVerdictValue(verdictRaw)) return { node: null, error: `${id}: 无效的 verdict "${verdictRaw}"` };
+      node = {
+        ...common,
+        kind: "experiment",
+        direction: asArray(data.direction),
+        hypothesis: asArray(data.hypothesis),
+        from: asArray(data.from),
+        method: asString(data.method),
+        conditions: asArray(data.conditions),
+        result: asString(data.result),
+        verdict: verdictRaw,
+        final: asBoolean(data.final),
+        hits: asArray(data.hits),
+        yields: asArray(data.yields),
+        assumes: asArray(data.assumes),
+        evidence: asArray(data.evidence),
+        commit: asString(data.commit),
+        extra,
+      };
+      break;
+    }
+    case "blocker": {
+      const typeRaw = asString(data.type).trim() || "unknown";
+      if (!isBlockerTypeValue(typeRaw)) return { node: null, error: `${id}: 无效的 type "${typeRaw}"` };
+      const statusRaw = asString(data.status).trim() || "open";
+      if (!isBlockerStatusValue(statusRaw)) return { node: null, error: `${id}: 无效的 status "${statusRaw}"` };
+      node = {
+        ...common,
+        kind: "blocker",
+        type: typeRaw,
+        status: statusRaw,
+        resolvedBy: asArray(pick(data, "resolvedBy", "resolved_by", "resolved-by")),
+        extra,
+      };
+      break;
+    }
+    case "finding": {
+      node = {
+        ...common,
+        kind: "finding",
+        confidence: asString(data.confidence).trim() || "medium",
+        conditions: asArray(data.conditions),
+        supersedes: asArray(data.supersedes),
+        assumes: asArray(data.assumes),
+        evidence: asArray(data.evidence),
+        extra,
+      };
+      break;
+    }
+  }
+
+  return { node, error: null };
+}
+
+// ---------------------------------------------------------------------------
+// 关系块（正文中的相对 Markdown 链接）
+// ---------------------------------------------------------------------------
+
+interface RelationGroup {
+  label: string;
+  ids: readonly string[];
+}
+
+function relationGroups(node: AnyNode): RelationGroup[] {
+  switch (node.kind) {
+    case "direction":
+      return [
+        { label: "需要", ids: node.needs },
+        { label: "撞到卡点", ids: node.hits },
+        { label: "依赖前提", ids: node.assumes },
+      ];
+    case "hypothesis":
+      return [{ label: "属于方向", ids: node.direction }];
+    case "experiment":
+      return [
+        { label: "属于方向", ids: node.direction },
+        { label: "检验假设", ids: node.hypothesis },
+        { label: "接续", ids: node.from },
+        { label: "撞到卡点", ids: node.hits },
+        { label: "产出结论", ids: node.yields },
+        { label: "依赖前提", ids: node.assumes },
+      ];
+    case "blocker":
+      return [{ label: "解药", ids: node.resolvedBy }];
+    case "finding":
+      return [
+        { label: "推翻", ids: node.supersedes },
+        { label: "依赖前提", ids: node.assumes },
+      ];
+  }
+}
+
+/** 生成关系块正文（不含定界符）；href 默认同目录 <id>.md。 */
+export function relationsMarkdown(
+  node: AnyNode,
+  href: (id: string) => string = (id) => `${id}.md`,
+): string {
+  const lines: string[] = [];
+  for (const group of relationGroups(node)) {
+    const ids = [...new Set(group.ids.map((id) => id.trim()).filter(Boolean))];
+    if (ids.length === 0) continue;
+    const links = ids
+      .map((id) => {
+        const hrefValue = href(id).split("/").map(encodeURIComponent).join("/");
+        return `[${id}](${hrefValue})`;
+      })
+      .join(" · ");
+    lines.push(`- ${group.label}: ${links}`);
+  }
+  return lines.join("\n");
+}
+
+/** 从正文剥离关系块；保留块后可能的用户内容。 */
+export function stripRelations(body: string): string {
+  const start = body.indexOf(RELATIONS_START);
+  if (start < 0) return body;
+  const end = body.indexOf(RELATIONS_END, start + RELATIONS_START.length);
+  const cut = end >= 0 ? end + RELATIONS_END.length : body.length;
+  return `${body.slice(0, start)}${body.slice(cut)}`.replace(/\n{3,}/g, "\n\n").trimEnd();
+}
+
+// ---------------------------------------------------------------------------
+// 序列化
+// ---------------------------------------------------------------------------
+
+function yamlScalar(value: string): string {
+  if (value === "") return '""';
+  if (/^\s|\s$/.test(value)) return JSON.stringify(value);
+  if (/^[-?:,[\]{}#&*!|>'"%@`]/.test(value)) return JSON.stringify(value);
+  if (/:\s|#\s|:$|[\n\r\t]/.test(value)) return JSON.stringify(value);
+  if (/^(true|false|null|~|yes|no|on|off)$/i.test(value)) return JSON.stringify(value);
+  if (/^[-+]?\d+(?:\.\d+)?$/.test(value)) return JSON.stringify(value);
+  return value;
+}
+
+function emitString(lines: string[], key: string, value: string): void {
+  if (value === "") return;
+  lines.push(`${key}: ${yamlScalar(value)}`);
+}
+
+function emitList(lines: string[], key: string, values: readonly string[]): void {
+  const cleaned = values.map((value) => value.trim()).filter(Boolean);
+  if (cleaned.length === 0) return;
+  lines.push(`${key}:`);
+  for (const value of cleaned) lines.push(`  - ${yamlScalar(value)}`);
+}
+
+function emitUnknown(lines: string[], key: string, value: unknown): void {
+  if (value === undefined || value === null) return;
+  if (Array.isArray(value)) {
+    if (value.length === 0) return;
+    lines.push(`${key}:`);
+    for (const item of value) lines.push(`  - ${yamlScalar(String(item))}`);
+    return;
+  }
+  if (typeof value === "boolean" || typeof value === "number") {
+    lines.push(`${key}: ${value}`);
+    return;
+  }
+  if (typeof value === "string") {
+    if (value !== "") lines.push(`${key}: ${yamlScalar(value)}`);
+    return;
+  }
+  lines.push(`${key}: ${JSON.stringify(value)}`);
+}
+
+export interface SerializeOptions {
+  /** 把引用 id 映射成相对链接目标；默认 <id>.md。 */
+  href?: (id: string) => string;
+}
+
+export function serializeNode(node: AnyNode, options: SerializeOptions = {}): string {
+  const lines: string[] = ["---"];
+  lines.push(`id: ${yamlScalar(node.id)}`);
+  lines.push(`kind: ${node.kind}`);
+  lines.push(`title: ${yamlScalar(node.title)}`);
+  emitList(lines, "aliases", node.aliases);
+  if (node.date) lines.push(`date: ${node.date}`);
+
+  switch (node.kind) {
+    case "direction":
+      emitString(lines, "goal", node.goal);
+      lines.push(`status: ${node.status}`);
+      emitList(lines, "needs", node.needs);
+      emitList(lines, "hits", node.hits);
+      emitList(lines, "assumes", node.assumes);
+      break;
+    case "hypothesis":
+      emitList(lines, "direction", node.direction);
+      break;
+    case "experiment":
+      emitList(lines, "direction", node.direction);
+      emitList(lines, "hypothesis", node.hypothesis);
+      emitList(lines, "from", node.from);
+      emitString(lines, "method", node.method);
+      emitList(lines, "conditions", node.conditions);
+      emitString(lines, "result", node.result);
+      lines.push(`verdict: ${node.verdict}`);
+      if (node.final) lines.push("final: true");
+      emitList(lines, "hits", node.hits);
+      emitList(lines, "yields", node.yields);
+      emitList(lines, "assumes", node.assumes);
+      emitList(lines, "evidence", node.evidence);
+      emitString(lines, "commit", node.commit);
+      break;
+    case "blocker":
+      lines.push(`type: ${node.type}`);
+      lines.push(`status: ${node.status}`);
+      emitList(lines, "resolvedBy", node.resolvedBy);
+      break;
+    case "finding":
+      emitString(lines, "confidence", node.confidence);
+      emitList(lines, "conditions", node.conditions);
+      emitList(lines, "supersedes", node.supersedes);
+      emitList(lines, "assumes", node.assumes);
+      emitList(lines, "evidence", node.evidence);
+      break;
+  }
+
+  for (const [key, value] of Object.entries(node.extra)) {
+    if (knownOutputKeys(node).has(key)) continue;
+    emitUnknown(lines, key, value);
+  }
+
+  lines.push("---", "");
+  const body = stripRelations(node.body).replace(/^\n+/, "").replace(/\s+$/, "");
+  if (body) lines.push(body);
+  const relations = relationsMarkdown(node, options.href);
+  if (relations) {
+    if (body) lines.push("");
+    lines.push(RELATIONS_START, relations, RELATIONS_END);
+  }
+  return `${lines.join("\n")}\n`;
+}
+
+function knownOutputKeys(node: AnyNode): Set<string> {
+  return KNOWN_KEYS[node.kind];
+}
+
+/** 保证正文有标题行；返回用于写入的节点副本的 body。 */
+export function bodyWithHeading(title: string, body: string): string {
+  const trimmed = stripRelations(body).replace(/\r\n/g, "\n").trim();
+  if (!trimmed) return `# ${title}\n`;
+  if (/^#\s+/.test(trimmed)) return `${trimmed}\n`;
+  return `# ${title}\n\n${trimmed}\n`;
+}

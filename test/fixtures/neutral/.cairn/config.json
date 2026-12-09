@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "name": "neutral-ci",
+  "conditions": {
+    "runner": "small",
+    "jobs": "2"
+  }
+}

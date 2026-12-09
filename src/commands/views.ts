@@ -1,0 +1,713 @@
+/** 查看类命令：check / why / frontier / path / ls / stats / doctor。 */
+
+import { getValue, hasValue } from "../args.ts";
+import { CairnError } from "../errors.ts";
+import {
+  BLOCKER_TYPE_LABEL,
+  DIRECTION_STATUS_LABEL,
+  evidencePointers,
+  HYPOTHESIS_STATUS_LABEL,
+  isKindValue,
+  isVerdictValue,
+  KIND_LABEL,
+  VERDICT_LABEL,
+  VERDICTS,
+  type AnyNode,
+  type BlockerNode,
+  type BlockerType,
+  type DirectionNode,
+  type ExperimentNode,
+  type FindingNode,
+  type HypothesisNode,
+  type Kind,
+} from "../model.ts";
+import { searchNodes, splitQueryArgs } from "../search.ts";
+import { displayWidth, padEndDisplay, truncateDisplay } from "../ui.ts";
+import {
+  findOne,
+  nodeState,
+  nodeView,
+  printJson,
+  reopenReasons,
+  type Ctx,
+} from "./context.ts";
+import type { ReopenSignals } from "../graph.ts";
+
+type Role = "dead" | "retryable" | "blocker" | "blocked" | "related";
+
+interface CheckItem {
+  node: AnyNode;
+  score: number;
+  field: string;
+  role: Role;
+  deadEnd: boolean;
+  reopenable: boolean;
+  signals: ReopenSignals;
+}
+
+function classify(ctx: Ctx, node: AnyNode): { role: Role; deadEnd: boolean; reopenable: boolean; signals: ReopenSignals } {
+  const graph = ctx.session.graph;
+  const signals = graph.reopenSignals(node);
+  const hasSignal =
+    signals.retryable ||
+    signals.stalePremises.length > 0 ||
+    signals.conditionDiffs.some((diff) => diff.status === "differs");
+
+  if (node.kind === "experiment" && node.verdict === "refute" && node.final) {
+    return { deadEnd: true, reopenable: hasSignal, role: hasSignal ? "retryable" : "dead", signals };
+  }
+  if (node.kind === "direction" && node.status === "dead") {
+    return { deadEnd: true, reopenable: hasSignal, role: hasSignal ? "retryable" : "dead", signals };
+  }
+  if (node.kind === "experiment" && node.verdict === "blocked") {
+    return {
+      deadEnd: false,
+      reopenable: signals.retryable,
+      role: signals.retryable ? "retryable" : "blocked",
+      signals,
+    };
+  }
+  if (node.kind === "blocker") return { deadEnd: false, reopenable: false, role: "blocker", signals };
+  return { deadEnd: false, reopenable: false, role: "related", signals };
+}
+
+const ROLE_ORDER: Record<Role, number> = { dead: 0, retryable: 1, blocker: 2, blocked: 3, related: 4 };
+
+function roleIcon(ctx: Ctx, item: CheckItem): string {
+  if (item.role === "dead") return "⛔";
+  if (item.role === "retryable") return "♻";
+  if (item.role === "blocker") {
+    const node = item.node;
+    if (node.kind === "blocker") {
+      const state = ctx.session.graph.blockerState(node.id);
+      if (state.effective === "resolved") return "✅";
+      if (state.effective === "dubious") return "⚠";
+    }
+    return "🧱";
+  }
+  if (item.role === "blocked") return "⏸";
+  const node = item.node;
+  if (node.kind === "finding" && ctx.session.graph.isSuperseded(node.id)) return "⚠";
+  if (node.kind === "experiment" && node.verdict === "support" && node.final) return "✅";
+  if (node.kind === "direction" && node.status === "dead") return "☠";
+  return "•";
+}
+
+function checkItemLines(ctx: Ctx, item: CheckItem): string[] {
+  const graph = ctx.session.graph;
+  const node = item.node;
+  const state = nodeState(graph, node);
+  const lines: string[] = [
+    `${roleIcon(ctx, item)} ${node.id}  ${ctx.session.store.label(node.kind)} · ${state.label}${node.date ? ` · ${node.date}` : ""}`,
+    `   ${node.title}`,
+  ];
+
+  if (node.kind === "experiment") {
+    const bits: string[] = [];
+    if (node.conditions.length > 0) bits.push(`条件: ${node.conditions.join(" · ")}`);
+    bits.push(`证据 ${evidencePointers(node).length} 条`);
+    if (node.assumes.length > 0) {
+      bits.push(`前提: ${node.assumes.map((id) => `${id} ${graph.isSuperseded(id) ? "⚠" : "✅"}`).join(" · ")}`);
+    }
+    lines.push(`   ${bits.join("   ")}`);
+  } else if (node.kind === "blocker") {
+    const blockerState = graph.blockerState(node.id);
+    const bits = [`类型: ${BLOCKER_TYPE_LABEL[node.type]}`];
+    if (blockerState.effective === "resolved") {
+      bits.push(`已由 ${blockerState.resolvers.map((resolver) => resolver.id).join(", ") || "(未记录)"} 解掉`);
+    } else if (blockerState.effective === "dubious") {
+      bits.push(`⚠ ${blockerState.note ?? "解药失效"}`);
+    } else {
+      bits.push("未解");
+    }
+    lines.push(`   ${bits.join("   ")}`);
+  } else if (node.kind === "finding" && graph.isSuperseded(node.id)) {
+    lines.push(`   ⚠ 已作废（被 ${graph.supersededBy(node.id).join(", ")} 推翻）`);
+  } else if (node.kind === "hypothesis") {
+    lines.push(`   状态: ${HYPOTHESIS_STATUS_LABEL[graph.hypothesisStatus(node.id)]}`);
+  } else if (node.kind === "direction" && node.status === "dead") {
+    lines.push(`   已判死；撞到的卡点: ${node.hits.join(", ") || "(未记录)"}`);
+  }
+
+  for (const reason of reopenReasons(graph, node)) lines.push(`   ${reason}`);
+  return lines;
+}
+
+export function cmdCheck(ctx: Ctx): number {
+  const terms = splitQueryArgs(ctx.args.positionals);
+  if (terms.length === 0) throw new CairnError("usage", `用法: cairn check <关键词…>`);
+
+  const graph = ctx.session.graph;
+  const query = ctx.args.positionals.join(" ");
+  const coverage = graph.coverage();
+  const matches = searchNodes(graph.nodes.values(), terms);
+
+  const items: CheckItem[] = matches.map((match) => {
+    const classification = classify(ctx, match.node);
+    return {
+      node: match.node,
+      score: match.score,
+      field: match.field,
+      ...classification,
+    };
+  });
+  items.sort(
+    (left, right) =>
+      ROLE_ORDER[left.role] - ROLE_ORDER[right.role] ||
+      right.score - left.score ||
+      (right.node.date || "").localeCompare(left.node.date || "") ||
+      left.node.id.localeCompare(right.node.id),
+  );
+
+  const deadEnds = items.filter((item) => item.deadEnd);
+  const hardDeadEnds = deadEnds.filter((item) => !item.reopenable);
+  const exitCode = hardDeadEnds.length > 0 ? 3 : deadEnds.length > 0 ? 4 : 0;
+  const summary = {
+    deadEnds: deadEnds.length,
+    hardDeadEnds: hardDeadEnds.length,
+    reopenable: items.filter((item) => item.role === "retryable").length,
+    related: items.filter((item) => item.role === "blocked" || item.role === "blocker" || item.role === "related").length,
+    exitCode,
+  };
+
+  if (ctx.json) {
+    printJson(ctx, {
+      ok: true,
+      command: "check",
+      query,
+      graph: { nodes: graph.nodes.size, coverage },
+      hits: items.slice(0, 50).map((item) => ({
+        id: item.node.id,
+        kind: item.node.kind,
+        title: item.node.title,
+        date: item.node.date,
+        role: item.role,
+        deadEnd: item.deadEnd,
+        reopenable: item.reopenable,
+        score: item.score,
+        field: item.field,
+        signals: item.signals,
+      })),
+      summary,
+      exitCode,
+    });
+    return exitCode;
+  }
+
+  ctx.out(
+    `🔍 check “${query}” · 图内 ${graph.nodes.size} 节点 · 已判读 ${coverage.percent}%（${coverage.adjudicated}/${coverage.total} 实验）`,
+  );
+  const loadErrors = graph.issues.filter((issue) => issue.severity === "error").length;
+  if (loadErrors > 0) {
+    ctx.out(`⚠ 图内有 ${loadErrors} 个载入错误，结果可能不完整；运行 cairn doctor 查看。`);
+  }
+  ctx.out("");
+
+  if (items.length === 0) {
+    ctx.out("（没有命中记录）");
+    ctx.out("这不等于没走过：图内可能还有未收录的路线，请继续查日志、笔记与提交历史。");
+    ctx.out(
+      `已判读 ${coverage.percent}%（${coverage.adjudicated}/${coverage.total} 实验）` +
+        (coverage.total > coverage.adjudicated ? `，仍有 ${coverage.total - coverage.adjudicated} 条未判读。` : "。"),
+    );
+    return exitCode;
+  }
+
+  const shown = items.slice(0, 12);
+  for (const item of shown) {
+    for (const line of checkItemLines(ctx, item)) ctx.out(line);
+  }
+  if (items.length > shown.length) ctx.out(`… 另有 ${items.length - shown.length} 条相关记录未显示`);
+
+  ctx.out("");
+  const parts = [`${summary.deadEnds} 条定案否定`];
+  if (summary.hardDeadEnds < summary.deadEnds) {
+    parts.push(`其中 ${summary.deadEnds - summary.hardDeadEnds} 条带重开信号`);
+  }
+  parts.push(`${summary.reopenable} 条可重开`, `${summary.related} 条相关`);
+  ctx.out(`结论: ${parts.join(" · ")}（exit ${exitCode}）`);
+  if (exitCode === 0) {
+    ctx.out("没有命中定案否定不代表可以放心开做；仍需结合日志、笔记与代码检索确认。");
+  }
+  return exitCode;
+}
+
+function refSummary(graph: NonNullable<Ctx["session"]>["graph"], id: string): string {
+  const node = graph.node(id);
+  if (!node) return `${id}（缺失）`;
+  const state = nodeState(graph, node);
+  return `${node.id}  ${KIND_LABEL[node.kind]} · ${state.label}  ${node.title}`;
+}
+
+function pushRefSection(lines: string[], label: string, graph: Ctx["session"]["graph"], ids: readonly string[]): void {
+  if (ids.length === 0) return;
+  lines.push(`   ${label}:`);
+  for (const id of ids) lines.push(`     - ${refSummary(graph, id)}`);
+}
+
+export function cmdWhy(ctx: Ctx): number {
+  const refText = ctx.args.positionals.join(" ").trim();
+  if (!refText) throw new CairnError("usage", `用法: cairn why <节点>`);
+  const node = findOne(ctx, refText);
+  const graph = ctx.session.graph;
+  const state = nodeState(graph, node);
+  const lines: string[] = [
+    `${node.kind === "experiment" ? "🧪" : node.kind === "finding" ? "📌" : node.kind === "blocker" ? "🧱" : node.kind === "direction" ? "🎯" : "💭"} ${node.id}  ${KIND_LABEL[node.kind]} · ${state.label}${node.date ? ` · ${node.date}` : ""}`,
+    `   ${node.title}`,
+  ];
+
+  if (node.kind === "experiment") {
+    if (node.method) lines.push(`   方法: ${node.method}`);
+    if (node.result) lines.push(`   结果: ${node.result}`);
+    if (node.conditions.length > 0) lines.push(`   条件: ${node.conditions.join(" · ")}`);
+    const pointers = evidencePointers(node);
+    if (pointers.length > 0) {
+      lines.push("   证据:");
+      for (const pointer of pointers) lines.push(`     - ${pointer}`);
+    } else {
+      lines.push("   证据: (无)");
+    }
+    pushRefSection(lines, "属于方向", graph, node.direction);
+    pushRefSection(lines, "检验假设", graph, node.hypothesis);
+    pushRefSection(lines, "接续", graph, node.from);
+    pushRefSection(lines, "依赖前提", graph, node.assumes);
+    pushRefSection(lines, "撞到卡点", graph, node.hits);
+    pushRefSection(lines, "产出结论", graph, node.yields);
+  } else if (node.kind === "finding") {
+    lines.push(`   置信度: ${node.confidence}`);
+    if (node.conditions.length > 0) lines.push(`   条件: ${node.conditions.join(" · ")}`);
+    if (node.evidence.length > 0) {
+      lines.push("   证据:");
+      for (const pointer of node.evidence) lines.push(`     - ${pointer}`);
+    }
+    if (graph.isSuperseded(node.id)) {
+      lines.push(`   ⚠ 已作废（被 ${graph.supersededBy(node.id).join(", ")} 推翻）`);
+    } else {
+      lines.push("   状态: 成立");
+    }
+    pushRefSection(lines, "推翻", graph, node.supersedes);
+    pushRefSection(lines, "依赖前提", graph, node.assumes);
+    pushRefSection(lines, "由实验产出", graph, graph.yieldedBy(node.id).map((experiment) => experiment.id));
+    pushRefSection(lines, "被这些节点依赖", graph, graph.usersOfPremise(node.id).map((user) => user.id));
+  } else if (node.kind === "blocker") {
+    const blockerState = graph.blockerState(node.id);
+    lines.push(`   类型: ${BLOCKER_TYPE_LABEL[node.type]}`);
+    lines.push(`   状态: ${blockerState.effective === "resolved" ? "已解" : blockerState.effective === "dubious" ? "解药失效" : "未解"}`);
+    if (blockerState.note) lines.push(`   说明: ${blockerState.note}`);
+    pushRefSection(lines, "由这些节点解掉", graph, node.resolvedBy);
+    const hits = graph.nodesHittingBlocker(node.id);
+    pushRefSection(lines, "挡住实验", graph, hits.experiments.map((experiment) => experiment.id));
+    pushRefSection(lines, "挡住方向", graph, hits.directions.map((direction) => direction.id));
+    lines.push(`   挡住数量: ${graph.blockedCount(node.id)}（blocked 实验 + dead 方向）`);
+  } else if (node.kind === "hypothesis") {
+    lines.push(`   派生状态: ${HYPOTHESIS_STATUS_LABEL[graph.hypothesisStatus(node.id)]}`);
+    pushRefSection(lines, "属于方向", graph, node.direction);
+    pushRefSection(lines, "检验实验", graph, graph.experimentsForHypothesis(node.id).map((experiment) => experiment.id));
+  } else if (node.kind === "direction") {
+    if (node.goal) lines.push(`   目标: ${node.goal}`);
+    lines.push(`   状态: ${DIRECTION_STATUS_LABEL[node.status]}`);
+    pushRefSection(lines, "需要前提", graph, node.needs);
+    pushRefSection(lines, "依赖前提", graph, node.assumes);
+    pushRefSection(lines, "撞到卡点", graph, node.hits);
+    pushRefSection(lines, "方向内实验", graph, graph.experimentsForDirection(node.id).map((experiment) => experiment.id));
+  }
+
+  const reasons = graph.reopenSignals(node);
+  const hasSignal =
+    reasons.retryable ||
+    reasons.stalePremises.length > 0 ||
+    reasons.conditionDiffs.some((diff) => diff.status === "differs");
+  lines.push("");
+  lines.push("   ── 重开信号 ──");
+  if (hasSignal) {
+    for (const reason of reopenReasons(graph, node)) lines.push(`   ${reason}`);
+  } else {
+    lines.push("   无（未发现卡点已解、前提作废或条件变化）");
+  }
+
+  if (ctx.json) {
+    printJson(ctx, {
+      ok: true,
+      command: "why",
+      node: nodeView(node, ctx.session.store),
+      state,
+      signals: reasons,
+    });
+    return 0;
+  }
+  for (const line of lines) ctx.out(line);
+  return 0;
+}
+
+export function cmdFrontier(ctx: Ctx): number {
+  const graph = ctx.session.graph;
+  const coverage = graph.coverage();
+
+  const openBlockers = graph.blockers().filter((blocker) => graph.blockerState(blocker.id).effective !== "resolved");
+  const typeRank: Record<BlockerType, number> = {
+    environment: 0,
+    tooling: 1,
+    resource: 2,
+    knowledge: 3,
+    mechanism: 4,
+    unknown: 5,
+  };
+  openBlockers.sort(
+    (left, right) =>
+      graph.blockedCount(right.id) - graph.blockedCount(left.id) ||
+      typeRank[left.type] - typeRank[right.type] ||
+      left.id.localeCompare(right.id),
+  );
+
+  const inProgress = graph
+    .experiments()
+    .filter((experiment) => experiment.verdict === "open" || experiment.verdict === "untriaged")
+    .sort((left, right) => (right.date || "").localeCompare(left.date || "") || left.id.localeCompare(right.id));
+
+  const retryable: AnyNode[] = [];
+  for (const experiment of graph.experiments()) {
+    if (experiment.verdict === "blocked" && graph.reopenSignals(experiment).retryable) retryable.push(experiment);
+  }
+  for (const direction of graph.directions()) {
+    if (direction.status === "dead" && graph.reopenSignals(direction).retryable) retryable.push(direction);
+  }
+
+  const stale: AnyNode[] = [...graph.nodes.values()].filter(
+    (node) => graph.reopenSignals(node).stalePremises.length > 0,
+  );
+
+  const dubious = graph.blockers().filter((blocker) => graph.blockerState(blocker.id).effective === "dubious");
+
+  if (ctx.json) {
+    printJson(ctx, {
+      ok: true,
+      command: "frontier",
+      graph: { nodes: graph.nodes.size, coverage },
+      openBlockers: openBlockers.map((blocker) => ({
+        id: blocker.id,
+        title: blocker.title,
+        type: blocker.type,
+        blockedCount: graph.blockedCount(blocker.id),
+        state: graph.blockerState(blocker.id),
+      })),
+      inProgress: inProgress.map((experiment) => ({ id: experiment.id, title: experiment.title, verdict: experiment.verdict })),
+      retryable: retryable.map((node) => ({ id: node.id, kind: node.kind, title: node.title })),
+      stale: stale.map((node) => ({
+        id: node.id,
+        kind: node.kind,
+        title: node.title,
+        premises: graph.reopenSignals(node).stalePremises,
+      })),
+      dubious: dubious.map((blocker) => ({ id: blocker.id, title: blocker.title, note: graph.blockerState(blocker.id).note })),
+    });
+    return 0;
+  }
+
+  ctx.out(`🧭 当前前沿 · ${graph.nodes.size} 节点 · 已判读 ${coverage.percent}%（${coverage.adjudicated}/${coverage.total} 实验）`);
+  ctx.out("");
+
+  ctx.out(`🧱 立着的卡点（${openBlockers.length}）`);
+  if (openBlockers.length === 0) {
+    ctx.out("   （无）");
+  } else {
+    openBlockers.forEach((blocker, index) => {
+      const state = graph.blockerState(blocker.id);
+      const hits = graph.nodesHittingBlocker(blocker.id);
+      ctx.out(
+        `  ${index + 1}. ${state.effective === "dubious" ? "⚠" : "🧱"} ${blocker.id}  ${BLOCKER_TYPE_LABEL[blocker.type]} · ${state.effective === "dubious" ? "解药失效" : "未解"} · 挡住 ${graph.blockedCount(blocker.id)}`,
+      );
+      ctx.out(`     ${blocker.title}`);
+      if (state.note) ctx.out(`     ⚠ ${state.note}`);
+      const blocked: string[] = [];
+      for (const experiment of hits.experiments) {
+        if (experiment.verdict === "blocked") blocked.push(`${experiment.id}（被卡住）`);
+      }
+      for (const direction of hits.directions) {
+        if (direction.status === "dead") blocked.push(`${direction.id}（已判死）`);
+      }
+      if (blocked.length > 0) ctx.out(`     挡住: ${blocked.join(" · ")}`);
+    });
+  }
+
+  ctx.out("");
+  ctx.out(`▶ 进行中（${inProgress.length}）`);
+  if (inProgress.length === 0) ctx.out("   （无）");
+  for (const experiment of inProgress) {
+    ctx.out(`  ${experiment.verdict === "untriaged" ? "◻" : "▶"} ${experiment.id}  ${experiment.title}`);
+  }
+
+  ctx.out("");
+  ctx.out(`♻ 可重开（${retryable.length}）`);
+  if (retryable.length === 0) ctx.out("   （无）");
+  for (const node of retryable) {
+    const reasons = reopenReasons(graph, node)
+      .map((reason) => reason.replace(/^♻ /, ""))
+      .join("；");
+    ctx.out(`  ♻ ${node.id}  ${ctx.session.store.label(node.kind)} —— ${reasons}`);
+  }
+
+  ctx.out("");
+  ctx.out(`⚠ 前提失效（${stale.length}）`);
+  if (stale.length === 0) ctx.out("   （无）");
+  for (const node of stale) {
+    const premises = graph
+      .reopenSignals(node)
+      .stalePremises.map((premise) => `${premise.id}（被 ${premise.supersededBy.join(", ")} 推翻）`)
+      .join("；");
+    ctx.out(`  ⚠ ${node.id}  依赖 ${premises}`);
+  }
+
+  if (dubious.length > 0) {
+    ctx.out("");
+    ctx.out(`⚠ 解药失效的卡点（${dubious.length}）`);
+    for (const blocker of dubious) {
+      ctx.out(`  ⚠ ${blocker.id}  ${blocker.title} —— ${graph.blockerState(blocker.id).note ?? "解药失效"}`);
+    }
+  }
+
+  return 0;
+}
+
+export function cmdPath(ctx: Ctx): number {
+  const refText = ctx.args.positionals.join(" ").trim();
+  if (!refText) throw new CairnError("usage", `用法: cairn path <节点>`);
+  const node = findOne(ctx, refText);
+  const graph = ctx.session.graph;
+  const chain = graph.pathTo(node.id);
+
+  if (ctx.json) {
+    printJson(ctx, {
+      ok: true,
+      command: "path",
+      path: chain.map((item) => ({ id: item.id, kind: item.kind, title: item.title, state: nodeState(graph, item) })),
+    });
+    return 0;
+  }
+
+  ctx.out(`🧭 到 ${node.id} 的路线（${chain.length} 步）`);
+  if (chain.length === 1) {
+    ctx.out("   没有上游记录，可作为路线起点。");
+    return 0;
+  }
+  chain.forEach((item, index) => {
+    const state = nodeState(graph, item);
+    const prefix = index === 0 ? "  " : "  → ";
+    ctx.out(`${prefix}${item.id}  ${KIND_LABEL[item.kind]} · ${state.label}  ${item.title}`);
+  });
+  return 0;
+}
+
+export function cmdLs(ctx: Ctx): number {
+  const graph = ctx.session.graph;
+  const kindFilter = getValue(ctx.args, "kind");
+  if (kindFilter && !isKindValue(kindFilter)) {
+    throw new CairnError("bad-kind", `无效类型: ${kindFilter}（可选: ${Object.keys(KIND_LABEL).join(" / ")}）`);
+  }
+  const verdictFilter = getValue(ctx.args, "verdict");
+  if (verdictFilter && !isVerdictValue(verdictFilter)) {
+    throw new CairnError("bad-verdict", `无效判决: ${verdictFilter}（可选: ${VERDICTS.join(" / ")}）`);
+  }
+  const statusFilter = getValue(ctx.args, "status");
+  const directionFilter = hasValue(ctx.args, "direction")
+    ? findOne(ctx, getValue(ctx.args, "direction")!, ["direction"]).id
+    : null;
+  const sort = getValue(ctx.args, "sort") ?? "date";
+  if (!["date", "id", "title"].includes(sort)) {
+    throw new CairnError("bad-sort", `无效排序: ${sort}（可选: date / id / title）`);
+  }
+  const limitRaw = getValue(ctx.args, "limit") ?? "50";
+  const limit = Number(limitRaw);
+  if (!Number.isInteger(limit) || limit < 0) throw new CairnError("bad-limit", `--limit 需要非负整数: ${limitRaw}`);
+
+  let nodes = [...graph.nodes.values()];
+  if (kindFilter) nodes = nodes.filter((node) => node.kind === kindFilter);
+  if (verdictFilter) {
+    nodes = nodes.filter((node) => node.kind === "experiment" && node.verdict === verdictFilter);
+  }
+  if (statusFilter) {
+    nodes = nodes.filter((node) => nodeState(graph, node).detail === statusFilter);
+  }
+  if (directionFilter) {
+    nodes = nodes.filter((node) => {
+      if (node.kind === "experiment" || node.kind === "hypothesis") return node.direction.includes(directionFilter);
+      return false;
+    });
+  }
+
+  if (sort === "date") {
+    nodes.sort((left, right) => (right.date || "").localeCompare(left.date || "") || left.id.localeCompare(right.id));
+  } else if (sort === "title") {
+    nodes.sort((left, right) => left.title.localeCompare(right.title, "zh") || left.id.localeCompare(right.id));
+  } else {
+    nodes.sort((left, right) => left.id.localeCompare(right.id));
+  }
+
+  const total = nodes.length;
+  const shown = limit === 0 ? nodes : nodes.slice(0, limit);
+
+  if (ctx.json) {
+    printJson(ctx, {
+      ok: true,
+      command: "ls",
+      total,
+      nodes: shown.map((node) => ({ ...nodeView(node, ctx.session.store), state: nodeState(graph, node) })),
+    });
+    return 0;
+  }
+
+  ctx.out(`共 ${total} 个节点${shown.length < total ? `，显示前 ${shown.length} 条（--limit 0 显示全部）` : ""}`);
+  if (shown.length === 0) return 0;
+
+  const rows = shown.map((node) => ({
+    id: node.id,
+    kind: ctx.session.store.label(node.kind),
+    state: nodeState(graph, node).label,
+    date: node.date || "—",
+    title: node.title,
+  }));
+  const idWidth = Math.min(Math.max(...rows.map((row) => row.id.length)) + 2, 30);
+  const kindWidth = Math.max(4, ...rows.map((row) => displayWidth(row.kind))) + 2;
+  const stateWidth = Math.max(4, ...rows.map((row) => displayWidth(row.state))) + 2;
+
+  ctx.out(
+    `${padEndDisplay("id", idWidth)}${padEndDisplay("类型", kindWidth)}${padEndDisplay("状态", stateWidth)}${padEndDisplay("日期", 12)}标题`,
+  );
+  for (const row of rows) {
+    ctx.out(
+      `${padEndDisplay(truncateDisplay(row.id, idWidth - 1), idWidth)}${padEndDisplay(row.kind, kindWidth)}${padEndDisplay(row.state, stateWidth)}${padEndDisplay(row.date, 12)}${row.title}`,
+    );
+  }
+  return 0;
+}
+
+export function cmdStats(ctx: Ctx): number {
+  const graph = ctx.session.graph;
+  const experiments = graph.experiments();
+  const coverage = graph.coverage();
+
+  const kindCounts = Object.fromEntries(
+    Object.keys(KIND_LABEL).map((kind) => [kind, graph.byKind(kind as Kind).length]),
+  ) as Record<Kind, number>;
+  const verdictCounts = Object.fromEntries(VERDICTS.map((verdict) => [verdict, 0])) as Record<string, number>;
+  for (const experiment of experiments) verdictCounts[experiment.verdict] = (verdictCounts[experiment.verdict] ?? 0) + 1;
+
+  const directionCounts = Object.fromEntries(
+    ["active", "paused", "dead", "done"].map((status) => [status, 0]),
+  ) as Record<string, number>;
+  for (const direction of graph.directions()) directionCounts[direction.status] = (directionCounts[direction.status] ?? 0) + 1;
+
+  const blockerStates = { open: 0, resolved: 0, dubious: 0 };
+  for (const blocker of graph.blockers()) {
+    const state = graph.blockerState(blocker.id);
+    blockerStates[state.effective === "dubious" ? "dubious" : state.effective === "resolved" ? "resolved" : "open"]++;
+  }
+
+  const supersededFindings = graph.findings().filter((finding) => graph.isSuperseded(finding.id)).length;
+  const retryable = [
+    ...experiments.filter((experiment) => experiment.verdict === "blocked" && graph.reopenSignals(experiment).retryable),
+    ...graph.directions().filter((direction) => direction.status === "dead" && graph.reopenSignals(direction).retryable),
+  ];
+  const stale = [...graph.nodes.values()].filter((node) => graph.reopenSignals(node).stalePremises.length > 0);
+
+  const duplicateNew = graph.duplicateNewExperiments();
+  const freshExperiments = experiments.filter(
+    (experiment) => experiment.verdict === "open" || experiment.verdict === "untriaged",
+  ).length;
+  const duplicateRate = freshExperiments === 0 ? 0 : Math.round((duplicateNew.length / freshExperiments) * 100);
+
+  const duplicateExperimentPairs = graph.duplicateExperimentPairs();
+  const duplicateBlockerPairs = graph.duplicateBlockerPairs();
+  const conditionChanged = experiments.filter(
+    (experiment) => graph.conditionDiffs(experiment.conditions).some((diff) => diff.status === "differs"),
+  ).length;
+
+  const issues = [...graph.issues, ...graph.invariantIssues()];
+  const errors = issues.filter((issue) => issue.severity === "error").length;
+  const warnings = issues.filter((issue) => issue.severity === "warning").length;
+
+  if (ctx.json) {
+    printJson(ctx, {
+      ok: true,
+      command: "stats",
+      graph: { nodes: graph.nodes.size, coverage },
+      kindCounts,
+      verdictCounts,
+      directionCounts,
+      blockerStates,
+      supersededFindings,
+      retryable: retryable.map((node) => node.id),
+      stale: stale.map((node) => node.id),
+      duplicateNew,
+      duplicateRate,
+      duplicateExperimentPairs,
+      duplicateBlockerPairs,
+      conditionChanged,
+      issues: { errors, warnings },
+    });
+    return 0;
+  }
+
+  ctx.out(`📊 stats · ${graph.nodes.size} 节点`);
+  ctx.out(
+    `  方向 ${kindCounts.direction} · 假设 ${kindCounts.hypothesis} · 实验 ${kindCounts.experiment} · 卡点 ${kindCounts.blocker} · 结论 ${kindCounts.finding}`,
+  );
+  ctx.out(
+    `  实验判决: ${VERDICTS.map((verdict) => `${VERDICT_LABEL[verdict]} ${verdictCounts[verdict]}`).join(" · ")}`,
+  );
+  ctx.out(`  已判读: ${coverage.adjudicated}/${coverage.total}（${coverage.percent}%）`);
+  ctx.out(
+    `  方向: 进行中 ${directionCounts.active} · 暂停 ${directionCounts.paused} · 已判死 ${directionCounts.dead} · 完成 ${directionCounts.done}`,
+  );
+  ctx.out(`  卡点: 未解 ${blockerStates.open} · 已解 ${blockerStates.resolved} · 解药失效 ${blockerStates.dubious}`);
+  ctx.out(`  结论: ${supersededFindings} 条已作废`);
+  ctx.out(`  重开: ${retryable.length} 可重试 · ${stale.length} 前提失效 · ${conditionChanged} 条件变化`);
+  ctx.out(
+    `  疑似重复实验: ${duplicateNew.length} 条新实验命中已有死路` +
+      (freshExperiments > 0 ? `（新实验命中率 ${duplicateRate}%）` : "") +
+      `，全库相似对 ${duplicateExperimentPairs.length}`,
+  );
+  ctx.out(`  疑似重复卡点: ${duplicateBlockerPairs.length} 对`);
+  ctx.out(`  数据问题: ${errors} error · ${warnings} warning（cairn doctor 查看）`);
+  return 0;
+}
+
+export function cmdDoctor(ctx: Ctx): number {
+  const graph = ctx.session.graph;
+  const all = [...graph.issues, ...graph.invariantIssues()];
+  const seen = new Set<string>();
+  const issues = all.filter((issue) => {
+    const key = `${issue.code}\u0000${issue.message}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  issues.sort((left, right) => {
+    const severity = left.severity === right.severity ? 0 : left.severity === "error" ? -1 : 1;
+    return severity || left.code.localeCompare(right.code) || left.message.localeCompare(right.message);
+  });
+
+  const errors = issues.filter((issue) => issue.severity === "error");
+  const warnings = issues.filter((issue) => issue.severity === "warning");
+  const exitCode = errors.length > 0 ? 1 : 0;
+
+  if (ctx.json) {
+    printJson(ctx, {
+      ok: exitCode === 0,
+      command: "doctor",
+      nodes: graph.nodes.size,
+      errors,
+      warnings,
+    });
+    return exitCode;
+  }
+
+  ctx.out(`🩺 doctor · ${graph.nodes.size} 节点 · ${errors.length} error · ${warnings.length} warning`);
+  if (issues.length === 0) {
+    ctx.out("✅ 结构检查通过");
+    return exitCode;
+  }
+  for (const issue of errors) ctx.out(`❌ [${issue.code}] ${issue.message}`);
+  for (const issue of warnings) ctx.out(`⚠ [${issue.code}] ${issue.message}`);
+  if (exitCode !== 0) ctx.out("有 error 需要修复；warning 不会阻断。");
+  return exitCode;
+}

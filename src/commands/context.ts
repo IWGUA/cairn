@@ -1,0 +1,190 @@
+/** 命令共享上下文、引用解析、状态显示。 */
+
+import { relative } from "node:path";
+
+import type { ParsedArgs } from "../args.ts";
+import { CairnError } from "../errors.ts";
+import type { Graph } from "../graph.ts";
+import {
+  blankNode,
+  BLOCKER_STATUS_LABEL,
+  DIRECTION_STATUS_LABEL,
+  HYPOTHESIS_STATUS_LABEL,
+  KIND_LABEL,
+  VERDICT_LABEL,
+  type AnyNode,
+  type Kind,
+} from "../model.ts";
+import { searchNodes, splitQueryArgs } from "../search.ts";
+import type { Session } from "../session.ts";
+import type { Store } from "../store.ts";
+
+export interface Ctx {
+  session: Session;
+  args: ParsedArgs;
+  json: boolean;
+  out: (text: string) => void;
+  /** `--body -` 时由 CLI 从 stdin 读入。 */
+  stdinText?: string;
+}
+
+export function printJson(ctx: Pick<Ctx, "out">, value: unknown): void {
+  ctx.out(JSON.stringify(value, null, 2));
+}
+
+export function nodeView(node: AnyNode, store: Store): Record<string, unknown> {
+  const { file, ...rest } = node;
+  return {
+    ...rest,
+    ...(file ? { file: relative(store.root, file) } : {}),
+  };
+}
+
+export function nodeState(graph: Graph, node: AnyNode): { label: string; detail: string } {
+  switch (node.kind) {
+    case "experiment":
+      return {
+        label: `${VERDICT_LABEL[node.verdict]}${node.final ? " · 定案" : ""}`,
+        detail: node.verdict,
+      };
+    case "hypothesis": {
+      const status = graph.hypothesisStatus(node.id);
+      return { label: HYPOTHESIS_STATUS_LABEL[status], detail: status };
+    }
+    case "direction":
+      return { label: DIRECTION_STATUS_LABEL[node.status], detail: node.status };
+    case "blocker": {
+      const state = graph.blockerState(node.id);
+      if (state.effective === "resolved") return { label: "已解", detail: "resolved" };
+      if (state.effective === "dubious") return { label: "解药失效", detail: "dubious" };
+      return { label: BLOCKER_STATUS_LABEL.open, detail: "open" };
+    }
+    case "finding":
+      return graph.isSuperseded(node.id)
+        ? { label: "已作废", detail: "superseded" }
+        : { label: `成立 · ${node.confidence}`, detail: "active" };
+  }
+}
+
+export function stateIcon(graph: Graph, node: AnyNode): string {
+  if (node.kind === "finding" && graph.isSuperseded(node.id)) return "⚠";
+  if (node.kind === "blocker") {
+    const state = graph.blockerState(node.id);
+    if (state.effective === "resolved") return "✅";
+    if (state.effective === "dubious") return "⚠";
+    return "🧱";
+  }
+  if (node.kind === "experiment") {
+    if (node.verdict === "refute" && node.final) return "⛔";
+    if (node.verdict === "blocked") return "⏸";
+    if (node.verdict === "support" && node.final) return "✅";
+    if (node.verdict === "open") return "▶";
+    if (node.verdict === "untriaged") return "◻";
+    return "•";
+  }
+  if (node.kind === "direction" && node.status === "dead") return "☠";
+  if (node.kind === "hypothesis") {
+    const status = graph.hypothesisStatus(node.id);
+    if (status === "refuted") return "✗";
+    if (status === "supported") return "✓";
+    if (status === "mixed") return "◐";
+  }
+  return "•";
+}
+
+export function nodeRef(graph: Graph, id: string): string {
+  const node = graph.node(id);
+  if (!node) return `${id}（缺失）`;
+  return `${node.id} ${KIND_LABEL[node.kind]} ${node.title}`;
+}
+
+export function findOne(ctx: Ctx, input: string, expect?: Kind[]): AnyNode {
+  const raw = input.trim();
+  if (!raw) throw new CairnError("empty-ref", "节点引用不能为空");
+
+  const candidates = ctx.session.graph.findExact(raw);
+  if (candidates.length === 0) {
+    const near = searchNodes(ctx.session.graph.nodes.values(), splitQueryArgs([raw])).slice(0, 5);
+    const hint =
+      near.length > 0
+        ? `\n相近记录:\n${near.map((match) => `  - ${match.node.id}  ${KIND_LABEL[match.node.kind]}  ${match.node.title}`).join("\n")}`
+        : "";
+    throw new CairnError(
+      "not-found",
+      `找不到节点: “${raw}”${hint}\n新建请用 new:<标题>（仅 --hits / --yields 支持）`,
+      { candidates: near.map((match) => match.node.id) },
+    );
+  }
+  if (candidates.length > 1) {
+    throw new CairnError(
+      "ambiguous-ref",
+      `引用不唯一: “${raw}”\n候选:\n${candidates.map((node) => `  - ${node.id}  ${KIND_LABEL[node.kind]}  ${node.title}`).join("\n")}\n提示: 用更完整的标题、别名或 id；新建请用 new:<标题>`,
+      { candidates: candidates.map((node) => node.id) },
+    );
+  }
+
+  const node = candidates[0]!;
+  if (expect && !expect.includes(node.kind)) {
+    throw new CairnError(
+      "wrong-kind",
+      `“${raw}” 是${KIND_LABEL[node.kind]}（${node.id}），这里需要${expect.map((kind) => KIND_LABEL[kind]).join(" / ")}`,
+    );
+  }
+  return node;
+}
+
+export interface ResolveRefsOptions {
+  field: string;
+  expect: Kind[];
+  create?: Kind;
+}
+
+/** 解析引用；`new:<标题>` 按 create 指定的类型新建。先校验完所有旧引用，再落新节点。 */
+export function resolveRefs(ctx: Ctx, rawValues: readonly string[], options: ResolveRefsOptions): string[] {
+  const plans: Array<{ kind: "existing"; id: string } | { kind: "new"; title: string }> = [];
+
+  for (const raw of rawValues) {
+    const value = raw.trim();
+    if (!value) continue;
+    if (value.startsWith("new:")) {
+      if (!options.create) {
+        throw new CairnError("bad-ref", `${options.field} 不支持 new:<标题>，请先显式创建`);
+      }
+      const title = value.slice(4).trim();
+      if (!title) throw new CairnError("bad-ref", `${options.field} 的 new: 后面缺少标题`);
+      plans.push({ kind: "new", title });
+      continue;
+    }
+    plans.push({ kind: "existing", id: findOne(ctx, value, options.expect).id });
+  }
+
+  const ids: string[] = [];
+  for (const plan of plans) {
+    if (plan.kind === "existing") {
+      ids.push(plan.id);
+      continue;
+    }
+    const node = blankNode(options.create!, plan.title);
+    if (node.kind === "finding") node.confidence = "medium";
+    ctx.session.store.create(node);
+    ids.push(node.id);
+  }
+
+  return [...new Set(ids)];
+}
+
+/** 供命令输出使用：把 signals 变成中文原因。 */
+export function reopenReasons(graph: Graph, node: AnyNode): string[] {
+  const signals = graph.reopenSignals(node);
+  const reasons: string[] = [];
+  for (const blocker of signals.resolvedBlockers) {
+    reasons.push(`♻ 卡点 ${blocker.id} 已由 ${blocker.by.join(", ") || "(未记录)"} 解掉 → 可重试`);
+  }
+  for (const premise of signals.stalePremises) {
+    reasons.push(`⚠ 前提 ${premise.id} 已被 ${premise.supersededBy.join(", ")} 推翻 → 判决可能失效`);
+  }
+  for (const diff of signals.conditionDiffs) {
+    if (diff.status === "differs") reasons.push(`⚠ 条件差异 ${diff.axis}=${diff.actual}（记录） / ${diff.axis}=${diff.expected}（当前默认）`);
+  }
+  return reasons;
+}

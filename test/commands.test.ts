@@ -1,0 +1,523 @@
+import { describe, expect, test } from "bun:test";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { Store } from "../src/store.ts";
+import { copyFixture, runInProcess } from "./helpers.ts";
+
+describe("记录命令", () => {
+  test("A6 一条 log 命令从开实验写到定案，耗时 < 30 秒", async () => {
+    const { root, cleanup } = copyFixture();
+    try {
+      const startedAt = performance.now();
+      const result = await runInProcess([
+        "--root",
+        root,
+        "log",
+        "缓存键加盐实验",
+        "--dir",
+        "dir-cache",
+        "--hyp",
+        "hyp-cache-prod",
+        "--verdict",
+        "refute",
+        "--final",
+        "--conditions",
+        "runner=small",
+        "--conditions",
+        "jobs=2",
+        "--evidence",
+        "runs://2026-12-09/salt.json",
+        "--hits",
+        "blk-cache-shared",
+        "--yields",
+        "new:缓存 salt 无效",
+      ]);
+      const elapsed = performance.now() - startedAt;
+      expect(result.code, result.err).toBe(0);
+      expect(elapsed).toBeLessThan(30_000);
+      expect(result.out).toContain("实验 · 否定 · 定案");
+      expect(result.out).toContain("定案否定已记录");
+
+      const store = Store.open(root);
+      expect(store.nodes.size).toBe(51);
+      const experiment = [...store.nodes.values()].find((node) => node.title === "缓存键加盐实验");
+      expect(experiment?.kind).toBe("experiment");
+      if (experiment?.kind === "experiment") {
+        expect(experiment.direction).toEqual(["dir-cache"]);
+        expect(experiment.hypothesis).toEqual(["hyp-cache-prod"]);
+        expect(experiment.verdict).toBe("refute");
+        expect(experiment.final).toBe(true);
+        expect(experiment.conditions).toEqual(["runner=small", "jobs=2"]);
+        expect(experiment.hits).toEqual(["blk-cache-shared"]);
+        expect(experiment.yields.length).toBe(1);
+        const finding = store.nodes.get(experiment.yields[0]!);
+        expect(finding?.title).toBe("缓存 salt 无效");
+      }
+    } finally {
+      cleanup();
+    }
+  });
+
+  test("定案否定 / blocked / inconclusive / final 的校验会拦截", async () => {
+    const { root, cleanup } = copyFixture();
+    try {
+      const noConditions = await runInProcess([
+        "--root",
+        root,
+        "log",
+        "缺条件",
+        "--verdict",
+        "refute",
+        "--final",
+        "--evidence",
+        "runs://x",
+      ]);
+      expect(noConditions.code).toBe(1);
+      expect(noConditions.err).toContain("conditions");
+
+      const noEvidence = await runInProcess([
+        "--root",
+        root,
+        "log",
+        "缺证据",
+        "--verdict",
+        "refute",
+        "--final",
+        "--conditions",
+        "runner=small",
+      ]);
+      expect(noEvidence.code).toBe(1);
+      expect(noEvidence.err).toContain("evidence");
+
+      const blocked = await runInProcess(["--root", root, "log", "被卡住但没卡点", "--verdict", "blocked"]);
+      expect(blocked.code).toBe(1);
+      expect(blocked.err).toContain("卡点");
+
+      const inconclusive = await runInProcess(["--root", root, "log", "不确定但没原因", "--verdict", "inconclusive"]);
+      expect(inconclusive.code).toBe(1);
+      expect(inconclusive.err).toContain("原因");
+
+      const finalWithoutVerdict = await runInProcess(["--root", root, "log", "只有 final", "--final"]);
+      expect(finalWithoutVerdict.code).toBe(1);
+      expect(finalWithoutVerdict.err).toContain("--final");
+    } finally {
+      cleanup();
+    }
+  });
+
+  test("verdict 更新未定案实验；可能补 hits 后改 blocked；已定案不可改写", async () => {
+    const { root, cleanup } = copyFixture();
+    try {
+      const created = await runInProcess([
+        "--root",
+        root,
+        "log",
+        "待判实验",
+        "--id",
+        "exp-manual",
+        "--date",
+        "2026-12-09",
+        "--dir",
+        "dir-cache",
+      ]);
+      expect(created.code, created.err).toBe(0);
+
+      const refuted = await runInProcess([
+        "--root",
+        root,
+        "verdict",
+        "exp-manual",
+        "refute",
+        "--conditions",
+        "runner=small",
+        "--evidence",
+        "runs://manual",
+      ]);
+      expect(refuted.code, refuted.err).toBe(0);
+      let node = Store.open(root).nodes.get("exp-manual");
+      expect(node?.kind).toBe("experiment");
+      if (node?.kind === "experiment") {
+        expect(node.verdict).toBe("refute");
+        expect(node.final).toBe(false);
+      }
+
+      const blockedWithoutHits = await runInProcess(["--root", root, "verdict", "exp-manual", "blocked"]);
+      expect(blockedWithoutHits.code).toBe(1);
+      expect(blockedWithoutHits.err).toContain("卡点");
+
+      const blocked = await runInProcess([
+        "--root",
+        root,
+        "verdict",
+        "exp-manual",
+        "blocked",
+        "--hits",
+        "blk-ci-quota",
+      ]);
+      expect(blocked.code, blocked.err).toBe(0);
+      node = Store.open(root).nodes.get("exp-manual");
+      if (node?.kind === "experiment") {
+        expect(node.verdict).toBe("blocked");
+        expect(node.final).toBe(false);
+        expect(node.hits).toEqual(["blk-ci-quota"]);
+      }
+
+      const finalized = await runInProcess([
+        "--root",
+        root,
+        "log",
+        "已定案实验",
+        "--id",
+        "exp-final-test",
+        "--date",
+        "2026-12-09",
+        "--verdict",
+        "refute",
+        "--final",
+        "--conditions",
+        "runner=small",
+        "--evidence",
+        "runs://final",
+      ]);
+      expect(finalized.code, finalized.err).toBe(0);
+
+      const rewrite = await runInProcess(["--root", root, "verdict", "exp-final-test", "support"]);
+      expect(rewrite.code).toBe(1);
+      expect(rewrite.err).toContain("已定案");
+      expect(rewrite.err).toContain("判决不改写");
+    } finally {
+      cleanup();
+    }
+  });
+
+  test("dir / hyp / blk / fnd 新建与引用解析", async () => {
+    const { root, cleanup } = copyFixture();
+    try {
+      const dir = await runInProcess([
+        "--root",
+        root,
+        "dir",
+        "新方向",
+        "--goal",
+        "验证新路线",
+        "--needs",
+        "fnd-baseline-repro",
+        "--hits",
+        "new:新卡点",
+      ]);
+      expect(dir.code, dir.err).toBe(0);
+
+      const hyp = await runInProcess(["--root", root, "hyp", "新假设", "--dir", "新方向"]);
+      expect(hyp.code, hyp.err).toBe(0);
+
+      const blk = await runInProcess(["--root", root, "blk", "新卡点 2", "--type", "tooling"]);
+      expect(blk.code, blk.err).toBe(0);
+
+      const fnd = await runInProcess([
+        "--root",
+        root,
+        "fnd",
+        "新结论",
+        "--confidence",
+        "high",
+        "--conditions",
+        "runner=small",
+        "--evidence",
+        "runs://new",
+        "--supersedes",
+        "fnd-timeout-8",
+        "--assumes",
+        "fnd-baseline-repro",
+      ]);
+      expect(fnd.code, fnd.err).toBe(0);
+
+      const store = Store.open(root);
+      const direction = [...store.nodes.values()].find((node) => node.title === "新方向");
+      expect(direction?.kind).toBe("direction");
+      if (direction?.kind === "direction") {
+        expect(direction.goal).toBe("验证新路线");
+        expect(direction.needs).toEqual(["fnd-baseline-repro"]);
+        expect(direction.hits.length).toBe(1);
+        expect(store.nodes.get(direction.hits[0]!)?.title).toBe("新卡点");
+      }
+
+      const hypothesis = [...store.nodes.values()].find((node) => node.title === "新假设");
+      if (hypothesis?.kind === "hypothesis") expect(hypothesis.direction).toEqual([direction!.id]);
+
+      const finding = [...store.nodes.values()].find((node) => node.title === "新结论");
+      if (finding?.kind === "finding") {
+        expect(finding.confidence).toBe("high");
+        expect(finding.supersedes).toEqual(["fnd-timeout-8"]);
+        expect(finding.assumes).toEqual(["fnd-baseline-repro"]);
+      }
+    } finally {
+      cleanup();
+    }
+  });
+
+  test("A3 解掉卡点后 frontier 出现可重开的实验与方向", async () => {
+    const { root, cleanup } = copyFixture();
+    try {
+      const before = await runInProcess(["--root", root, "frontier"]);
+      const beforeRetry = before.out.split("♻ 可重开")[1] ?? "";
+      expect(beforeRetry).not.toContain("exp-261203-03");
+
+      const resolveExperiment = await runInProcess([
+        "--root",
+        root,
+        "resolve",
+        "blk-ci-quota",
+        "--by",
+        "exp-261203-04",
+      ]);
+      expect(resolveExperiment.code, resolveExperiment.err).toBe(0);
+      expect(resolveExperiment.out).toContain("exp-261203-03");
+
+      const middle = await runInProcess(["--root", root, "frontier"]);
+      const middleRetry = middle.out.split("♻ 可重开")[1] ?? "";
+      expect(middleRetry).toContain("exp-261203-03");
+
+      const resolveDirection = await runInProcess([
+        "--root",
+        root,
+        "resolve",
+        "blk-no-mac-runner",
+        "--by",
+        "exp-261204-01",
+      ]);
+      expect(resolveDirection.code, resolveDirection.err).toBe(0);
+      expect(resolveDirection.out).toContain("dir-toolchain");
+
+      const after = await runInProcess(["--root", root, "frontier"]);
+      const afterRetry = after.out.split("♻ 可重开")[1] ?? "";
+      expect(afterRetry).toContain("exp-261204-04");
+      expect(afterRetry).toContain("dir-toolchain");
+    } finally {
+      cleanup();
+    }
+  });
+});
+
+describe("查看命令", () => {
+  test("why 给出证据、前提、导入关系与重开信号", async () => {
+    const fixture = copyFixture();
+    try {
+      const result = await runInProcess(["--root", fixture.root, "why", "exp-261205-02"]);
+      expect(result.code).toBe(0);
+      expect(result.out).toContain("runs://2026-12-05/timeout-15.json");
+      expect(result.out).toContain("fnd-timeout-8");
+      expect(result.out).toContain("推翻");
+      expect(result.out).toContain("fnd-timeout-15");
+    } finally {
+      fixture.cleanup();
+    }
+  });
+
+  test("why 对已作废结论显示推翻者与依赖者", async () => {
+    const fixture = copyFixture();
+    try {
+      const result = await runInProcess(["--root", fixture.root, "why", "fnd-timeout-8"]);
+      expect(result.code).toBe(0);
+      expect(result.out).toContain("已作废");
+      expect(result.out).toContain("fnd-timeout-15");
+      expect(result.out).toContain("exp-261205-02");
+    } finally {
+      fixture.cleanup();
+    }
+  });
+
+  test("path 输出起点到节点的路线", async () => {
+    const fixture = copyFixture();
+    try {
+      const result = await runInProcess(["--root", fixture.root, "path", "fnd-timeout-15"]);
+      expect(result.code).toBe(0);
+      expect(result.out).toContain("dir-cache");
+      expect(result.out).toContain("exp-261205-02");
+      expect(result.out).toContain("fnd-timeout-15");
+      expect(result.out).toContain("→");
+    } finally {
+      fixture.cleanup();
+    }
+  });
+
+  test("ls 过滤与 JSON", async () => {
+    const fixture = copyFixture();
+    try {
+      const human = await runInProcess([
+        "--root",
+        fixture.root,
+        "ls",
+        "--kind",
+        "blocker",
+        "--status",
+        "open",
+      ]);
+      expect(human.code).toBe(0);
+      expect(human.out).toContain("共 3 个节点");
+      expect(human.out).toContain("blk-ci-quota");
+      expect(human.out).not.toContain("blk-cache-shared");
+
+      const json = await runInProcess([
+        "--root",
+        fixture.root,
+        "--json",
+        "ls",
+        "--kind",
+        "experiment",
+        "--verdict",
+        "refute",
+        "--limit",
+        "5",
+      ]);
+      expect(json.code).toBe(0);
+      const data = JSON.parse(json.out) as { total: number; nodes: unknown[] };
+      expect(data.total).toBe(11);
+      expect(data.nodes.length).toBe(5);
+    } finally {
+      fixture.cleanup();
+    }
+  });
+
+  test("stats 与 doctor 的常规输出", async () => {
+    const fixture = copyFixture();
+    try {
+      const stats = await runInProcess(["--root", fixture.root, "stats"]);
+      expect(stats.code).toBe(0);
+      expect(stats.out).toContain("49 节点");
+      expect(stats.out).toContain("88%");
+      expect(stats.out).toContain("疑似重复实验: 1 条");
+      expect(stats.out).toContain("1 可重试");
+
+      const doctor = await runInProcess(["--root", fixture.root, "doctor"]);
+      expect(doctor.code).toBe(0);
+      expect(doctor.out).toContain("结构检查通过");
+    } finally {
+      fixture.cleanup();
+    }
+  });
+
+  test("doctor 对定案否定缺证据报 error 并 exit 1；inconclusive 缺原因报 warning", async () => {
+    const fixture = copyFixture();
+    try {
+      writeFileSync(
+        join(fixture.root, ".cairn", "nodes", "exp-bad.md"),
+        [
+          "---",
+          "id: exp-bad",
+          "kind: experiment",
+          "title: 坏实验",
+          "conditions:",
+          "  - runner=small",
+          "verdict: refute",
+          "final: true",
+          "date: 2026-12-09",
+          "---",
+          "# 坏实验",
+          "",
+        ].join("\n"),
+      );
+      writeFileSync(
+        join(fixture.root, ".cairn", "nodes", "exp-inconclusive-bad.md"),
+        [
+          "---",
+          "id: exp-inconclusive-bad",
+          "kind: experiment",
+          "title: 不确定但没写原因",
+          "verdict: inconclusive",
+          "date: 2026-12-09",
+          "---",
+          "# 不确定但没写原因",
+          "",
+        ].join("\n"),
+      );
+      const doctor = await runInProcess(["--root", fixture.root, "doctor"]);
+      expect(doctor.code).toBe(1);
+      expect(doctor.out).toContain("final-refute-no-evidence");
+      expect(doctor.out).toContain("inconclusive-no-reason");
+    } finally {
+      fixture.cleanup();
+    }
+  });
+
+  test("brief 输出 ~1KB 前沿摘要与 JSON", async () => {
+    const fixture = copyFixture();
+    try {
+      const human = await runInProcess(["--root", fixture.root, "brief"]);
+      expect(human.code, human.err).toBe(0);
+      expect(human.out).toContain("# cairn brief · neutral-ci");
+      expect(human.out).toContain("已判读 88%");
+      expect(human.out).toContain("blk-no-mac-runner");
+      expect(human.out).toContain("exp-261206-05");
+      expect(human.out).toContain("exp-261203-01");
+      expect(human.out).toContain("## 用法");
+      expect(human.out.length).toBeLessThan(4000);
+
+      const json = await runInProcess(["--root", fixture.root, "--json", "brief"]);
+      expect(json.code).toBe(0);
+      const data = JSON.parse(json.out) as {
+        project: string;
+        openBlockers: unknown[];
+        recentDeadEnds: unknown[];
+      };
+      expect(data.project).toBe("neutral-ci");
+      expect(data.openBlockers.length).toBe(3);
+      expect(data.recentDeadEnds.length).toBe(5);
+    } finally {
+      fixture.cleanup();
+    }
+  });
+
+  test("render 输出 Mermaid 子图", async () => {
+    const fixture = copyFixture();
+    try {
+      const direction = await runInProcess([
+        "--root",
+        fixture.root,
+        "render",
+        "--direction",
+        "dir-cache",
+      ]);
+      expect(direction.code, direction.err).toBe(0);
+      expect(direction.out).toContain("flowchart LR");
+      expect(direction.out).toContain("subgraph sg_n_dir_cache");
+      expect(direction.out).toContain("exp_261202_01");
+      expect(direction.out).toContain("classDef blocker");
+
+      const blocker = await runInProcess(["--root", fixture.root, "render", "--blocker", "blk-cache-shared"]);
+      expect(blocker.code, blocker.err).toBe(0);
+      expect(blocker.out).toContain("n_blk_cache_shared");
+
+      const outPath = join(fixture.root, "view", "graph.md");
+      const exported = await runInProcess([
+        "--root",
+        fixture.root,
+        "render",
+        "--direction",
+        "dir-cache",
+        "--out",
+        outPath,
+      ]);
+      expect(exported.code, exported.err).toBe(0);
+      expect(existsSync(outPath)).toBe(true);
+      const markdown = readFileSync(outPath, "utf8");
+      expect(markdown).toContain("# 探索图 · 缓存构建依赖与产物");
+      expect(markdown).toContain("```mermaid");
+      expect(markdown).toContain("flowchart LR");
+      expect(markdown).toContain("n_exp_261202_01");
+
+      const both = await runInProcess([
+        "--root",
+        fixture.root,
+        "render",
+        "--direction",
+        "dir-cache",
+        "--blocker",
+        "blk-cache-shared",
+      ]);
+      expect(both.code).toBe(1);
+    } finally {
+      fixture.cleanup();
+    }
+  });
+});

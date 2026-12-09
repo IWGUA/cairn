@@ -1,0 +1,35 @@
+{
+  "name": "cairn",
+  "version": "0.1.0",
+  "description": "探索路线图 CLI：两层属性图，记录方向、假设、实验、卡点与结论",
+  "type": "module",
+  "bin": {
+    "cairn": "./src/cli.ts"
+  },
+  "files": [
+    "src",
+    "docs",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "tsc --noEmit",
+    "bench": "bun run scripts/bench.ts"
+  },
+  "keywords": [
+    "research",
+    "experiment-tracking",
+    "knowledge-graph",
+    "dead-end",
+    "cli",
+    "bun"
+  ],
+  "license": "MIT",
+  "engines": {
+    "bun": ">=1.2"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "typescript": "^5.7.0"
+  }
+}
