@@ -427,10 +427,14 @@ export class Graph {
     const adjudicated = experiments.filter(
       (experiment) => experiment.verdict !== "open" && experiment.verdict !== "untriaged",
     ).length;
+    const percent =
+      experiments.length === 0
+        ? 100
+        : Math.round((adjudicated / experiments.length) * 1000) / 10;
     return {
       total: experiments.length,
       adjudicated,
-      percent: experiments.length === 0 ? 100 : Math.round((adjudicated / experiments.length) * 100),
+      percent,
     };
   }
 

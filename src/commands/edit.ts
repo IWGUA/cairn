@@ -1,0 +1,177 @@
+/** 通用节点编辑（不改 verdict/final）。 */
+
+import { getValue, getValues, hasFlag, hasValue } from "../args.ts";
+import { CairnError } from "../errors.ts";
+import { mergeStringList } from "../list-fields.ts";
+import {
+  bodyWithHeading,
+  isBlockerStatusValue,
+  isBlockerTypeValue,
+  isDirectionStatusValue,
+  validateNode,
+  type AnyNode,
+  type BlockerNode,
+  type DirectionNode,
+  type ExperimentNode,
+  type FindingNode,
+  type HypothesisNode,
+} from "../model.ts";
+import { findOne, nodeState, nodeView, printJson, type Ctx } from "./context.ts";
+
+function readBody(ctx: Ctx): string | undefined {
+  const flag = getValue(ctx.args, "body");
+  if (flag === undefined) return undefined;
+  if (flag === "-") return ctx.stdinText ?? "";
+  return flag;
+}
+
+function parseAliasOps(values: readonly string[]): { add: string[]; remove: string[] } {
+  const add: string[] = [];
+  const remove: string[] = [];
+  for (const value of values) {
+    const trimmed = value.trim();
+    if (trimmed.startsWith("+") && trimmed.length > 1) add.push(trimmed.slice(1).trim());
+    else if (trimmed.startsWith("-") && trimmed.length > 1) remove.push(trimmed.slice(1).trim());
+    else if (trimmed) add.push(trimmed);
+  }
+  return { add, remove };
+}
+
+function applyListField(
+  current: readonly string[],
+  ctx: Ctx,
+  baseName: "conditions" | "evidence",
+  force: boolean,
+): string[] {
+  const append = getValues(ctx.args, `${baseName}-append`);
+  const replace = hasValue(ctx.args, baseName) ? getValues(ctx.args, baseName) : undefined;
+  const merged = mergeStringList(current, {
+    ...(append.length > 0 ? { append } : {}),
+    ...(replace !== undefined ? { replace } : {}),
+    force,
+    field: `--${baseName}`,
+  });
+  if (merged.warning) ctx.out(merged.warning);
+  return merged.next;
+}
+
+export function cmdEdit(ctx: Ctx): number {
+  const refText = ctx.args.positionals.join(" ").trim();
+  if (!refText) throw new CairnError("usage", '用法: cairn edit <id> [--title …] [--alias +a/−a …] [--body …] …');
+
+  const node = findOne(ctx, refText);
+  if (node.kind === "experiment" && node.final && (hasValue(ctx.args, "verdict") || hasFlag(ctx.args, "final"))) {
+    throw new CairnError(
+      "immutable",
+      `${node.id} 已定案，verdict/final 不可改写；可追加 evidence（--evidence-append）或 --commit`,
+    );
+  }
+
+  const force = hasFlag(ctx.args, "force");
+  const title = getValue(ctx.args, "title");
+  if (title !== undefined) node.title = title.trim();
+
+  const aliasOps = parseAliasOps(getValues(ctx.args, "alias"));
+  if (aliasOps.add.length > 0 || aliasOps.remove.length > 0) {
+    const set = new Set(node.aliases);
+    for (const item of aliasOps.remove) set.delete(item);
+    for (const item of aliasOps.add) set.add(item);
+    node.aliases = [...set];
+  }
+
+  const body = readBody(ctx);
+  if (body !== undefined) node.body = bodyWithHeading(node.title, body);
+
+  switch (node.kind) {
+    case "direction": {
+      const direction = node as DirectionNode;
+      const goal = getValue(ctx.args, "goal");
+      if (goal !== undefined) direction.goal = goal;
+      const status = getValue(ctx.args, "status");
+      if (status !== undefined) {
+        if (!isDirectionStatusValue(status)) {
+          throw new CairnError("bad-status", `无效方向状态: ${status}`);
+        }
+        direction.status = status;
+      }
+      if (hasValue(ctx.args, "conditions") || hasValue(ctx.args, "conditions-append")) {
+        direction.conditions = applyListField(direction.conditions, ctx, "conditions", force);
+      }
+      break;
+    }
+    case "hypothesis": {
+      const hypothesis = node as HypothesisNode;
+      if (hasValue(ctx.args, "conditions") || hasValue(ctx.args, "conditions-append")) {
+        hypothesis.conditions = applyListField(hypothesis.conditions, ctx, "conditions", force);
+      }
+      break;
+    }
+    case "experiment": {
+      const experiment = node as ExperimentNode;
+      if (hasValue(ctx.args, "result")) experiment.result = getValue(ctx.args, "result") ?? "";
+      if (hasValue(ctx.args, "method")) experiment.method = getValue(ctx.args, "method") ?? "";
+      if (hasValue(ctx.args, "commit")) experiment.commit = getValue(ctx.args, "commit") ?? "";
+      if (hasValue(ctx.args, "conditions") || hasValue(ctx.args, "conditions-append")) {
+        experiment.conditions = applyListField(experiment.conditions, ctx, "conditions", force);
+      }
+      if (hasValue(ctx.args, "evidence") || hasValue(ctx.args, "evidence-append")) {
+        experiment.evidence = applyListField(experiment.evidence, ctx, "evidence", force);
+      }
+      break;
+    }
+    case "blocker": {
+      const blocker = node as BlockerNode;
+      const type = getValue(ctx.args, "type");
+      if (type !== undefined) {
+        if (!isBlockerTypeValue(type)) throw new CairnError("bad-type", `无效卡点类型: ${type}`);
+        blocker.type = type;
+      }
+      const status = getValue(ctx.args, "status");
+      if (status !== undefined) {
+        if (!isBlockerStatusValue(status)) throw new CairnError("bad-status", `无效卡点状态: ${status}`);
+        blocker.status = status;
+      }
+      if (hasValue(ctx.args, "conditions") || hasValue(ctx.args, "conditions-append")) {
+        blocker.conditions = applyListField(blocker.conditions, ctx, "conditions", force);
+      }
+      break;
+    }
+    case "finding": {
+      const finding = node as FindingNode;
+      if (hasValue(ctx.args, "conditions") || hasValue(ctx.args, "conditions-append")) {
+        finding.conditions = applyListField(finding.conditions, ctx, "conditions", force);
+      }
+      if (hasValue(ctx.args, "evidence") || hasValue(ctx.args, "evidence-append")) {
+        finding.evidence = applyListField(finding.evidence, ctx, "evidence", force);
+      }
+      const commit = getValue(ctx.args, "commit");
+      if (commit) {
+        const ref = commit.startsWith("commit:") ? commit : `commit:${commit}`;
+        finding.evidence = [...new Set([...finding.evidence, ref])];
+      }
+      break;
+    }
+  }
+
+  const errors = validateNode(node);
+  if (errors.length > 0) throw new CairnError("validation", errors.join("；"));
+
+  ctx.session.store.save(node);
+  ctx.session.reload();
+  const fresh = ctx.session.graph.node(node.id)!;
+  const state = nodeState(ctx.session.graph, fresh);
+  if (!ctx.json) {
+    ctx.out(`✓ 已更新 ${fresh.id}  ${ctx.session.store.label(fresh.kind)} · ${state.label}`);
+    ctx.out(`   ${fresh.title}`);
+  }
+
+  if (ctx.json) {
+    printJson(ctx, {
+      ok: true,
+      command: "edit",
+      node: nodeView(fresh, ctx.session.store),
+    });
+  }
+  return 0;
+}
+

@@ -46,6 +46,8 @@ export interface TrailConfig {
   vocabulary?: Record<string, string>;
   /** 额外只读数据目录（相对项目根或绝对路径）。 */
   roots?: string[];
+  /** evidence 前缀 → 绝对根目录，如 memory、ds_rescue。 */
+  evidenceRoots?: Record<string, string>;
 }
 
 export interface LoadIssue {
@@ -53,6 +55,7 @@ export interface LoadIssue {
   code: string;
   message: string;
   file?: string;
+  details?: { id?: string; evidence?: string; reason?: string };
 }
 
 export function todayIso(now = new Date()): string {
@@ -124,6 +127,14 @@ function loadConfig(dataDir: string): TrailConfig {
     object.vocabulary && typeof object.vocabulary === "object" && !Array.isArray(object.vocabulary)
       ? (object.vocabulary as Record<string, string>)
       : undefined;
+  let evidenceRoots: Record<string, string> | undefined;
+  if (object.evidenceRoots && typeof object.evidenceRoots === "object" && !Array.isArray(object.evidenceRoots)) {
+    evidenceRoots = {};
+    for (const [key, value] of Object.entries(object.evidenceRoots as Record<string, unknown>)) {
+      if (typeof value === "string" && value.trim()) evidenceRoots[key] = value;
+    }
+    if (Object.keys(evidenceRoots).length === 0) evidenceRoots = undefined;
+  }
 
   return {
     version: typeof object.version === "number" ? object.version : 1,
@@ -131,6 +142,7 @@ function loadConfig(dataDir: string): TrailConfig {
     conditions,
     ...(vocabulary ? { vocabulary } : {}),
     ...(roots ? { roots } : {}),
+    ...(evidenceRoots ? { evidenceRoots } : {}),
   };
 }
 
@@ -184,7 +196,8 @@ export class Store {
   static findRoot(start = process.cwd()): string | null {
     let current = resolve(start);
     for (;;) {
-      if (existsSync(join(current, DATA_DIR))) return current;
+      const dataDir = join(current, DATA_DIR);
+      if (existsSync(dataDir) && existsSync(join(dataDir, "config.json"))) return current;
       const parent = dirname(current);
       if (parent === current) return null;
       current = parent;
@@ -195,15 +208,18 @@ export class Store {
   static resolveProjectRoot(input?: string): string | null {
     if (!input) return Store.findRoot();
     const absolute = resolve(input);
-    if (basename(absolute) === DATA_DIR && existsSync(absolute)) return dirname(absolute);
+    if (basename(absolute) === DATA_DIR && existsSync(join(absolute, "config.json"))) return dirname(absolute);
     return absolute;
   }
 
   static open(root: string): Store {
     const absolute = resolve(root);
     const dataDir = join(absolute, DATA_DIR);
-    if (!existsSync(dataDir)) {
-      throw new CairnError("not-initialized", `未找到 ${DATA_DIR}/（在 ${absolute}）。先运行: cairn init`);
+    if (!existsSync(join(dataDir, "config.json"))) {
+      throw new CairnError(
+        "not-initialized",
+        `未找到有效的 ${DATA_DIR}/（需要 config.json，在 ${absolute}）。先运行: cairn init`,
+      );
     }
     const store = new Store(absolute, dataDir, loadConfig(dataDir));
     return store.load();

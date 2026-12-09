@@ -67,7 +67,7 @@ describe("check: 验收场景", () => {
     expect(result.code).toBe(0);
     expect(result.out).toContain("没有命中记录");
     expect(result.out).toContain("已判读");
-    expect(result.out).toContain("88%");
+    expect(result.out).toContain("87.5%");
     expect(result.out).not.toContain("新路");
     expect(result.out).toContain("不等于没走过");
   });

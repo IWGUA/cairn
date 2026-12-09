@@ -104,11 +104,13 @@ export interface DirectionNode extends NodeBase {
   needs: string[];
   hits: string[];
   assumes: string[];
+  conditions: string[];
 }
 
 export interface HypothesisNode extends NodeBase {
   kind: "hypothesis";
   direction: string[];
+  conditions: string[];
 }
 
 export interface ExperimentNode extends NodeBase {
@@ -133,6 +135,7 @@ export interface BlockerNode extends NodeBase {
   type: BlockerType;
   status: BlockerStatus;
   resolvedBy: string[];
+  conditions: string[];
 }
 
 export interface FindingNode extends NodeBase {
@@ -199,11 +202,20 @@ function base(kind: Kind, id: string, title: string): NodeBase {
 }
 
 export function newDirection(id = "", title = ""): DirectionNode {
-  return { ...base("direction", id, title), kind: "direction", goal: "", status: "active", needs: [], hits: [], assumes: [] };
+  return {
+    ...base("direction", id, title),
+    kind: "direction",
+    goal: "",
+    status: "active",
+    needs: [],
+    hits: [],
+    assumes: [],
+    conditions: [],
+  };
 }
 
 export function newHypothesis(id = "", title = ""): HypothesisNode {
-  return { ...base("hypothesis", id, title), kind: "hypothesis", direction: [] };
+  return { ...base("hypothesis", id, title), kind: "hypothesis", direction: [], conditions: [] };
 }
 
 export function newExperiment(id = "", title = ""): ExperimentNode {
@@ -233,6 +245,7 @@ export function newBlocker(id = "", title = ""): BlockerNode {
     type: "unknown",
     status: "open",
     resolvedBy: [],
+    conditions: [],
   };
 }
 
@@ -328,12 +341,17 @@ export function validateNode(node: AnyNode): string[] {
     }
   } else if (node.kind === "finding") {
     errors.push(...validateFinding(node));
-  } else if (node.kind === "hypothesis" && node.id && node.direction.includes(node.id)) {
-    errors.push("假设不能引用自己");
-  } else if (node.kind === "direction" && node.id && [...node.needs, ...node.hits, ...node.assumes].includes(node.id)) {
-    errors.push("方向不能引用自己");
-  } else if (node.kind === "blocker" && node.id && node.resolvedBy.includes(node.id)) {
-    errors.push("卡点不能由自己解掉");
+  } else if (node.kind === "direction") {
+    errors.push(...conditionListErrors(node.conditions));
+    if (node.id && [...node.needs, ...node.hits, ...node.assumes].includes(node.id)) {
+      errors.push("方向不能引用自己");
+    }
+  } else if (node.kind === "hypothesis") {
+    errors.push(...conditionListErrors(node.conditions));
+    if (node.id && node.direction.includes(node.id)) errors.push("假设不能引用自己");
+  } else if (node.kind === "blocker") {
+    errors.push(...conditionListErrors(node.conditions));
+    if (node.id && node.resolvedBy.includes(node.id)) errors.push("卡点不能由自己解掉");
   }
   return errors;
 }
@@ -516,8 +534,8 @@ function pick(data: Record<string, YamlValue>, ...keys: string[]): YamlValue | u
 
 const COMMON_KEYS = ["id", "kind", "title", "aliases", "alias", "date"];
 const KIND_KEYS: Record<Kind, string[]> = {
-  direction: ["goal", "status", "needs", "hits", "assumes"],
-  hypothesis: ["direction"],
+  direction: ["goal", "status", "needs", "hits", "assumes", "conditions"],
+  hypothesis: ["direction", "conditions"],
   experiment: [
     "direction",
     "hypothesis",
@@ -533,7 +551,7 @@ const KIND_KEYS: Record<Kind, string[]> = {
     "evidence",
     "commit",
   ],
-  blocker: ["type", "status", "resolvedBy", "resolved_by", "resolved-by"],
+  blocker: ["type", "status", "resolvedBy", "resolved_by", "resolved-by", "conditions"],
   finding: ["confidence", "conditions", "supersedes", "assumes", "evidence"],
 };
 
@@ -600,6 +618,7 @@ export function parseNode(text: string, file?: string): ParseOutcome {
         needs: asArray(data.needs),
         hits: asArray(data.hits),
         assumes: asArray(data.assumes),
+        conditions: asArray(data.conditions),
         extra,
       };
       break;
@@ -609,6 +628,7 @@ export function parseNode(text: string, file?: string): ParseOutcome {
         ...common,
         kind: "hypothesis",
         direction: asArray(data.direction),
+        conditions: asArray(data.conditions),
         extra,
       };
       break;
@@ -647,6 +667,7 @@ export function parseNode(text: string, file?: string): ParseOutcome {
         type: typeRaw,
         status: statusRaw,
         resolvedBy: asArray(pick(data, "resolvedBy", "resolved_by", "resolved-by")),
+        conditions: asArray(data.conditions),
         extra,
       };
       break;
@@ -801,9 +822,11 @@ export function serializeNode(node: AnyNode, options: SerializeOptions = {}): st
       emitList(lines, "needs", node.needs);
       emitList(lines, "hits", node.hits);
       emitList(lines, "assumes", node.assumes);
+      emitList(lines, "conditions", node.conditions);
       break;
     case "hypothesis":
       emitList(lines, "direction", node.direction);
+      emitList(lines, "conditions", node.conditions);
       break;
     case "experiment":
       emitList(lines, "direction", node.direction);
@@ -824,6 +847,7 @@ export function serializeNode(node: AnyNode, options: SerializeOptions = {}): st
       lines.push(`type: ${node.type}`);
       lines.push(`status: ${node.status}`);
       emitList(lines, "resolvedBy", node.resolvedBy);
+      emitList(lines, "conditions", node.conditions);
       break;
     case "finding":
       emitString(lines, "confidence", node.confidence);

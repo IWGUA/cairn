@@ -2,6 +2,7 @@
 /** CLI 入口：参数解析、命令分发、退出码。 */
 
 import { getValue, hasFlag, parseArgs, type FlagSpec } from "./args.ts";
+import { cmdEdit } from "./commands/edit.ts";
 import { cmdInit, cmdCreate, cmdLog, cmdResolve, cmdVerdict } from "./commands/record.ts";
 import { cmdCheck, cmdDoctor, cmdFrontier, cmdLs, cmdPath, cmdStats, cmdWhy } from "./commands/views.ts";
 import { cmdBrief } from "./commands/brief.ts";
@@ -12,7 +13,7 @@ import { Session } from "./session.ts";
 import { DATA_DIR, Store } from "./store.ts";
 import { setColorEnabled } from "./ui.ts";
 
-export const VERSION = "0.1.0";
+export const VERSION = "0.2.0";
 
 export interface IO {
   out(text: string): void;
@@ -79,7 +80,13 @@ const FLAG_HELP: Record<string, string> = {
   blocker: "渲染卡点邻域",
   out: "Markdown 输出路径（- = stdout；Gitea/GitHub/Obsidian 可直接渲染）",
   name: "项目名",
-  force: "重写 config.json",
+  force: "重写 config.json；列表字段缩短时允许替换",
+  title: "新标题（edit）",
+  "conditions-append": "在现有 conditions 后追加",
+  "evidence-append": "在现有 evidence 后追加",
+  "hits-append": "在现有 hits 后追加",
+  "yields-append": "在现有 yields 后追加",
+  "assumes-append": "在现有 assumes 后追加",
 };
 
 interface CommandSpec {
@@ -136,14 +143,41 @@ const COMMANDS: Record<string, CommandSpec> = {
       result: "value",
       commit: "value",
       body: "value",
+      force: "bool",
+      "conditions-append": "value",
+      "evidence-append": "value",
+      "hits-append": "value",
+      "yields-append": "value",
+      "assumes-append": "value",
+    },
+  },
+  edit: {
+    summary: "编辑节点（不改已定案 verdict）；可追加 evidence",
+    usage: 'cairn edit <id> [--title …] [--alias +a/−a …] [--status …] [--type …] [--conditions-append …]',
+    flags: {
+      title: "value",
+      alias: "value",
+      body: "value",
+      goal: "value",
+      status: "value",
+      type: "value",
+      result: "value",
+      method: "value",
+      commit: "value",
+      conditions: "value",
+      "conditions-append": "value",
+      evidence: "value",
+      "evidence-append": "value",
+      force: "bool",
     },
   },
   dir: {
     summary: "新建方向",
-    usage: 'cairn dir "<标题>" [--goal …] [--status active|paused|dead|done] [--needs …] [--hits …]',
+    usage: 'cairn dir "<标题>" [--goal …] [--status active|paused|dead|done] [--conditions …] [--needs …] [--hits …]',
     flags: {
       goal: "value",
       status: "value",
+      conditions: "value",
       needs: "value",
       hits: "value",
       assumes: "value",
@@ -155,13 +189,22 @@ const COMMANDS: Record<string, CommandSpec> = {
   },
   hyp: {
     summary: "新建假设",
-    usage: 'cairn hyp "<标题>" [--dir …]',
-    flags: { dir: "value", date: "value", id: "value", alias: "value", body: "value" },
+    usage: 'cairn hyp "<标题>" [--dir …] [--conditions …]',
+    flags: { dir: "value", conditions: "value", date: "value", id: "value", alias: "value", body: "value" },
   },
   blk: {
     summary: "新建卡点",
-    usage: 'cairn blk "<标题>" [--type environment|tooling|resource|knowledge|mechanism|unknown]',
-    flags: { type: "value", status: "value", by: "value", date: "value", id: "value", alias: "value", body: "value" },
+    usage: 'cairn blk "<标题>" [--type …] [--conditions …]',
+    flags: {
+      type: "value",
+      status: "value",
+      conditions: "value",
+      by: "value",
+      date: "value",
+      id: "value",
+      alias: "value",
+      body: "value",
+    },
   },
   fnd: {
     summary: "新建结论",
@@ -191,8 +234,8 @@ const COMMANDS: Record<string, CommandSpec> = {
   },
   frontier: {
     summary: "当前前沿：立着的卡点、进行中、可重开、前提失效",
-    usage: "cairn frontier",
-    flags: {},
+    usage: "cairn frontier [--conditions ios=26.0]",
+    flags: { conditions: "value" },
   },
   path: {
     summary: "起点到该节点的路线",
@@ -386,6 +429,8 @@ export async function main(argv: readonly string[], io: IO = defaultIO): Promise
         return cmdLog(ctx);
       case "verdict":
         return cmdVerdict(ctx);
+      case "edit":
+        return cmdEdit(ctx);
       case "dir":
         return cmdCreate(ctx, "direction");
       case "hyp":

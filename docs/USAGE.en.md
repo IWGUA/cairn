@@ -13,10 +13,10 @@
 git clone https://github.com/gguava-blip/cairn.git
 cd cairn
 bun install
-bun src/cli.ts --help
+bun link                 # Recommended: `cairn` on PATH (global skill wrapper uses it first)
+cairn --help
 
-# Optional: put `cairn` on PATH
-bun link
+# Without link: bun src/cli.ts --help
 ```
 
 **Initialize in a research repo** (creates `.cairn/config.json` and `.cairn/nodes/`):

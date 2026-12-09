@@ -1,6 +1,7 @@
 /** 记录类命令：init / log / verdict / dir / hyp / blk / fnd / resolve。 */
 
 import { getValue, getValues, hasFlag, hasValue } from "../args.ts";
+import { mergeStringList } from "../list-fields.ts";
 import { CairnError } from "../errors.ts";
 import {
   BLOCKER_STATUSES,
@@ -253,13 +254,32 @@ export function cmdVerdict(ctx: Ctx): number {
     conditions: [...experiment.conditions],
     evidence: [...experiment.evidence],
   };
+  const force = hasFlag(ctx.args, "force");
   draft.verdict = verdictRaw;
   draft.final = hasFlag(ctx.args, "final");
-  if (hasValue(ctx.args, "hits")) draft.hits = getValues(ctx.args, "hits");
-  if (hasValue(ctx.args, "yields")) draft.yields = getValues(ctx.args, "yields");
-  if (hasValue(ctx.args, "assumes")) draft.assumes = getValues(ctx.args, "assumes");
-  if (hasValue(ctx.args, "conditions")) draft.conditions = getValues(ctx.args, "conditions");
-  if (hasValue(ctx.args, "evidence")) draft.evidence = getValues(ctx.args, "evidence");
+
+  const mergeField = (current: readonly string[], name: "conditions" | "evidence" | "hits" | "yields" | "assumes") => {
+    const merged = mergeStringList(current, {
+      ...(getValues(ctx.args, `${name}-append`).length > 0 ? { append: getValues(ctx.args, `${name}-append`) } : {}),
+      ...(hasValue(ctx.args, name) ? { replace: getValues(ctx.args, name) } : {}),
+      force,
+      field: `--${name}`,
+    });
+    if (merged.warning) ctx.out(merged.warning);
+    return merged.next;
+  };
+
+  if (hasValue(ctx.args, "hits") || hasValue(ctx.args, "hits-append")) draft.hits = mergeField(draft.hits, "hits");
+  if (hasValue(ctx.args, "yields") || hasValue(ctx.args, "yields-append")) draft.yields = mergeField(draft.yields, "yields");
+  if (hasValue(ctx.args, "assumes") || hasValue(ctx.args, "assumes-append")) {
+    draft.assumes = mergeField(draft.assumes, "assumes");
+  }
+  if (hasValue(ctx.args, "conditions") || hasValue(ctx.args, "conditions-append")) {
+    draft.conditions = mergeField(draft.conditions, "conditions");
+  }
+  if (hasValue(ctx.args, "evidence") || hasValue(ctx.args, "evidence-append")) {
+    draft.evidence = mergeField(draft.evidence, "evidence");
+  }
   if (hasValue(ctx.args, "result")) draft.result = getValue(ctx.args, "result") ?? "";
   if (hasValue(ctx.args, "method")) draft.method = getValue(ctx.args, "method") ?? "";
   if (hasValue(ctx.args, "commit")) draft.commit = getValue(ctx.args, "commit") ?? "";
@@ -322,6 +342,7 @@ export function cmdCreate(ctx: Ctx, kind: Kind): number {
   switch (node.kind) {
     case "direction": {
       node.goal = getValue(ctx.args, "goal") ?? "";
+      node.conditions = getValues(ctx.args, "conditions");
       const status = getValue(ctx.args, "status") ?? "active";
       if (!isDirectionStatusValue(status)) {
         throw new CairnError("bad-status", `无效的方向状态: ${status}（可选: ${DIRECTION_STATUSES.join(" / ")}）`);
@@ -347,6 +368,7 @@ export function cmdCreate(ctx: Ctx, kind: Kind): number {
         field: "--dir",
         expect: ["direction"],
       });
+      node.conditions = getValues(ctx.args, "conditions");
       break;
     }
     case "blocker": {
@@ -355,6 +377,7 @@ export function cmdCreate(ctx: Ctx, kind: Kind): number {
         throw new CairnError("bad-type", `无效的卡点类型: ${type}（可选: ${BLOCKER_TYPES.join(" / ")}）`);
       }
       node.type = type;
+      node.conditions = getValues(ctx.args, "conditions");
       const status = getValue(ctx.args, "status") ?? "open";
       if (!isBlockerStatusValue(status)) {
         throw new CairnError("bad-status", `无效的卡点状态: ${status}（可选: ${BLOCKER_STATUSES.join(" / ")}）`);

@@ -1,8 +1,8 @@
-# cairn 改进清单（2026-12-09 常设顾问评审，待实施 B1–B8）
+# cairn 改进清单（2026-12-09 常设顾问评审，B1–B8 已落地）
 
 > 来源：DarKSward 常设顾问（advisor-standin）基于 26.0 真图（`/home/guava/orca/workspaces/DarKSward-main.independent/26.0/.cairn`，496 节点 / 249 实验）的只读评审。
 > 本文件 = 本仓库的改进立项清单（canonical）。A/C 两类已在 DarKSward 侧完成，**本仓库只需实施 B1–B8**。
-> 实施者：另一个 Claude Code 会话；按本文件验收，不要动 DarKSward 的 `.cairn/` 节点文件。
+> 实施：cairn 仓库 `feat` 提交（`edit` / `doctor` evidence / `frontier --conditions` 等）。DarKSward 图仍只通过 CLI 在副本上验收，不手改 26.0 真图。
 
 ---
 
@@ -149,7 +149,7 @@
 4. **性能不退化**：单命令 ~50ms 量级，不得引入明显 IO 放大。
 5. **提交格式**：`<type>: <描述>`（中文）。
 6. **不要改 DarKSward 的图**（26.0 worktree）：本仓库只改 CLI + 测试 + 文档。
-7. **skill 入口无需构建**：`~/.claude/skills/cairn/scripts/cairn` 是 bash 包装器——`PATH` 有 `cairn` 或设了 `CAIRN_BIN` 则用那个，否则直接 `bun /home/guava/orca/projects/cairn/src/cli.ts` 跑本仓库源码。改 `src/` 即生效。
+7. **CLI 入口**：开发仓库内 `bun link` 后全局 `cairn` 即本仓库 `src/cli.ts`。`~/.claude/skills/cairn/scripts/cairn` 优先 `PATH` 上的 `cairn`（link 后），否则 `CAIRN_BIN`，再否则 `bun $CAIRN_HOME/src/cli.ts`。
 
 ---
 
@@ -157,16 +157,19 @@
 
 ```bash
 cd /home/guava/orca/projects/cairn
-bun install          # node_modules 已在，可跳过
-bun test             # 当前 64 个测试全绿
+bun install
+bun link               # 全局 PATH 出现 cairn；skill 包装器会优先用它
+bun test               # 72 个测试
 bun run typecheck
+
+# 未 link 时仍可：bun src/cli.ts --help
 
 # 用真图副本验收（不要直接改 26.0 真图）
 TMP=$(mktemp -d)
 cp -r /home/guava/orca/workspaces/DarKSward-main.independent/26.0/.cairn "$TMP/.cairn"
-bun src/cli.ts --root "$TMP" doctor
-bun src/cli.ts --root "$TMP" stats
-bun src/cli.ts --root "$TMP" check "字体" --json
+cairn --root "$TMP" doctor
+cairn --root "$TMP" stats
+cairn --root "$TMP" check "字体" --json
 ```
 
 ## 6. 验收总检

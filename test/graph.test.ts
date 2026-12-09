@@ -15,7 +15,7 @@ describe("graph: fixture 派生状态", () => {
   });
 
   test("覆盖率只统计有判决的实验", () => {
-    expect(graph.coverage()).toEqual({ total: 24, adjudicated: 21, percent: 88 });
+    expect(graph.coverage()).toEqual({ total: 24, adjudicated: 21, percent: 87.5 });
   });
 
   test("假设状态由 final 实验派生", () => {

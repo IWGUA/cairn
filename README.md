@@ -38,10 +38,10 @@ cairn 只做三件事：
 ```bash
 git clone https://github.com/gguava-blip/cairn.git && cd cairn
 bun install                 # 只装 devDependencies（类型检查），运行时零依赖
-bun src/cli.ts --help       # 直接运行
+bun link                    # 推荐：全局 cairn 命令（Claude skill 会优先用 PATH 上的 cairn）
+cairn --help
 
-# 可选：把 cairn 放到 PATH
-bun link
+# 未 link 时：bun src/cli.ts --help
 ```
 
 在一个项目里初始化并记录一轮：
@@ -82,7 +82,8 @@ cairn frontier                            # ♻ 原实验变为可重试
 | `cairn init` | 建库 `.cairn/`（`config.json` + `nodes/`） | ✅ M1 |
 | `cairn check <关键词…>` | 开工前查重；定案否定 → exit 3，只有可重开的否定 → exit 4 | ✅ M1 |
 | `cairn log "<标题>" [选项]` | 记一次实验，可一步到定案 | ✅ M1 |
-| `cairn verdict <实验> <判决> [选项]` | 给未定案实验定判决（已定案不可改写） | ✅ M1 |
+| `cairn verdict <实验> <判决> [选项]` | 给未定案实验定判决（已定案不可改写；支持 `--evidence-append`） | ✅ M1 |
+| `cairn edit <id> [选项]` | 编辑标题/别名/状态/类型/条件/证据（不改已定案 verdict） | ✅ |
 | `cairn dir / hyp / blk / fnd "<标题>"` | 建方向 / 假设 / 卡点 / 结论 | ✅ M1 |
 | `cairn resolve <卡点> --by <节点>` | 标记卡点已解，列出可重开的实验/方向 | ✅ M1 |
 | `cairn why <节点>` | 证据链：判决从哪来、靠什么前提、挡在哪 | ✅ M1 |

@@ -385,13 +385,13 @@ describe("查看命令", () => {
       const stats = await runInProcess(["--root", fixture.root, "stats"]);
       expect(stats.code).toBe(0);
       expect(stats.out).toContain("49 节点");
-      expect(stats.out).toContain("88%");
+      expect(stats.out).toContain("87.5%");
       expect(stats.out).toContain("疑似重复实验: 1 条");
       expect(stats.out).toContain("1 可重试");
 
       const doctor = await runInProcess(["--root", fixture.root, "doctor"]);
       expect(doctor.code).toBe(0);
-      expect(doctor.out).toContain("结构检查通过");
+      expect(doctor.out).toContain("0 error");
     } finally {
       fixture.cleanup();
     }
@@ -446,7 +446,7 @@ describe("查看命令", () => {
       const human = await runInProcess(["--root", fixture.root, "brief"]);
       expect(human.code, human.err).toBe(0);
       expect(human.out).toContain("# cairn brief · neutral-ci");
-      expect(human.out).toContain("已判读 88%");
+      expect(human.out).toContain("已判读 87.5%");
       expect(human.out).toContain("blk-no-mac-runner");
       expect(human.out).toContain("exp-261206-05");
       expect(human.out).toContain("exp-261203-01");

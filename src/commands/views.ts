@@ -1,6 +1,6 @@
 /** 查看类命令：check / why / frontier / path / ls / stats / doctor。 */
 
-import { getValue, hasValue } from "../args.ts";
+import { getValue, getValues, hasValue } from "../args.ts";
 import { CairnError } from "../errors.ts";
 import {
   BLOCKER_TYPE_LABEL,
@@ -21,6 +21,8 @@ import {
   type HypothesisNode,
   type Kind,
 } from "../model.ts";
+import { filterConditionsFromArgs, nodeMatchesConditionFilter } from "../conditions.ts";
+import { evidenceIssues } from "../evidence.ts";
 import { searchNodes, splitQueryArgs } from "../search.ts";
 import { displayWidth, padEndDisplay, truncateDisplay } from "../ui.ts";
 import {
@@ -97,9 +99,12 @@ function checkItemLines(ctx: Ctx, item: CheckItem): string[] {
   const graph = ctx.session.graph;
   const node = item.node;
   const state = nodeState(graph, node);
+  const fieldLabel =
+    item.field === "mixed" ? "mixed" : item.field === "alias" ? "alias" : item.field;
   const lines: string[] = [
     `${roleIcon(ctx, item)} ${node.id}  ${ctx.session.store.label(node.kind)} · ${state.label}${node.date ? ` · ${node.date}` : ""}`,
     `   ${node.title}`,
+    `   命中: field=${fieldLabel}`,
   ];
 
   if (node.kind === "experiment") {
@@ -140,6 +145,24 @@ export function cmdCheck(ctx: Ctx): number {
   const graph = ctx.session.graph;
   const query = ctx.args.positionals.join(" ");
   const coverage = graph.coverage();
+
+  if (graph.experiments().length === 0) {
+    if (ctx.json) {
+      printJson(ctx, {
+        ok: false,
+        command: "check",
+        query,
+        graph: { nodes: graph.nodes.size, coverage },
+        error: { code: "empty-graph", message: "图中没有任何实验节点，无法作为查重依据" },
+        exitCode: 1,
+      });
+    } else {
+      ctx.out(`🔍 check “${query}” · 图内无实验节点`);
+      ctx.out("✗ 无效的 .cairn/：没有实验记录。请确认 --root 或先 cairn init / 导入数据。");
+    }
+    return 1;
+  }
+
   const matches = searchNodes(graph.nodes.values(), terms);
 
   const items: CheckItem[] = matches.map((match) => {
@@ -343,7 +366,12 @@ export function cmdFrontier(ctx: Ctx): number {
   const graph = ctx.session.graph;
   const coverage = graph.coverage();
 
-  const openBlockers = graph.blockers().filter((blocker) => graph.blockerState(blocker.id).effective !== "resolved");
+  const conditionFilter = filterConditionsFromArgs(getValues(ctx.args, "conditions"));
+
+  const openBlockers = graph
+    .blockers()
+    .filter((blocker) => graph.blockerState(blocker.id).effective !== "resolved")
+    .filter((blocker) => nodeMatchesConditionFilter(blocker.conditions, conditionFilter));
   const typeRank: Record<BlockerType, number> = {
     environment: 0,
     tooling: 1,
@@ -362,14 +390,27 @@ export function cmdFrontier(ctx: Ctx): number {
   const inProgress = graph
     .experiments()
     .filter((experiment) => experiment.verdict === "open" || experiment.verdict === "untriaged")
+    .filter((experiment) => nodeMatchesConditionFilter(experiment.conditions, conditionFilter))
     .sort((left, right) => (right.date || "").localeCompare(left.date || "") || left.id.localeCompare(right.id));
 
   const retryable: AnyNode[] = [];
   for (const experiment of graph.experiments()) {
-    if (experiment.verdict === "blocked" && graph.reopenSignals(experiment).retryable) retryable.push(experiment);
+    if (
+      experiment.verdict === "blocked" &&
+      graph.reopenSignals(experiment).retryable &&
+      nodeMatchesConditionFilter(experiment.conditions, conditionFilter)
+    ) {
+      retryable.push(experiment);
+    }
   }
   for (const direction of graph.directions()) {
-    if (direction.status === "dead" && graph.reopenSignals(direction).retryable) retryable.push(direction);
+    if (
+      direction.status === "dead" &&
+      graph.reopenSignals(direction).retryable &&
+      nodeMatchesConditionFilter(direction.conditions, conditionFilter)
+    ) {
+      retryable.push(direction);
+    }
   }
 
   const stale: AnyNode[] = [...graph.nodes.values()].filter(
@@ -673,7 +714,31 @@ export function cmdStats(ctx: Ctx): number {
 
 export function cmdDoctor(ctx: Ctx): number {
   const graph = ctx.session.graph;
-  const all = [...graph.issues, ...graph.invariantIssues()];
+  const evidence = evidenceIssues(graph.nodes.values(), {
+    projectRoot: ctx.session.store.root,
+    config: ctx.session.store.config,
+    skipGit: process.env.CAIRN_SKIP_GIT === "1",
+  });
+
+  const missingMethod = graph.experiments().filter(
+    (experiment) =>
+      (experiment.verdict === "open" || experiment.verdict === "blocked") && !experiment.method.trim(),
+  );
+  const methodWarnings: typeof graph.issues =
+    missingMethod.length === 0
+      ? []
+      : [
+          {
+            severity: "warning",
+            code: "open-no-method",
+            message: `${missingMethod.length} 个 open/blocked 实验缺 method: ${missingMethod
+              .map((experiment) => experiment.id)
+              .slice(0, 20)
+              .join(", ")}${missingMethod.length > 20 ? " …" : ""}`,
+          },
+        ];
+
+  const all = [...graph.issues, ...graph.invariantIssues(), ...evidence, ...methodWarnings];
   const seen = new Set<string>();
   const issues = all.filter((issue) => {
     const key = `${issue.code}\u0000${issue.message}`;
@@ -691,12 +756,21 @@ export function cmdDoctor(ctx: Ctx): number {
   const exitCode = errors.length > 0 ? 1 : 0;
 
   if (ctx.json) {
+    const evidenceStructured = evidence.map((issue) => ({
+      id: issue.details?.id ?? "",
+      evidence: issue.details?.evidence ?? "",
+      reason: issue.details?.reason ?? issue.message,
+      severity: issue.severity,
+      code: issue.code,
+    }));
     printJson(ctx, {
       ok: exitCode === 0,
       command: "doctor",
       nodes: graph.nodes.size,
       errors,
       warnings,
+      evidenceIssues: evidenceStructured,
+      openNoMethod: missingMethod.map((experiment) => experiment.id),
     });
     return exitCode;
   }

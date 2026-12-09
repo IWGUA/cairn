@@ -1,6 +1,6 @@
 {
   "name": "cairn",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "探索路线图 CLI：两层属性图，记录方向、假设、实验、卡点与结论",
   "type": "module",
   "bin": {

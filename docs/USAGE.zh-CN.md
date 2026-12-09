@@ -13,10 +13,10 @@
 git clone https://github.com/gguava-blip/cairn.git
 cd cairn
 bun install
-bun src/cli.ts --help
+bun link                 # 推荐：之后在任意目录可用 cairn 命令（skill 也会优先用它）
+cairn --help
 
-# 可选：加入 PATH
-bun link   # 之后在任意目录可用 cairn 命令
+# 未 link 时：bun src/cli.ts --help
 ```
 
 **在研究项目里建库**（会创建 `.cairn/config.json` 与 `.cairn/nodes/`）：
