@@ -235,11 +235,15 @@ cairn render --blocker blk-ci-quota
 
 ## 5. Claude Code / agents
 
-Install the global **cairn** skill (`~/.claude/skills/cairn/`) or copy it to `.claude/skills/cairn/` for cloud sessions.
+**Bundled skill** (canonical): [`.claude/skills/cairn/`](../.claude/skills/cairn/SKILL.md)
 
-- If `.cairn/` exists, run **`cairn check` before trying a path**;
-- Record with **`cairn log`**; respect exit codes `3` and `4`;
-- Optional pointer in project `CLAUDE.md`.
+```bash
+cd /path/to/cairn && bun link
+cp -r .claude/skills/cairn /path/to/your-research-project/.claude/skills/
+```
+
+- If `.cairn/` exists, run **`cairn check` before trying a path**; record with **`cairn log`**; respect exit codes `3` and `4`.
+- A copy under `~/.claude/skills/cairn/` is optional; treat the repo path as source of truth.
 
 `cairn mcp` (MCP server) is planned for M3.
 

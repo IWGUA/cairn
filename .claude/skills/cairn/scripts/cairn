@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# cairn skill wrapper: PATH `cairn` (bun link) > CAIRN_BIN > bun $CAIRN_HOME/src/cli.ts
+set -euo pipefail
+
+if [[ -n "${CAIRN_BIN:-}" ]]; then
+  exec "$CAIRN_BIN" "$@"
+fi
+
+if command -v cairn >/dev/null 2>&1; then
+  exec cairn "$@"
+fi
+
+if [[ -z "${CAIRN_HOME:-}" ]]; then
+  _SCRIPT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  # .../cairn/.claude/skills/cairn/scripts -> repo root
+  CAIRN_HOME="$(cd "$_SCRIPT/../../../.." && pwd)"
+fi
+
+if [[ -f "$CAIRN_HOME/src/cli.ts" ]]; then
+  BUN_BIN="$(command -v bun || true)"
+  if [[ -z "$BUN_BIN" && -x "$HOME/.bun/bin/bun" ]]; then
+    BUN_BIN="$HOME/.bun/bin/bun"
+  fi
+  if [[ -z "$BUN_BIN" ]]; then
+    echo "cairn: bun not found on PATH" >&2
+    exit 1
+  fi
+  exec "$BUN_BIN" "$CAIRN_HOME/src/cli.ts" "$@"
+fi
+
+echo "cairn: CLI not found. In the cairn repo run: bun link (or set CAIRN_HOME)." >&2
+exit 1

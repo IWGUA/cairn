@@ -1,0 +1,73 @@
+---
+name: cairn
+description: >
+  Use this skill whenever a research / experiment task starts in a project that
+  has a .cairn/ directory, or when the user asks whether a path was already
+  tried, wants to record an experiment or dead end, inspect the research
+  frontier, resolve a blocker, or export the trail graph. Trigger words:
+  cairn, 探索路线图, 实验记录, 查重, 走过吗, 为什么死, 死路, 卡点, 结论,
+  前沿, research trail, dead end, experiment log, frontier, blocker.
+  Runs the cairn CLI and the .cairn/ Markdown graph; never replaces it with
+  ad-hoc Markdown edits.
+---
+
+# cairn — 探索路线图
+
+把研究 / 实验路线记成两层属性图：**方向 → 假设 → 实验**（判决链，按时间分叉）+
+**卡点 / 结论**（规范实体，负责跨分支汇聚）。数据在项目根的 `.cairn/`，
+一节点一 Markdown，随项目进 Git。
+
+## 0. 找到 CLI
+
+**推荐**：在 [cairn](https://github.com/gguava-blip/cairn) 仓库执行 `bun install && bun link`，
+全局 PATH 即有 `cairn`。本 skill 的 `scripts/cairn` 会优先用 PATH 上的 `cairn`。
+
+```bash
+# 开发 / 安装 cairn 本身
+cd /path/to/cairn
+bun install && bun link
+cairn --version
+
+# 在任意研究项目里（未 link 时用仓库内包装器；克隆后默认 CAIRN_HOME=该仓库根）
+CAIRN="/path/to/cairn/.claude/skills/cairn/scripts/cairn"
+"$CAIRN" --help
+```
+
+- 包装器位于本仓库 **`.claude/skills/cairn/scripts/cairn`**（可拷到其他项目的 `.claude/skills/cairn/`）。
+- 未 link 时设 **`CAIRN_HOME`** 为 cairn 源码根目录；在 cairn 仓库内运行时默认自动推断。
+- 命令在**研究项目根**运行（向上找 `.cairn/`），或加 `--root <项目根>`。
+- Bash 状态不跨调用：每条命令前重新设 `CAIRN=…` 或依赖 PATH 上的 `cairn`。
+- 无 `.cairn/` 时：**仅用户明确要求记录/跟踪研究**才 `init`。
+
+## 1. 铁律
+
+1. **开工前先查重**：有 `.cairn/` 时，试路线前先 `cairn check "<关键词>"`。
+2. **退出码 3 = 定案否定**：停下；`why <id>`；无用户要求不默认重试。
+3. **退出码 4 = 可重开**：转述卡点已解 / 前提作废 / 条件变化。
+4. **退出码 0 ≠ 新路**：转述已判读覆盖率（一位小数）；**0 条实验**时 `check` 为 **exit 1**。
+5. **看 `field=`**：`field=body` 宜先 `why` 再判断是否真死路。
+6. **判决不改写**：`final` 不可再 `verdict`；反转用新实验 `--from` 或结论 `--supersedes`；
+   可 `edit --evidence-append` / `verdict --evidence-append` 补证据。
+7. **列表追加**：`--evidence-append` 等；整体变短需 `--force`。
+8. **一条 `log`** 记一轮；**勿手改** `.cairn/nodes/*.md`；勿写用户 Obsidian 库。
+
+## 2. 标准工作流
+
+```bash
+cairn check "关键词" --json
+cairn log "<标题>" --verdict refute --final --conditions runner=small --evidence runs://...
+cairn resolve "<卡点>" --by <节点>
+cairn frontier --conditions ios=26.0
+cairn edit <id> --alias +别名 --evidence-append path:line
+cairn brief
+cairn doctor
+cairn render --direction <方向> --out docs/trail.md
+```
+
+## 3. 数据模型与退出码
+
+见仓库 [README.md](../../../README.md)、[docs/USAGE.zh-CN.md](../../../docs/USAGE.zh-CN.md)。
+
+## 4. 不要做什么
+
+不用 `grep` 代替 `check`；不把 `blocked` 说成假设证伪；不擅自 `init`；不复制 `.cairn/` 进个人知识库。

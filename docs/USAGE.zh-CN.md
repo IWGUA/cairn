@@ -242,13 +242,17 @@ cairn render --blocker blk-ci-quota
 
 ## 5. Claude Code / Agent 集成
 
-本机可安装全局 skill（见仓库外路径 `~/.claude/skills/cairn/`，或把同名 skill 拷到项目的 `.claude/skills/`）：
+**仓库自带 skill**（canonical）：[`.claude/skills/cairn/`](../.claude/skills/cairn/SKILL.md)
 
-- 有 `.cairn/` 时，**动手试路线前先** `cairn check`；
-- 记录用 `cairn log`；遵守退出码 3/4；
-- 在项目 `CLAUDE.md` 加一行提醒亦可，例如：`研究任务先 cairn check`。
+```bash
+cd /path/to/cairn && bun link
+cp -r .claude/skills/cairn /path/to/your-research-project/.claude/skills/
+# 或在研究项目 CLAUDE.md 写：有 .cairn 时先 cairn check / 用 log 记录
+```
 
-MCP 命令 `cairn mcp` 仍在路线图中（M3）。
+- 有 `.cairn/` 时，**动手试路线前先** `cairn check`；记录用 `cairn log`；遵守退出码 3/4。
+- 本机若还保留 `~/.claude/skills/cairn/`，可与仓库版本对齐：以 Git 里 `.claude/skills/cairn` 为准。
+- MCP 命令 `cairn mcp` 仍在路线图中（M3）。
 
 ---
 

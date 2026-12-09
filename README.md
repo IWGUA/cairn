@@ -44,6 +44,18 @@ cairn --help
 # 未 link 时：bun src/cli.ts --help
 ```
 
+### Claude Code skill（仓库内已附带）
+
+```
+.claude/skills/cairn/
+  SKILL.md
+  scripts/cairn    # 包装器：优先 PATH 上的 cairn（bun link）
+```
+
+- 在本仓库或已拉取子目录的会话中，Claude Code 会加载 **`.claude/skills/cairn`**（消息开头 `/cairn` 或自动触发）。
+- 在其他研究项目里使用：把整个 `cairn/.claude/skills/cairn` 拷到该项目的 `.claude/skills/cairn`，并在本机执行过 `bun link`（或设 `CAIRN_HOME` 指向 cairn 源码根）。
+- 说明全文：[`.claude/skills/cairn/SKILL.md`](.claude/skills/cairn/SKILL.md) · 用法详见 [docs/USAGE.zh-CN.md](docs/USAGE.zh-CN.md) §5。
+
 在一个项目里初始化并记录一轮：
 
 ```bash
