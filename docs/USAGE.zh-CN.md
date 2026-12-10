@@ -256,7 +256,27 @@ cp -r .claude/skills/cairn /path/to/your-research-project/.claude/skills/
 
 ---
 
-## 6. 常见误区
+## 6. 搭配 [beads](https://github.com/gastownhall/beads)（推荐）
+
+**分工**：beads（`bd`）= 可执行任务队列；cairn = 探索记忆与判决。
+
+```bash
+bd init
+bd create "验证缓存键加盐" -p 1
+bd ready                     # 领任务前
+cairn check "缓存键加盐"      # 先确认不是重走死路
+cairn log "缓存键加盐实验" --verdict refute --final \
+  --conditions runner=small --evidence runs://2026-12-09/salt.json
+bd close <bead-id>
+```
+
+**理由**：
+
+1. 两者不重叠：`bd` 回答「下一步做哪个」，cairn 回答「这条做过吗 / 为什么死 / 还能重开吗」；
+2. `bd ready` 的依赖释放 + cairn 的卡点汇聚，正好覆盖「任务阻塞」与「知识阻塞」两层；
+3. beads 用 Dolt 管事务与同步，cairn 用 Git 里的 Markdown 管人可读知识；`.beads/` 与 `.cairn/` 可并存。
+
+## 7. 常见误区
 
 1. **查无记录 ≠ 新路**：`check` 只查图；覆盖率会提醒你还有多少实验未判读。
 2. **`blocked` ≠ 假设错了**：是障碍未清除；解卡点后同一假设可再试。
@@ -265,7 +285,7 @@ cp -r .claude/skills/cairn /path/to/your-research-project/.claude/skills/
 
 ---
 
-## 7. 开发与自测
+## 8. 开发与自测
 
 ```bash
 bun test
@@ -277,7 +297,7 @@ bun run bench    # 1 万节点加载 / 检索基准
 
 ---
 
-## 8. 文档索引
+## 9. 文档索引
 
 | 文档 | 内容 |
 |---|---|

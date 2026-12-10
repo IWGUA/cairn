@@ -249,7 +249,27 @@ cp -r .claude/skills/cairn /path/to/your-research-project/.claude/skills/
 
 ---
 
-## 6. Pitfalls
+## 6. Pair with [beads](https://github.com/gastownhall/beads) (recommended)
+
+**Split of duties**: beads (`bd`) = executable task queue; cairn = research memory and verdicts.
+
+```bash
+bd init
+bd create "Verify cache-key salting" -p 1
+bd ready                     # before claiming
+cairn check "cache-key salting"
+cairn log "Cache-key salt experiment" --verdict refute --final \
+  --conditions runner=small --evidence runs://2026-12-09/salt.json
+bd close <bead-id>
+```
+
+**Why**:
+
+1. No overlap: `bd` answers “what next?”, cairn answers “was it tried / why did it die / can it reopen?”;
+2. `bd ready` releases blocked work; cairn merges blockers across branches — task-level and knowledge-level blocking;
+3. beads runs on Dolt (transactions, sync); cairn is Git-friendly Markdown. `.beads/` and `.cairn/` coexist.
+
+## 7. Pitfalls
 
 1. **No hit ≠ green field** — coverage tells you how much is still untriaged.
 2. **`blocked` ≠ hypothesis false** — clear the blocker and retry.
@@ -258,7 +278,7 @@ cp -r .claude/skills/cairn /path/to/your-research-project/.claude/skills/
 
 ---
 
-## 7. Development
+## 8. Development
 
 ```bash
 bun test
@@ -270,7 +290,7 @@ Fixture: `test/fixtures/neutral/.cairn/` (49-node neutral CI speedup scenario).
 
 ---
 
-## 8. Doc index
+## 9. Doc index
 
 | Doc | Contents |
 |---|---|

@@ -29,6 +29,36 @@ cairn 只做三件事：
 
 它不是通用知识图谱：没有本体工程、向量库、Web UI、云同步，也不吞日志原文。
 
+### 推荐搭配：[beads](https://github.com/gastownhall/beads)
+
+**推荐把 [beads](https://github.com/gastownhall/beads)（`bd`）与 cairn 一起用**：beads 管「接下来做什么」的可执行任务，cairn 管「这条路走过吗、为什么死、结论还成立吗」的探索记忆。
+
+| | beads（`bd`） | cairn |
+|---|---|---|
+| 解决什么 | 依赖感知的 issue 图：`bd ready` → 认领 → 做完 `close`，阻塞自动释放 | 研究 / 实验路线与判决：查重、卡点汇聚、可重开信号 |
+| 存储 | Dolt（版本化 SQL），`.beads/` | 一节点一 Markdown，`.cairn/`，随项目进 Git |
+| 粒度 | 任务 / epic / 消息，层级 id（`bd-a3f8.1`） | 方向 · 假设 · 实验 · 卡点 · 结论 |
+| 谁读 | agent 领活、调度多 agent | 开工前查重、写 `log` 存档、交接 `brief` |
+
+**为什么搭：**
+
+1. **职责不重叠**：beads 是「工作队列」，cairn 是「探索路线图」。`bd ready` 给出可领的任务；动工前 `cairn check` 确认不是重走死路。
+2. **都面向 agent、都防合并冲突**：beads 用哈希 id（`bd-a1b2`）与 Dolt 分支/同步；cairn 用随机后缀 id 与一节点一文件。
+3. **闭环**：beads 的 issue 记录「要做 / 正在做」，cairn 的实验记录「做了、判决、证据」。做完一条实验，`cairn log` 归档判决；需要后续动作，在 beads 里建任务。
+4. **各取所长**：需要事务、并发写、跨机同步用 beads/Dolt；需要人可读、可 diff、可进 Git 的知识用 cairn Markdown。
+
+```bash
+bd init                     # 项目里初始化 beads（会写 AGENTS.md）
+bd create "验证缓存键加盐" -p 1
+bd ready                    # 领取前先 cairn check "缓存键加盐"
+cairn check "缓存键加盐"
+cairn log "缓存键加盐实验" --verdict refute --final \
+  --conditions runner=small --evidence runs://2026-12-09/salt.json
+bd close <bead-id>          # 或保留为后续任务
+```
+
+两者数据目录互不重叠：`.beads/` 与 `.cairn/` 可以并存在同一个仓库里。
+
 ---
 
 ## 快速开始
