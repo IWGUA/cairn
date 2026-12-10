@@ -10,7 +10,7 @@
 **Requires** [Bun](https://bun.sh) ≥ 1.2.
 
 ```bash
-git clone https://github.com/gguava-blip/cairn.git
+git clone https://github.com/IWGUA/cairn.git
 cd cairn
 bun install
 bun link                 # Recommended: `cairn` on PATH (global skill wrapper uses it first)

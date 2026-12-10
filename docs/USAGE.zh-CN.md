@@ -10,7 +10,7 @@
 **环境**：[Bun](https://bun.sh) ≥ 1.2。
 
 ```bash
-git clone https://github.com/gguava-blip/cairn.git
+git clone https://github.com/IWGUA/cairn.git
 cd cairn
 bun install
 bun link                 # 推荐：之后在任意目录可用 cairn 命令（skill 也会优先用它）

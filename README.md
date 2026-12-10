@@ -66,7 +66,7 @@ bd close <bead-id>          # 或保留为后续任务
 要求 [Bun](https://bun.sh) ≥ 1.2。
 
 ```bash
-git clone https://github.com/gguava-blip/cairn.git && cd cairn
+git clone https://github.com/IWGUA/cairn.git && cd cairn
 bun install                 # 只装 devDependencies（类型检查），运行时零依赖
 bun link                    # 推荐：全局 cairn 命令（Claude skill 会优先用 PATH 上的 cairn）
 cairn --help

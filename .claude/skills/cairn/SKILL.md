@@ -19,7 +19,7 @@ description: >
 
 ## 0. 找到 CLI
 
-**推荐**：在 [cairn](https://github.com/gguava-blip/cairn) 仓库执行 `bun install && bun link`，
+**推荐**：在 [cairn](https://github.com/IWGUA/cairn) 仓库执行 `bun install && bun link`，
 全局 PATH 即有 `cairn`。本 skill 的 `scripts/cairn` 会优先用 PATH 上的 `cairn`。
 
 ```bash
