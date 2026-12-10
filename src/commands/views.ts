@@ -22,7 +22,7 @@ import {
   type Kind,
 } from "../model.ts";
 import { filterConditionsFromArgs, nodeMatchesConditionFilter } from "../conditions.ts";
-import { evidenceIssues } from "../evidence.ts";
+import { evidenceIssues, type EvidenceCheckOptions } from "../evidence.ts";
 import { searchNodes, splitQueryArgs } from "../search.ts";
 import { displayWidth, padEndDisplay, truncateDisplay } from "../ui.ts";
 import {
@@ -34,6 +34,54 @@ import {
   type Ctx,
 } from "./context.ts";
 import type { ReopenSignals } from "../graph.ts";
+import type { LoadIssue } from "../store.ts";
+
+export interface HealthReport {
+  issues: LoadIssue[];
+  errors: LoadIssue[];
+  warnings: LoadIssue[];
+  evidenceIssues: LoadIssue[];
+  openNoMethod: string[];
+}
+
+export function collectHealth(graph: Ctx["session"]["graph"], evidenceOptions: EvidenceCheckOptions): HealthReport {
+  const evidence = evidenceIssues(graph.nodes.values(), evidenceOptions);
+  const openNoMethod = graph
+    .experiments()
+    .filter((experiment) => (experiment.verdict === "open" || experiment.verdict === "blocked") && !experiment.method.trim())
+    .map((experiment) => experiment.id);
+  const methodWarnings: LoadIssue[] =
+    openNoMethod.length === 0
+      ? []
+      : [
+          {
+            severity: "warning",
+            code: "open-no-method",
+            message: `${openNoMethod.length} 个 open/blocked 实验缺 method: ${openNoMethod.slice(0, 20).join(", ")}${openNoMethod.length > 20 ? " …" : ""}`,
+          },
+        ];
+
+  const seen = new Set<string>();
+  const issues = [...graph.issues, ...graph.invariantIssues(), ...evidence, ...methodWarnings]
+    .filter((item) => {
+      const key = `${item.code}\u0000${item.message}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .sort((left, right) => {
+      const severity = left.severity === right.severity ? 0 : left.severity === "error" ? -1 : 1;
+      return severity || left.code.localeCompare(right.code) || left.message.localeCompare(right.message);
+    });
+
+  return {
+    issues,
+    errors: issues.filter((item) => item.severity === "error"),
+    warnings: issues.filter((item) => item.severity === "warning"),
+    evidenceIssues: evidence,
+    openNoMethod,
+  };
+}
 
 type Role = "dead" | "retryable" | "blocker" | "blocked" | "related";
 
@@ -662,13 +710,17 @@ export function cmdStats(ctx: Ctx): number {
     (experiment) => graph.conditionDiffs(experiment.conditions).some((diff) => diff.status === "differs"),
   ).length;
 
-  const issues = [...graph.issues, ...graph.invariantIssues()];
-  const errors = issues.filter((issue) => issue.severity === "error").length;
-  const warnings = issues.filter((issue) => issue.severity === "warning").length;
+  const health = collectHealth(graph, {
+    projectRoot: ctx.session.store.root,
+    config: ctx.session.store.config,
+    skipGit: process.env.CAIRN_SKIP_GIT === "1",
+  });
+  const errors = health.errors.length;
+  const warnings = health.warnings.length;
 
   if (ctx.json) {
     printJson(ctx, {
-      ok: true,
+      ok: errors === 0,
       command: "stats",
       graph: { nodes: graph.nodes.size, coverage },
       kindCounts,
@@ -684,8 +736,12 @@ export function cmdStats(ctx: Ctx): number {
       duplicateBlockerPairs,
       conditionChanged,
       issues: { errors, warnings },
+      health: {
+        currentBlockingErrors: errors,
+        nonBlockingIssues: warnings,
+      },
     });
-    return 0;
+    return errors > 0 ? 1 : 0;
   }
 
   ctx.out(`📊 stats · ${graph.nodes.size} 节点`);
@@ -709,50 +765,17 @@ export function cmdStats(ctx: Ctx): number {
   );
   ctx.out(`  疑似重复卡点: ${duplicateBlockerPairs.length} 对`);
   ctx.out(`  数据问题: ${errors} error · ${warnings} warning（cairn doctor 查看）`);
-  return 0;
+  return errors > 0 ? 1 : 0;
 }
 
 export function cmdDoctor(ctx: Ctx): number {
   const graph = ctx.session.graph;
-  const evidence = evidenceIssues(graph.nodes.values(), {
+  const health = collectHealth(graph, {
     projectRoot: ctx.session.store.root,
     config: ctx.session.store.config,
     skipGit: process.env.CAIRN_SKIP_GIT === "1",
   });
-
-  const missingMethod = graph.experiments().filter(
-    (experiment) =>
-      (experiment.verdict === "open" || experiment.verdict === "blocked") && !experiment.method.trim(),
-  );
-  const methodWarnings: typeof graph.issues =
-    missingMethod.length === 0
-      ? []
-      : [
-          {
-            severity: "warning",
-            code: "open-no-method",
-            message: `${missingMethod.length} 个 open/blocked 实验缺 method: ${missingMethod
-              .map((experiment) => experiment.id)
-              .slice(0, 20)
-              .join(", ")}${missingMethod.length > 20 ? " …" : ""}`,
-          },
-        ];
-
-  const all = [...graph.issues, ...graph.invariantIssues(), ...evidence, ...methodWarnings];
-  const seen = new Set<string>();
-  const issues = all.filter((issue) => {
-    const key = `${issue.code}\u0000${issue.message}`;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-  issues.sort((left, right) => {
-    const severity = left.severity === right.severity ? 0 : left.severity === "error" ? -1 : 1;
-    return severity || left.code.localeCompare(right.code) || left.message.localeCompare(right.message);
-  });
-
-  const errors = issues.filter((issue) => issue.severity === "error");
-  const warnings = issues.filter((issue) => issue.severity === "warning");
+  const { issues, errors, warnings, evidenceIssues: evidence, openNoMethod: missingMethod } = health;
   const exitCode = errors.length > 0 ? 1 : 0;
 
   if (ctx.json) {
@@ -770,7 +793,11 @@ export function cmdDoctor(ctx: Ctx): number {
       errors,
       warnings,
       evidenceIssues: evidenceStructured,
-      openNoMethod: missingMethod.map((experiment) => experiment.id),
+      openNoMethod: missingMethod,
+      health: {
+        currentBlockingErrors: errors.length,
+        nonBlockingIssues: warnings.length,
+      },
     });
     return exitCode;
   }

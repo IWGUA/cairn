@@ -255,7 +255,7 @@ const COMMANDS: Record<string, CommandSpec> = {
     },
   },
   stats: {
-    summary: "统计、覆盖率与疑似重复",
+    summary: "统计、覆盖率、疑似重复与健康问题",
     usage: "cairn stats",
     flags: {},
   },

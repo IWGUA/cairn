@@ -2,8 +2,9 @@ import { describe, expect, test } from "bun:test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { resolveEvidencePointer } from "../src/evidence.ts";
 import { Store } from "../src/store.ts";
-import { copyFixture, runInProcess } from "./helpers.ts";
+import { copyFixture, runInProcess, tempDir } from "./helpers.ts";
 
 describe("改进 B3–B8", () => {
   test("B3 空 .cairn（无 config.json）不能查重通过", async () => {
@@ -212,6 +213,105 @@ describe("改进 B3–B8", () => {
       expect(hit).toBe(true);
     } finally {
       cleanup();
+    }
+  });
+
+  test("evidence 行号、namespace、跨仓跟踪与 stats/doctor 使用同一健康口径", async () => {
+    const project = tempDir("cairn-health-");
+    const external = tempDir("cairn-external-");
+    const otherRepo = tempDir("cairn-other-repo-");
+    const git = (cwd: string, args: string[]) => Bun.spawnSync({ cmd: ["git", ...args], cwd, stdout: "pipe", stderr: "pipe" });
+    const commit = (cwd: string, file: string) => {
+      const added = git(cwd, ["add", "--", file]);
+      expect(added.exitCode, added.stderr.toString()).toBe(0);
+      const committed = git(cwd, ["-c", "user.email=test@example.invalid", "-c", "user.name=cairn-test", "commit", "-qm", "fixture"]);
+      expect(committed.exitCode, committed.stderr.toString()).toBe(0);
+    };
+    try {
+      for (const cwd of [project.root, external.root, otherRepo.root]) {
+        expect(git(cwd, ["init", "-q"]).exitCode).toBe(0);
+      }
+      mkdirSync(join(external.root, "test_records"), { recursive: true });
+      mkdirSync(join(external.root, "doc"), { recursive: true });
+      mkdirSync(join(otherRepo.root, "test_records"), { recursive: true });
+      writeFileSync(join(project.root, "CLAUDE.md"), "one\n");
+      writeFileSync(join(external.root, "test_records", "tracked.md"), "one\ntwo\n");
+      writeFileSync(join(external.root, "test_records", "loose.md"), "loose\n");
+      writeFileSync(join(external.root, "doc", "census.md"), "one\ntwo\n");
+      writeFileSync(join(otherRepo.root, "test_records", "tracked.md"), "tracked elsewhere\n");
+      commit(project.root, "CLAUDE.md");
+      commit(external.root, "test_records/tracked.md");
+      commit(external.root, "doc/census.md");
+      commit(otherRepo.root, "test_records/tracked.md");
+      const projectSha = git(project.root, ["rev-parse", "HEAD"]).stdout.toString().trim();
+
+      const mapped = resolveEvidencePointer(project.root, {
+        version: 1,
+        conditions: {},
+        evidenceRoots: { new_muse13: external.root },
+      }, "new_muse13:doc/census.md:2");
+      expect(mapped.path).toBe(join(external.root, "doc", "census.md"));
+      expect(mapped.locator).toBe("2");
+      expect(mapped.scope).toBe("configured-external");
+
+      const memoryScheme = resolveEvidencePointer(project.root, { version: 1, conditions: {} }, "memory:sample.md");
+      const memorySlash = resolveEvidencePointer(project.root, { version: 1, conditions: {} }, "memory/sample.md");
+      expect(memoryScheme.scope).toBe("unmapped");
+      expect(memorySlash.scope).toBe("project");
+      expect(memorySlash.path).toBe(join(project.root, "memory", "sample.md"));
+
+      const created = await runInProcess(["--root", project.root, "init", "--name", "health-fixture"]);
+      expect(created.code, created.err).toBe(0);
+      writeFileSync(join(project.root, ".cairn", "config.json"), `${JSON.stringify({
+        version: 1,
+        name: "health-fixture",
+        conditions: {},
+        evidenceRoots: { new_muse13: external.root },
+      }, null, 2)}\n`);
+      const logged = await runInProcess([
+        "--root", project.root, "log", "健康口径", "--id", "exp-health", "--verdict", "open",
+        "--evidence", "new_muse13:doc/census.md:2",
+        "--evidence", "new_muse13:test_records/tracked.md",
+        "--evidence", "new_muse13:test_records/loose.md",
+        "--evidence", `commit:${projectSha}`,
+        "--evidence", "commit:0123456789abcdef",
+        "--evidence", "memory:sample.md",
+        "--evidence", "memory/sample.md",
+        "--evidence", "CLAUDE.md:1",
+        "--evidence", join(otherRepo.root, "test_records", "tracked.md"),
+      ]);
+      expect(logged.code, logged.err).toBe(0);
+
+      const doctor = await runInProcess(["--root", project.root, "doctor", "--json"]);
+      const stats = await runInProcess(["--root", project.root, "stats", "--json"]);
+      const doctorJson = JSON.parse(doctor.out) as {
+        errors: unknown[];
+        warnings: unknown[];
+        evidenceIssues: Array<{ evidence: string; code: string; reason: string }>;
+        health: { currentBlockingErrors: number; nonBlockingIssues: number };
+      };
+      const statsJson = JSON.parse(stats.out) as {
+        issues: { errors: number; warnings: number };
+        health: { currentBlockingErrors: number; nonBlockingIssues: number };
+      };
+      const byPointer = new Map(doctorJson.evidenceIssues.map((item) => [item.evidence, item]));
+      expect(byPointer.has("new_muse13:doc/census.md:2")).toBe(false);
+      expect(byPointer.has("new_muse13:test_records/tracked.md")).toBe(false);
+      expect(byPointer.has(`commit:${projectSha}`)).toBe(false);
+      expect(byPointer.get(join(otherRepo.root, "test_records", "tracked.md"))).toBeUndefined();
+      expect(byPointer.get("new_muse13:test_records/loose.md")?.code).toBe("evidence-not-tracked");
+      expect(byPointer.get("memory:sample.md")?.reason).toBe("unmapped-prefix");
+      expect(byPointer.get("memory/sample.md")?.code).toBe("evidence-missing");
+      expect(byPointer.get("CLAUDE.md:1")).toBeUndefined();
+      expect(byPointer.get("commit:0123456789abcdef")?.code).toBe("evidence-commit-missing");
+      expect(doctorJson.health.currentBlockingErrors).toBe(doctorJson.errors.length);
+      expect(statsJson.issues).toEqual({ errors: doctorJson.errors.length, warnings: doctorJson.warnings.length });
+      expect(statsJson.health).toEqual(doctorJson.health);
+      expect(stats.code).toBe(doctor.code);
+    } finally {
+      project.cleanup();
+      external.cleanup();
+      otherRepo.cleanup();
     }
   });
 });

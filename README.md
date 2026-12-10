@@ -285,7 +285,7 @@ Mermaid 输出已用 Mermaid 11 解析器验证：全图、方向子图，以及
 
 1. **判决有条件**：定案的 refute / blocked 必须写 `conditions`（`轴=值`，轴由项目配置）。
 2. **判决不改写**：`verdict` 只给未定案实验定判；反转是一条新实验（`--from`）或新结论（`--supersedes`），旧节点留作“当时为什么这么想”。
-3. **日志只存指针**：`evidence` 是 `路径:行` / `runs://id` / `commit:sha` / 笔记路径，图不吞原文。
+3. **日志只存指针**：`evidence` 是 `路径:行` / `namespace:路径:行` / `runs://id` / `commit:sha`，图不吞原文。`stats` 与 `doctor` 使用同一健康检查：行号不计入文件名，namespace 只按 `evidenceRoots` 解析，`test_records` 的入库状态按目标文件所在仓库判断。
 4. **查无记录 ≠ 没走过**：输出恒带覆盖率，只作既有检索的前置快查。
 5. **记录成本 ≤ 1 条命令**：`cairn log` 可以从开实验一步写到定案。
 6. **通用内核，项目可配**：显示用词、条件轴、只读根都放 `.cairn/config.json`，内核不含领域概念。
@@ -297,7 +297,7 @@ Mermaid 输出已用 Mermaid 11 解析器验证：全图、方向子图，以及
 ## 开发
 
 ```bash
-bun test                 # 64 个测试
+bun test                 # 73 个测试
 bun run typecheck        # tsc --noEmit
 bun run bench            # A10：1 万节点加载 / 建图 / 检索
 ```
