@@ -684,7 +684,7 @@ function pushIndex(index: Map<string, string[]>, key: string, id: string): void 
 }
 
 function issue(node: AnyNode, severity: "error" | "warning", code: string, message: string): LoadIssue {
-  return { severity, code, message, ...(node.file ? { file: node.file } : {}) };
+  return { severity, code, message, ...(node.file ? { file: node.file } : {}), details: { id: node.id } };
 }
 
 export { normalizeRef };

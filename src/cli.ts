@@ -3,6 +3,8 @@
 
 import { getValue, hasFlag, parseArgs, type FlagSpec } from "./args.ts";
 import { cmdEdit } from "./commands/edit.ts";
+import { cmdConfig } from "./commands/config.ts";
+import { cmdMcp } from "./commands/mcp.ts";
 import { cmdInit, cmdCreate, cmdLog, cmdResolve, cmdVerdict } from "./commands/record.ts";
 import { cmdCheck, cmdDoctor, cmdFrontier, cmdLs, cmdPath, cmdStats, cmdWhy } from "./commands/views.ts";
 import { cmdBrief } from "./commands/brief.ts";
@@ -12,8 +14,9 @@ import { CairnError, errorMessage } from "./errors.ts";
 import { Session } from "./session.ts";
 import { DATA_DIR, Store } from "./store.ts";
 import { setColorEnabled } from "./ui.ts";
+import { VERSION } from "./version.ts";
 
-export const VERSION = "0.2.0";
+export { VERSION };
 
 export interface IO {
   out(text: string): void;
@@ -87,6 +90,7 @@ const FLAG_HELP: Record<string, string> = {
   "hits-append": "在现有 hits 后追加",
   "yields-append": "在现有 yields 后追加",
   "assumes-append": "在现有 assumes 后追加",
+  "fix-hints": "doctor 文本输出附带修复命令（只打印，不执行）",
 };
 
 interface CommandSpec {
@@ -261,7 +265,12 @@ const COMMANDS: Record<string, CommandSpec> = {
   },
   doctor: {
     summary: "健康检查：悬空引用、缺失证据、疑似重复",
-    usage: "cairn doctor",
+    usage: "cairn doctor [--fix-hints]",
+    flags: { "fix-hints": "bool" },
+  },
+  config: {
+    summary: "读取 / 修改 .cairn/config.json（evidenceRoots、conditions、name）",
+    usage: "cairn config get [键] | cairn config set <键> <值>",
     flags: {},
   },
   render: {
@@ -273,6 +282,11 @@ const COMMANDS: Record<string, CommandSpec> = {
     summary: "给新会话 / agent 的 ~1KB 前沿摘要",
     usage: "cairn brief [--limit 5]",
     flags: { limit: "value" },
+  },
+  mcp: {
+    summary: "MCP stdio server：check / log / verdict / frontier / why / brief",
+    usage: "cairn mcp [--root 项目根]",
+    flags: {},
   },
 };
 
@@ -410,6 +424,9 @@ export async function main(argv: readonly string[], io: IO = defaultIO): Promise
       const ctx = { args, json, out: io.out } as Omit<Ctx, "session">;
       return cmdInit(target, ctx);
     }
+    if (commandName === "mcp") {
+      return cmdMcp(io, rootFlag);
+    }
 
     const root = Store.resolveProjectRoot(rootFlag);
     if (!root) {
@@ -453,6 +470,8 @@ export async function main(argv: readonly string[], io: IO = defaultIO): Promise
         return cmdStats(ctx);
       case "doctor":
         return cmdDoctor(ctx);
+      case "config":
+        return cmdConfig(ctx);
       case "render":
         return cmdRender(ctx);
       case "brief":

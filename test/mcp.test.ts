@@ -1,0 +1,111 @@
+import { describe, expect, test } from "bun:test";
+
+import { CLI, copyFixture } from "./helpers.ts";
+
+interface RpcResponse {
+  jsonrpc: string;
+  id: number | string | null;
+  result?: Record<string, unknown>;
+  error?: { code: number; message: string };
+}
+
+async function runMcpAsync(root: string, requests: unknown[]): Promise<{ code: number; responses: RpcResponse[]; stderr: string }> {
+  const proc = Bun.spawn({
+    cmd: [process.execPath, CLI, "--root", root, "mcp"],
+    stdin: "pipe",
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  proc.stdin.write(`${requests.map((request) => JSON.stringify(request)).join("\n")}\n`);
+  proc.stdin.end();
+  const [stdout, stderr, code] = await Promise.all([
+    new Response(proc.stdout).text(),
+    new Response(proc.stderr).text(),
+    proc.exited,
+  ]);
+  return {
+    code,
+    responses: stdout
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .map((line) => JSON.parse(line) as RpcResponse),
+    stderr,
+  };
+}
+
+describe("mcp", () => {
+  test("initialize / tools/list / brief / check 冒烟", async () => {
+    const fixture = copyFixture();
+    try {
+      const result = await runMcpAsync(fixture.root, [
+        {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "initialize",
+          params: { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "test", version: "0" } },
+        },
+        { jsonrpc: "2.0", method: "notifications/initialized" },
+        { jsonrpc: "2.0", id: 2, method: "tools/list" },
+        {
+          jsonrpc: "2.0",
+          id: 3,
+          method: "tools/call",
+          params: { name: "brief", arguments: { limit: 2 } },
+        },
+        {
+          jsonrpc: "2.0",
+          id: 4,
+          method: "tools/call",
+          params: { name: "check", arguments: { query: "换编译器" } },
+        },
+      ]);
+      expect(result.code, result.stderr).toBe(0);
+      expect(result.responses).toHaveLength(4);
+      const initialize = result.responses[0]!.result as { serverInfo: { name: string }; protocolVersion: string };
+      expect(initialize.serverInfo.name).toBe("cairn");
+      expect(initialize.protocolVersion).toBe("2024-11-05");
+      const tools = result.responses[1]!.result as { tools: Array<{ name: string }> };
+      expect(tools.tools.map((tool) => tool.name)).toEqual(["check", "log", "verdict", "frontier", "why", "brief"]);
+      const brief = result.responses[2]!.result as { structuredContent: { command: string; graph: { nodes: number } } };
+      expect(brief.structuredContent.command).toBe("brief");
+      expect(brief.structuredContent.graph.nodes).toBe(49);
+      const check = result.responses[3]!.result as { structuredContent: { command: string; exitCode: number }; isError?: boolean };
+      expect(check.structuredContent.command).toBe("check");
+      expect(check.structuredContent.exitCode).toBe(3);
+      expect(check.isError).toBeUndefined();
+    } finally {
+      fixture.cleanup();
+    }
+  });
+
+  test("log 工具写入节点，未知工具返回 JSON-RPC 错误", async () => {
+    const fixture = copyFixture();
+    try {
+      const result = await runMcpAsync(fixture.root, [
+        {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/call",
+          params: {
+            name: "log",
+            arguments: { title: "MCP 记录", verdict: "open", evidence: "runs://mcp/test.json", id: "exp-mcp-test" },
+          },
+        },
+        {
+          jsonrpc: "2.0",
+          id: 2,
+          method: "tools/call",
+          params: { name: "nope", arguments: {} },
+        },
+      ]);
+      expect(result.code, result.stderr).toBe(0);
+      const logged = result.responses[0]!.result as { structuredContent: { command: string; node: { id: string } } };
+      expect(logged.structuredContent.command).toBe("log");
+      expect(logged.structuredContent.node.id).toBe("exp-mcp-test");
+      expect(result.responses[1]!.error?.code).toBe(-32602);
+    } finally {
+      fixture.cleanup();
+    }
+  });
+});

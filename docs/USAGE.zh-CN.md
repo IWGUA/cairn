@@ -108,8 +108,23 @@ cairn brief          # 给新会话 / Agent 的 ~1KB 摘要
 cairn path exp-261204-01    # 从方向到该节点的路线
 cairn ls --kind experiment --verdict refute
 cairn stats                 # 覆盖率、疑似重复
-cairn doctor                # 悬空引用、定案缺证据、重复卡点
+cairn doctor                # 悬空引用、缺失证据、未映射 namespace
+cairn doctor --fix-hints    # 只打印修复命令，不执行
 ```
+
+### 2.5 证据 namespace 与 config
+
+`evidence` 支持 `路径:行`、`namespace:路径:行`、`runs://id`、`commit:sha`。`memory/...` 这类相对路径只有在显式配置 `evidenceRoots.memory` 后才按该根解析；未配置时 `doctor` 报 `unmapped-namespace`，并给出建议命令，不会自动把 `memory/` 改写成 `memory:`。
+
+```bash
+cairn config set evidenceRoots.memory ~/notes/memory
+cairn config get evidenceRoots.memory
+cairn config set conditions.ios 26.0
+```
+
+- `config set` 原子写 `.cairn/config.json`，保留未知字段与 version 1；`~` 会展开。
+- `doctor --json` 每条 issue 带 `id/code/evidence/reason/field/repo/suggestedCommand`；`--fix-hints` 在文本输出里附 `fix:` 命令。
+- 未入库的 `test_records` 建议 `git -C <repo> add -f <path>`；缺 method 建议 `cairn edit <id> --method ...`；孤立假设建议 `cairn log ... --hyp <id>`。CLI 不会自动执行这些命令。
 
 ---
 
@@ -117,11 +132,13 @@ cairn doctor                # 悬空引用、定案缺证据、重复卡点
 
 ```
 .cairn/
-  config.json    # 项目名、条件轴默认值、可选只读根
+  config.json    # 项目名、条件轴默认值、可选只读根、evidenceRoots
   nodes/
     exp-261209-01-a1b2.md
     blk-ci-quota.md
 ```
+
+`config.json` 的 `evidenceRoots` 把 namespace 映射到绝对路径；用 `cairn config set evidenceRoots.<ns> <path>` 修改，不要手改 JSON。
 
 每个节点：**YAML frontmatter + Markdown 正文**。关系不单独存文件，由字段表达（方向、假设、证据、卡点等）。
 
@@ -252,7 +269,25 @@ cp -r .claude/skills/cairn /path/to/your-research-project/.claude/skills/
 
 - 有 `.cairn/` 时，**动手试路线前先** `cairn check`；记录用 `cairn log`；遵守退出码 3/4。
 - 本机若还保留 `~/.claude/skills/cairn/`，可与仓库版本对齐：以 Git 里 `.claude/skills/cairn` 为准。
-- MCP 命令 `cairn mcp` 仍在路线图中（M3）。
+
+### MCP server
+
+`cairn mcp` 通过 stdio JSON-RPC 暴露六个工具：`check` / `log` / `verdict` / `frontier` / `why` / `brief`。零运行时依赖，工具参数与 CLI 的 `--json` 输出一致。
+
+```json
+{
+  "mcpServers": {
+    "cairn": {
+      "command": "cairn",
+      "args": ["mcp", "--root", "/path/to/research-project"]
+    }
+  }
+}
+```
+
+- 工具调用返回 `structuredContent`，内容与对应 CLI 的 `--json` 相同。
+- `check` 的 exit 3/4 不是工具错误；只有 exit 1 会标记 `isError`。
+- 写操作（`log` / `verdict`）仍遵守 CLI 的校验与不可改写规则。
 
 ---
 

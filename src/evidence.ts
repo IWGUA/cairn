@@ -1,6 +1,6 @@
 /** evidence 指针解析与可达性检查。 */
 
-import { existsSync, realpathSync } from "node:fs";
+import { existsSync, realpathSync, statSync } from "node:fs";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 
 import type { AnyNode } from "./model.ts";
@@ -19,6 +19,7 @@ export interface EvidenceResolution {
   pointer: string;
   namespace?: string;
   path?: string;
+  relativePath?: string;
   locator?: string;
   mappedRoot?: string;
   scope: "project" | "configured-external" | "unmapped" | "absolute-external" | "none";
@@ -27,6 +28,26 @@ export interface EvidenceResolution {
 const URI_PATTERN = /^[a-z][a-z0-9+.-]*:\/\//i;
 const NAMESPACE_PATTERN = /^[A-Za-z][A-Za-z0-9+._-]*$/;
 const LOCATOR_PATTERN = /:(\d+(?:-\d+)?)$/;
+const PROJECT_DIR_HINTS = new Set([
+  "src",
+  "lib",
+  "app",
+  "test",
+  "tests",
+  "doc",
+  "docs",
+  "test_records",
+  "scripts",
+  "config",
+  "data",
+  "assets",
+  "public",
+  "build",
+  "dist",
+  "node_modules",
+  ".git",
+  ".cairn",
+]);
 
 function collectPointers(node: AnyNode): string[] {
   if (node.kind === "experiment" || node.kind === "finding") return evidencePointers(node);
@@ -50,14 +71,39 @@ function insideRoot(root: string, candidate: string): boolean {
   return rel === "" || (!rel.startsWith(`..${sep}`) && rel !== ".." && !isAbsolute(rel));
 }
 
-/** 解析一条 evidence。未映射 namespace 不会回退到项目根拼接。 */
+function firstSegment(path: string): string | null {
+  const first = path.split(/[\\/]/, 1)[0];
+  if (!first || first === "." || first === ".." || !NAMESPACE_PATTERN.test(first)) return null;
+  return first;
+}
+
+/**
+ * 未映射 namespace 的保守诊断：首段像 namespace、项目根下没有同名路径，
+ * 或同名目录里引用的文件全部缺失且数量足够多时，提示配置 evidenceRoots。
+ * 这里只给建议，不把 `memory/...` 隐式改写成 `memory:...`。
+ */
+function unmappedNamespace(
+  projectRoot: string,
+  relativePath: string | undefined,
+  stats: Map<string, { missing: number; existing: number }>,
+): string | null {
+  if (!relativePath) return null;
+  if (!/[\\/]/.test(relativePath)) return null;
+  const first = firstSegment(relativePath);
+  if (!first || PROJECT_DIR_HINTS.has(first)) return null;
+  if (!existsSync(resolve(projectRoot, first))) return first;
+  const counts = stats.get(first);
+  if (counts && counts.missing >= 5 && counts.existing === 0) return first;
+  return null;
+}
+
+/** 解析一条 evidence。显式 namespace 或已配置的首段前缀才走 evidenceRoots。 */
 export function resolveEvidencePointer(projectRoot: string, config: TrailConfig, pointer: string): EvidenceResolution {
   const raw = pointer.trim();
   if (URI_PATTERN.test(raw)) return { kind: "uri", pointer: raw, scope: "none" };
   if (raw.startsWith("commit:")) return { kind: "commit", pointer: raw, path: raw.slice("commit:".length).trim(), scope: "project" };
 
   const colon = raw.indexOf(":");
-  const prefix = colon > 0 ? raw.slice(0, colon) : "";
   const suffix = colon > 0 ? raw.slice(colon + 1) : "";
   const suffixIsPath = /[\\/]/.test(suffix);
   const bareLocator = colon > 0 && LOCATOR_PATTERN.test(`:${suffix}`) && !suffixIsPath;
@@ -67,13 +113,24 @@ export function resolveEvidencePointer(projectRoot: string, config: TrailConfig,
     if (NAMESPACE_PATTERN.test(namespace) && rest && !isAbsolute(rest)) {
       const { path, locator } = stripLocator(rest);
       const mapped = config.evidenceRoots?.[namespace];
-      if (!mapped) return { kind: "namespace", pointer: raw, namespace, path, ...(locator ? { locator } : {}), scope: "unmapped" };
+      if (!mapped) {
+        return {
+          kind: "namespace",
+          pointer: raw,
+          namespace,
+          path,
+          relativePath: path,
+          ...(locator ? { locator } : {}),
+          scope: "unmapped",
+        };
+      }
       const mappedRoot = resolve(mapped);
       return {
         kind: "namespace",
         pointer: raw,
         namespace,
         path: resolve(mappedRoot, path),
+        relativePath: path,
         ...(locator ? { locator } : {}),
         mappedRoot,
         scope: "configured-external",
@@ -83,6 +140,24 @@ export function resolveEvidencePointer(projectRoot: string, config: TrailConfig,
 
   const { path, locator } = stripLocator(raw);
   const absolute = isAbsolute(path);
+  if (!absolute) {
+    const first = firstSegment(path);
+    const mapped = first ? config.evidenceRoots?.[first] : undefined;
+    if (first && mapped && path !== first) {
+      const mappedRoot = resolve(mapped);
+      return {
+        kind: "path",
+        pointer: raw,
+        namespace: first,
+        path: resolve(mappedRoot, path.slice(first.length + 1)),
+        relativePath: path,
+        ...(locator ? { locator } : {}),
+        mappedRoot,
+        scope: "configured-external",
+      };
+    }
+  }
+
   const resolved = absolute ? resolve(path) : resolve(projectRoot, path);
   let scope: EvidenceResolution["scope"] = "project";
   if (absolute) {
@@ -92,7 +167,14 @@ export function resolveEvidencePointer(projectRoot: string, config: TrailConfig,
       scope = "absolute-external";
     }
   }
-  return { kind: "path", pointer: raw, path: resolved, ...(locator ? { locator } : {}), scope };
+  return {
+    kind: "path",
+    pointer: raw,
+    path: resolved,
+    ...(absolute ? {} : { relativePath: path }),
+    ...(locator ? { locator } : {}),
+    scope,
+  };
 }
 
 function gitOutput(args: string[]): { ok: boolean; text: string } | null {
@@ -105,18 +187,102 @@ function gitOutput(args: string[]): { ok: boolean; text: string } | null {
   }
 }
 
-function gitCommitExists(root: string, sha: string): boolean | null {
-  if (!/^[0-9a-f]{7,64}$/i.test(sha)) return false;
-  const result = gitOutput(["-C", root, "cat-file", "-e", `${sha}^{commit}`]);
-  return result === null ? null : result.ok;
+const topLevelCache = new Map<string, string | null>();
+
+function gitCommitsExist(root: string, shas: string[]): Map<string, boolean | null> {
+  const result = new Map<string, boolean | null>();
+  const valid = [...new Set(shas.filter((sha) => /^[0-9a-f]{7,64}$/i.test(sha)))];
+  const validSet = new Set(valid);
+  for (const sha of shas) if (!validSet.has(sha)) result.set(sha, false);
+  if (valid.length === 0) return result;
+  try {
+    const proc = Bun.spawnSync({
+      cmd: ["git", "-C", root, "cat-file", "--batch-check=%(objectname) %(objecttype)"],
+      stdin: new TextEncoder().encode(`${valid.join("\n")}\n`),
+      stdout: "pipe",
+      stderr: "ignore",
+    });
+    if (proc.exitCode !== 0) {
+      for (const sha of valid) result.set(sha, null);
+      return result;
+    }
+    const lines = proc.stdout.toString().trimEnd().split("\n");
+    valid.forEach((sha, index) => {
+      const line = lines[index] ?? "";
+      result.set(sha, line.endsWith(" commit"));
+    });
+  } catch {
+    for (const sha of valid) result.set(sha, null);
+  }
+  return result;
 }
 
-function gitTracked(filePath: string): boolean | null {
-  const top = gitOutput(["-C", dirname(filePath), "rev-parse", "--show-toplevel"]);
-  if (top === null || !top.ok) return null;
-  const relativePath = relative(top.text, filePath);
-  const tracked = gitOutput(["-C", top.text, "ls-files", "--error-unmatch", "--", relativePath]);
-  return tracked === null ? null : tracked.ok;
+function gitTopLevel(path: string): string | null {
+  let current = path;
+  try {
+    if (!statSync(current).isDirectory()) current = dirname(current);
+  } catch {
+    current = dirname(current);
+  }
+  const visited: string[] = [];
+  for (;;) {
+    if (topLevelCache.has(current)) {
+      const cached = topLevelCache.get(current) ?? null;
+      for (const item of visited) topLevelCache.set(item, cached);
+      return cached;
+    }
+    visited.push(current);
+    const top = gitOutput(["-C", current, "rev-parse", "--show-toplevel"]);
+    if (top?.ok) {
+      for (const item of visited) topLevelCache.set(item, top.text);
+      return top.text;
+    }
+    const parent = dirname(current);
+    if (parent === current) {
+      for (const item of visited) topLevelCache.set(item, null);
+      return null;
+    }
+    current = parent;
+  }
+}
+
+function gitTrackedMany(paths: string[]): Map<string, boolean | null> {
+  const result = new Map<string, boolean | null>();
+  const groups = new Map<string, Array<{ path: string; relativePath: string }>>();
+  for (const path of [...new Set(paths)]) {
+    const top = gitTopLevel(path);
+    if (!top) {
+      result.set(path, null);
+      continue;
+    }
+    const relativePath = relative(top, path);
+    const group = groups.get(top) ?? [];
+    group.push({ path, relativePath });
+    groups.set(top, group);
+  }
+
+  for (const [top, group] of groups) {
+    const proc = Bun.spawnSync({
+      cmd: ["git", "-C", top, "ls-files", "-z", "--", ...group.map((item) => item.relativePath)],
+      stdout: "pipe",
+      stderr: "ignore",
+    });
+    if (proc.exitCode !== 0) {
+      for (const item of group) result.set(item.path, null);
+      continue;
+    }
+    const tracked = new Set(proc.stdout.toString().split("\0").filter(Boolean));
+    for (const item of group) result.set(item.path, tracked.has(item.relativePath));
+  }
+  return result;
+}
+
+function shellQuote(value: string): string {
+  return `'${value.replace(/'/g, `'\\''`)}'`;
+}
+
+function repoForPath(path: string, fallbackRoot: string): string {
+  return gitTopLevel(path) ?? gitTopLevel(fallbackRoot) ?? fallbackRoot;
 }
 
 function issue(
@@ -126,50 +292,113 @@ function issue(
   pointer: string,
   reason: string,
   message: string,
+  details: Omit<NonNullable<LoadIssue["details"]>, "id" | "evidence" | "reason"> = {},
 ): LoadIssue {
   return {
     severity,
     code,
     message: `${node.id}: evidence ${pointer} ${message}`,
     ...(node.file ? { file: node.file } : {}),
-    details: { id: node.id, evidence: pointer, reason },
+    details: { id: node.id, evidence: pointer, reason, field: "evidence", ...details },
   };
 }
 
 export function evidenceIssues(nodes: Iterable<AnyNode>, options: EvidenceCheckOptions): LoadIssue[] {
   const issues: LoadIssue[] = [];
   const { projectRoot, config, skipGit } = options;
+  const entries: Array<{ node: AnyNode; pointer: string; resolved: EvidenceResolution }> = [];
 
   for (const node of nodes) {
     for (const pointer of collectPointers(node)) {
-      const resolved = resolveEvidencePointer(projectRoot, config, pointer);
+      entries.push({ node, pointer, resolved: resolveEvidencePointer(projectRoot, config, pointer) });
+    }
+  }
 
-      if (resolved.kind === "uri") continue;
+  const prefixStats = new Map<string, { missing: number; existing: number }>();
+  for (const { resolved } of entries) {
+    if (resolved.scope !== "project" || !resolved.relativePath) continue;
+    const first = firstSegment(resolved.relativePath);
+    if (!first) continue;
+    const counts = prefixStats.get(first) ?? { missing: 0, existing: 0 };
+    if (resolved.path && existsSync(resolved.path)) counts.existing++;
+    else counts.missing++;
+    prefixStats.set(first, counts);
+  }
 
-      if (resolved.kind === "commit") {
-        if (skipGit) continue;
-        const exists = gitCommitExists(projectRoot, resolved.path ?? "");
-        if (exists === false) {
-          issues.push(issue(node, "warning", "evidence-commit-missing", pointer, "commit-not-in-repo", "提交不在仓库"));
-        }
+  const commitShas = entries
+    .filter((entry) => entry.resolved.kind === "commit")
+    .map((entry) => entry.resolved.path ?? "");
+  const commitExists = skipGit ? new Map<string, boolean | null>() : gitCommitsExist(projectRoot, commitShas);
+  const testRecordPaths = entries
+    .filter(
+      (entry) =>
+        entry.resolved.path &&
+        entry.resolved.path.includes(`${sep}test_records${sep}`) &&
+        existsSync(entry.resolved.path),
+    )
+    .map((entry) => entry.resolved.path!);
+  const trackedFiles = skipGit ? new Map<string, boolean | null>() : gitTrackedMany(testRecordPaths);
+
+  for (const { node, pointer, resolved } of entries) {
+    if (resolved.kind === "uri") continue;
+
+    if (resolved.kind === "commit") {
+      if (skipGit) continue;
+      const exists = commitExists.get(resolved.path ?? "") ?? null;
+      if (exists === false) {
+        issues.push(
+          issue(node, "warning", "evidence-commit-missing", pointer, "commit-not-in-repo", "提交不在仓库", {
+            repo: repoForPath(projectRoot, projectRoot),
+          }),
+        );
+      }
+      continue;
+    }
+
+    if (resolved.scope === "unmapped") {
+      const namespace = resolved.namespace ?? "namespace";
+      issues.push(
+        issue(node, "warning", "evidence-unmapped", pointer, "unmapped-namespace", `namespace ${namespace} 未配置 evidenceRoots`, {
+          namespace,
+          repo: repoForPath(projectRoot, projectRoot),
+          suggestedCommand: `cairn config set evidenceRoots.${namespace} <path-to-${namespace}-root>`,
+        }),
+      );
+      continue;
+    }
+
+    if (!resolved.path || !existsSync(resolved.path)) {
+      const namespace = resolved.scope === "project" ? unmappedNamespace(projectRoot, resolved.relativePath, prefixStats) : null;
+      if (namespace) {
+        issues.push(
+          issue(node, "warning", "evidence-unmapped", pointer, "unmapped-namespace", `namespace ${namespace} 未配置 evidenceRoots`, {
+            namespace,
+            repo: repoForPath(projectRoot, projectRoot),
+            suggestedCommand: `cairn config set evidenceRoots.${namespace} <path-to-${namespace}-root>`,
+          }),
+        );
         continue;
       }
+      issues.push(
+        issue(node, "error", "evidence-missing", pointer, "target-missing", "目标不存在", {
+          resolvedPath: resolved.path,
+          repo: repoForPath(resolved.path ?? projectRoot, projectRoot),
+        }),
+      );
+      continue;
+    }
 
-      if (resolved.scope === "unmapped") {
-        issues.push(issue(node, "warning", "evidence-unmapped", pointer, "unmapped-prefix", "无 evidenceRoots 映射"));
-        continue;
-      }
-
-      if (!resolved.path || !existsSync(resolved.path)) {
-        issues.push(issue(node, "error", "evidence-missing", pointer, "target-missing", "目标不存在"));
-        continue;
-      }
-
-      if (!skipGit && resolved.path.includes(`${sep}test_records${sep}`)) {
-        const tracked = gitTracked(resolved.path);
-        if (tracked === false) {
-          issues.push(issue(node, "warning", "evidence-not-tracked", pointer, "not-tracked", "指向的 test_records 未 git 入库"));
-        }
+    if (!skipGit && resolved.path.includes(`${sep}test_records${sep}`)) {
+      const tracked = trackedFiles.get(resolved.path) ?? null;
+      if (tracked === false) {
+        const repo = repoForPath(resolved.path, projectRoot);
+        issues.push(
+          issue(node, "warning", "evidence-not-tracked", pointer, "not-tracked", "指向的 test_records 未 git 入库", {
+            resolvedPath: resolved.path,
+            repo,
+            suggestedCommand: `git -C ${shellQuote(repo)} add -f ${shellQuote(resolved.path)}`,
+          }),
+        );
       }
     }
   }

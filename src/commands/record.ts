@@ -55,6 +55,7 @@ function applyCommon(node: AnyNode, ctx: Ctx): void {
 
 function emitCreated(ctx: Ctx, node: AnyNode): AnyNode {
   const fresh = ctx.session.graph.node(node.id) ?? node;
+  if (ctx.json) return fresh;
   const state = nodeState(ctx.session.graph, fresh);
   ctx.out(`✓ ${fresh.id}  ${ctx.session.store.label(fresh.kind)} · ${state.label}`);
   ctx.out(`   ${fresh.title}`);

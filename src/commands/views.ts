@@ -1,6 +1,6 @@
 /** 查看类命令：check / why / frontier / path / ls / stats / doctor。 */
 
-import { getValue, getValues, hasValue } from "../args.ts";
+import { getValue, getValues, hasFlag, hasValue } from "../args.ts";
 import { CairnError } from "../errors.ts";
 import {
   BLOCKER_TYPE_LABEL,
@@ -42,6 +42,50 @@ export interface HealthReport {
   warnings: LoadIssue[];
   evidenceIssues: LoadIssue[];
   openNoMethod: string[];
+}
+
+export interface DoctorIssue extends LoadIssue {
+  id: string;
+  evidence: string;
+  reason: string;
+  field: string;
+  repo: string;
+  suggestedCommand: string | null;
+  suggestedCommands?: string[];
+}
+
+function issueId(issue: LoadIssue): string {
+  if (issue.details?.id) return issue.details.id;
+  const match = /^([^\s:]+):/.exec(issue.message);
+  return match?.[1] ?? "";
+}
+
+function enrichIssue(issue: LoadIssue, projectRoot: string, openNoMethod: string[]): DoctorIssue {
+  const details = issue.details ?? {};
+  const id = issueId(issue);
+  let field = details.field ?? "graph";
+  let suggestedCommand = details.suggestedCommand ?? null;
+  let suggestedCommands = details.suggestedCommands;
+
+  if (issue.code === "open-no-method") {
+    field = "method";
+    suggestedCommands = openNoMethod.map((experiment) => `cairn edit ${experiment} --method "<方法>"`);
+    suggestedCommand = suggestedCommands[0] ?? null;
+  } else if (issue.code === "orphan-hypothesis") {
+    field = "hits/yields";
+    suggestedCommand = `cairn log "<实验标题>" --hyp ${id} --verdict open`;
+  }
+
+  return {
+    ...issue,
+    id,
+    evidence: details.evidence ?? "",
+    reason: details.reason ?? issue.code,
+    field,
+    repo: details.repo ?? projectRoot,
+    suggestedCommand,
+    ...(suggestedCommands ? { suggestedCommands } : {}),
+  };
 }
 
 export function collectHealth(graph: Ctx["session"]["graph"], evidenceOptions: EvidenceCheckOptions): HealthReport {
@@ -775,24 +819,23 @@ export function cmdDoctor(ctx: Ctx): number {
     config: ctx.session.store.config,
     skipGit: process.env.CAIRN_SKIP_GIT === "1",
   });
-  const { issues, errors, warnings, evidenceIssues: evidence, openNoMethod: missingMethod } = health;
+  const { issues, errors, warnings, openNoMethod: missingMethod } = health;
   const exitCode = errors.length > 0 ? 1 : 0;
+  const projectRoot = ctx.session.store.root;
+  const enriched = issues.map((item) => enrichIssue(item, projectRoot, missingMethod));
+  const enrichedErrors = enriched.filter((item) => item.severity === "error");
+  const enrichedWarnings = enriched.filter((item) => item.severity === "warning");
+  const enrichedEvidence = enriched.filter((item) => item.code.startsWith("evidence-"));
 
   if (ctx.json) {
-    const evidenceStructured = evidence.map((issue) => ({
-      id: issue.details?.id ?? "",
-      evidence: issue.details?.evidence ?? "",
-      reason: issue.details?.reason ?? issue.message,
-      severity: issue.severity,
-      code: issue.code,
-    }));
     printJson(ctx, {
       ok: exitCode === 0,
       command: "doctor",
       nodes: graph.nodes.size,
-      errors,
-      warnings,
-      evidenceIssues: evidenceStructured,
+      errors: enrichedErrors,
+      warnings: enrichedWarnings,
+      issues: enriched,
+      evidenceIssues: enrichedEvidence,
       openNoMethod: missingMethod,
       health: {
         currentBlockingErrors: errors.length,
@@ -807,8 +850,18 @@ export function cmdDoctor(ctx: Ctx): number {
     ctx.out("✅ 结构检查通过");
     return exitCode;
   }
-  for (const issue of errors) ctx.out(`❌ [${issue.code}] ${issue.message}`);
-  for (const issue of warnings) ctx.out(`⚠ [${issue.code}] ${issue.message}`);
+  const fixHints = hasFlag(ctx.args, "fix-hints");
+  const printIssue = (issue: DoctorIssue) => {
+    ctx.out(`${issue.severity === "error" ? "❌" : "⚠"} [${issue.code}] ${issue.message}`);
+    if (!fixHints) return;
+    if (issue.suggestedCommands && issue.suggestedCommands.length > 0) {
+      for (const command of issue.suggestedCommands) ctx.out(`    fix: ${command}`);
+    } else if (issue.suggestedCommand) {
+      ctx.out(`    fix: ${issue.suggestedCommand}`);
+    }
+  };
+  for (const issue of enrichedErrors) printIssue(issue);
+  for (const issue of enrichedWarnings) printIssue(issue);
   if (exitCode !== 0) ctx.out("有 error 需要修复；warning 不会阻断。");
   return exitCode;
 }

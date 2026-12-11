@@ -55,7 +55,17 @@ export interface LoadIssue {
   code: string;
   message: string;
   file?: string;
-  details?: { id?: string; evidence?: string; reason?: string };
+  details?: {
+    id?: string;
+    evidence?: string;
+    reason?: string;
+    field?: string;
+    namespace?: string;
+    resolvedPath?: string;
+    repo?: string;
+    suggestedCommand?: string;
+    suggestedCommands?: string[];
+  };
 }
 
 export function todayIso(now = new Date()): string {
@@ -101,7 +111,8 @@ function walkMarkdown(dir: string): string[] {
   return out;
 }
 
-function loadConfig(dataDir: string): TrailConfig {
+/** 读取原始 config 对象，保留未知字段供 config set 回写。 */
+export function readConfigObject(dataDir: string): Record<string, unknown> {
   const file = join(dataDir, "config.json");
   if (!existsSync(file)) return { version: 1, conditions: {} };
   let raw: unknown;
@@ -113,7 +124,16 @@ function loadConfig(dataDir: string): TrailConfig {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
     throw new CairnError("bad-config", "config.json 必须是 JSON 对象");
   }
-  const object = raw as Record<string, unknown>;
+  return raw as Record<string, unknown>;
+}
+
+/** 原子写回 config；调用方负责保留未知字段。 */
+export function writeConfigObject(dataDir: string, object: Record<string, unknown>): void {
+  writeFileAtomic(join(dataDir, "config.json"), `${JSON.stringify(object, null, 2)}\n`);
+}
+
+function loadConfig(dataDir: string): TrailConfig {
+  const object = readConfigObject(dataDir);
   const conditions: Record<string, string> = {};
   if (object.conditions && typeof object.conditions === "object" && !Array.isArray(object.conditions)) {
     for (const [axis, value] of Object.entries(object.conditions as Record<string, unknown>)) {

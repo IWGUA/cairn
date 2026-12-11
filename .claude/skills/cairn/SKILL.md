@@ -61,6 +61,9 @@ cairn frontier --conditions ios=26.0
 cairn edit <id> --alias +别名 --evidence-append path:line
 cairn brief
 cairn doctor
+cairn doctor --fix-hints
+cairn config set evidenceRoots.memory ~/notes/memory
+cairn mcp
 cairn render --direction <方向> --out docs/trail.md
 ```
 

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 
 import { resolveEvidencePointer } from "../src/evidence.ts";
@@ -281,13 +282,15 @@ describe("改进 B3–B8", () => {
         "--evidence", join(otherRepo.root, "test_records", "tracked.md"),
       ]);
       expect(logged.code, logged.err).toBe(0);
+      const orphan = await runInProcess(["--root", project.root, "hyp", "孤立假设", "--id", "hyp-orphan"]);
+      expect(orphan.code, orphan.err).toBe(0);
 
       const doctor = await runInProcess(["--root", project.root, "doctor", "--json"]);
       const stats = await runInProcess(["--root", project.root, "stats", "--json"]);
       const doctorJson = JSON.parse(doctor.out) as {
         errors: unknown[];
         warnings: unknown[];
-        evidenceIssues: Array<{ evidence: string; code: string; reason: string }>;
+        evidenceIssues: Array<{ evidence: string; code: string; reason: string; field: string; repo: string; suggestedCommand: string | null }>;
         health: { currentBlockingErrors: number; nonBlockingIssues: number };
       };
       const statsJson = JSON.parse(stats.out) as {
@@ -300,10 +303,24 @@ describe("改进 B3–B8", () => {
       expect(byPointer.has(`commit:${projectSha}`)).toBe(false);
       expect(byPointer.get(join(otherRepo.root, "test_records", "tracked.md"))).toBeUndefined();
       expect(byPointer.get("new_muse13:test_records/loose.md")?.code).toBe("evidence-not-tracked");
-      expect(byPointer.get("memory:sample.md")?.reason).toBe("unmapped-prefix");
-      expect(byPointer.get("memory/sample.md")?.code).toBe("evidence-missing");
+      expect(byPointer.get("new_muse13:test_records/loose.md")?.suggestedCommand).toContain("git -C");
+      expect(byPointer.get("new_muse13:test_records/loose.md")?.suggestedCommand).toContain("add -f");
+      expect(byPointer.get("memory:sample.md")?.reason).toBe("unmapped-namespace");
+      expect(byPointer.get("memory:sample.md")?.suggestedCommand).toContain("cairn config set evidenceRoots.memory");
+      expect(byPointer.get("memory/sample.md")?.code).toBe("evidence-unmapped");
+      expect(byPointer.get("memory/sample.md")?.reason).toBe("unmapped-namespace");
       expect(byPointer.get("CLAUDE.md:1")).toBeUndefined();
       expect(byPointer.get("commit:0123456789abcdef")?.code).toBe("evidence-commit-missing");
+      for (const issue of doctorJson.evidenceIssues) {
+        expect(issue).toHaveProperty("field");
+        expect(issue).toHaveProperty("repo");
+        expect(issue).toHaveProperty("suggestedCommand");
+      }
+      const hints = await runInProcess(["--root", project.root, "doctor", "--fix-hints"]);
+      expect(hints.out).toContain("fix: git -C");
+      expect(hints.out).toContain("fix: cairn config set evidenceRoots.memory");
+      expect(hints.out).toContain("fix: cairn edit exp-health --method");
+      expect(hints.out).toContain('fix: cairn log "<实验标题>" --hyp hyp-orphan --verdict open');
       expect(doctorJson.health.currentBlockingErrors).toBe(doctorJson.errors.length);
       expect(statsJson.issues).toEqual({ errors: doctorJson.errors.length, warnings: doctorJson.warnings.length });
       expect(statsJson.health).toEqual(doctorJson.health);
@@ -312,6 +329,61 @@ describe("改进 B3–B8", () => {
       project.cleanup();
       external.cleanup();
       otherRepo.cleanup();
+    }
+  });
+
+  test("config get/set 保留 version 1 与未知字段，并让 memory/ 显式映射", async () => {
+    const project = tempDir("cairn-config-");
+    const memory = tempDir("cairn-memory-");
+    try {
+      const created = await runInProcess(["--root", project.root, "init", "--name", "config-fixture"]);
+      expect(created.code, created.err).toBe(0);
+      writeFileSync(join(project.root, ".cairn", "config.json"), `${JSON.stringify({
+        version: 1,
+        name: "config-fixture",
+        conditions: { ios: "26.0" },
+        unknownField: "keep-me",
+      }, null, 2)}\n`);
+
+      const set = await runInProcess(["--root", project.root, "config", "set", "evidenceRoots.memory", memory.root]);
+      expect(set.code, set.err).toBe(0);
+      const homeSet = await runInProcess(["--root", project.root, "config", "set", "evidenceRoots.home", "~/cairn-memory-home"]);
+      expect(homeSet.code, homeSet.err).toBe(0);
+      const conditionSet = await runInProcess(["--root", project.root, "config", "set", "conditions.build", "23A341"]);
+      expect(conditionSet.code, conditionSet.err).toBe(0);
+
+      const raw = JSON.parse(readFileSync(join(project.root, ".cairn", "config.json"), "utf8")) as {
+        version: number;
+        unknownField: string;
+        conditions: Record<string, string>;
+        evidenceRoots: Record<string, string>;
+      };
+      expect(raw.version).toBe(1);
+      expect(raw.unknownField).toBe("keep-me");
+      expect(raw.conditions.ios).toBe("26.0");
+      expect(raw.conditions.build).toBe("23A341");
+      expect(raw.evidenceRoots.memory).toBe(memory.root);
+      expect(raw.evidenceRoots.home).toBe(join(homedir(), "cairn-memory-home"));
+
+      const got = await runInProcess(["--root", project.root, "config", "get", "evidenceRoots.memory", "--json"]);
+      expect(got.code, got.err).toBe(0);
+      expect((JSON.parse(got.out) as { value: string }).value).toBe(memory.root);
+
+      writeFileSync(join(memory.root, "note.md"), "memory evidence\n");
+      const logged = await runInProcess([
+        "--root", project.root, "log", "memory 映射", "--id", "exp-memory", "--verdict", "open",
+        "--evidence", "memory/note.md",
+      ]);
+      expect(logged.code, logged.err).toBe(0);
+      const doctor = await runInProcess(["--root", project.root, "doctor", "--json"]);
+      const parsed = JSON.parse(doctor.out) as { evidenceIssues: Array<{ evidence: string; code: string }> };
+      expect(parsed.evidenceIssues.some((issue) => issue.evidence === "memory/note.md")).toBe(false);
+
+      const bad = await runInProcess(["--root", project.root, "config", "set", "evidenceRoots.bad/name", "/tmp/x"]);
+      expect(bad.code).toBe(1);
+    } finally {
+      project.cleanup();
+      memory.cleanup();
     }
   });
 });

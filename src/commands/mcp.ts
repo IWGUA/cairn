@@ -1,0 +1,343 @@
+/** cairn mcp：stdio JSON-RPC MCP server，零运行时依赖。 */
+
+import { join, resolve } from "node:path";
+
+import type { IO } from "../cli.ts";
+import { VERSION } from "../version.ts";
+
+interface JsonRpcRequest {
+  jsonrpc?: string;
+  id?: string | number | null;
+  method?: string;
+  params?: Record<string, unknown>;
+}
+
+interface ToolDefinition {
+  name: string;
+  description: string;
+  inputSchema: Record<string, unknown>;
+}
+
+const STRING_OR_ARRAY = {
+  oneOf: [{ type: "string" }, { type: "array", items: { type: "string" } }],
+};
+
+const ROOT_PROPERTY = {
+  type: "string",
+  description: "Project root containing .cairn/ (defaults to the server working directory).",
+};
+
+const TOOLS: ToolDefinition[] = [
+  {
+    name: "check",
+    description: "Check whether a research path was already tried. Returns the same JSON as `cairn check --json`.",
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["query"],
+      properties: {
+        query: { ...STRING_OR_ARRAY, description: "One or more search queries." },
+        root: ROOT_PROPERTY,
+      },
+    },
+  },
+  {
+    name: "log",
+    description: "Record one experiment, optionally through a final verdict. Returns `cairn log --json`.",
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["title"],
+      properties: {
+        title: { type: "string" },
+        verdict: { type: "string", enum: ["support", "refute", "inconclusive", "blocked", "open", "untriaged"] },
+        final: { type: "boolean" },
+        dir: STRING_OR_ARRAY,
+        hyp: STRING_OR_ARRAY,
+        from: STRING_OR_ARRAY,
+        hits: STRING_OR_ARRAY,
+        yields: STRING_OR_ARRAY,
+        assumes: STRING_OR_ARRAY,
+        conditions: STRING_OR_ARRAY,
+        evidence: STRING_OR_ARRAY,
+        method: { type: "string" },
+        result: { type: "string" },
+        commit: { type: "string" },
+        date: { type: "string" },
+        id: { type: "string" },
+        alias: STRING_OR_ARRAY,
+        body: { type: "string" },
+        root: ROOT_PROPERTY,
+      },
+    },
+  },
+  {
+    name: "verdict",
+    description: "Set a verdict on an existing open experiment. Returns `cairn verdict --json`.",
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["id", "verdict"],
+      properties: {
+        id: { type: "string" },
+        verdict: { type: "string", enum: ["support", "refute", "inconclusive", "blocked", "open", "untriaged"] },
+        final: { type: "boolean" },
+        hits: STRING_OR_ARRAY,
+        yields: STRING_OR_ARRAY,
+        assumes: STRING_OR_ARRAY,
+        conditions: STRING_OR_ARRAY,
+        evidence: STRING_OR_ARRAY,
+        method: { type: "string" },
+        result: { type: "string" },
+        commit: { type: "string" },
+        body: { type: "string" },
+        force: { type: "boolean" },
+        root: ROOT_PROPERTY,
+      },
+    },
+  },
+  {
+    name: "frontier",
+    description: "Show current blockers, in-progress experiments, reopenable items and stale premises.",
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        conditions: STRING_OR_ARRAY,
+        root: ROOT_PROPERTY,
+      },
+    },
+  },
+  {
+    name: "why",
+    description: "Explain one node: evidence, premises, blockers and reopen signals.",
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["node"],
+      properties: {
+        node: { type: "string" },
+        root: ROOT_PROPERTY,
+      },
+    },
+  },
+  {
+    name: "brief",
+    description: "Return the compact frontier summary for a new session or agent.",
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        limit: { type: "integer", minimum: 1, maximum: 50 },
+        root: ROOT_PROPERTY,
+      },
+    },
+  },
+];
+
+function cliPath(): string {
+  return join(import.meta.dir, "..", "cli.ts");
+}
+
+function addList(args: string[], flag: string, value: unknown): void {
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      if (typeof item === "string") args.push(flag, item);
+    }
+  } else if (typeof value === "string") {
+    args.push(flag, value);
+  }
+}
+
+function addString(args: string[], flag: string, value: unknown): void {
+  if (typeof value === "string") args.push(flag, value);
+}
+
+function addBoolean(args: string[], flag: string, value: unknown): void {
+  if (value === true) args.push(flag);
+}
+
+function resolveRoot(input: Record<string, unknown>, defaultRoot?: string): string | undefined {
+  const root = typeof input.root === "string" ? input.root : defaultRoot;
+  return root ? resolve(root) : undefined;
+}
+
+function toolArgs(name: string, input: Record<string, unknown>, defaultRoot?: string): string[] {
+  const args: string[] = [];
+  const root = resolveRoot(input, defaultRoot);
+  if (root) args.push("--root", root);
+
+  switch (name) {
+    case "check": {
+      const query = input.query;
+      if (Array.isArray(query)) {
+        for (const item of query) if (typeof item === "string") args.push(item);
+      } else if (typeof query === "string") {
+        args.push(query);
+      }
+      args.unshift("check");
+      break;
+    }
+    case "log": {
+      args.push("log", String(input.title ?? ""));
+      addString(args, "--verdict", input.verdict);
+      addBoolean(args, "--final", input.final);
+      for (const flag of ["dir", "hyp", "from", "hits", "yields", "assumes", "conditions", "evidence", "alias"]) {
+        addList(args, `--${flag}`, input[flag]);
+      }
+      for (const flag of ["method", "result", "commit", "date", "id", "body"]) {
+        addString(args, `--${flag}`, input[flag]);
+      }
+      break;
+    }
+    case "verdict": {
+      args.push("verdict", String(input.id ?? ""), String(input.verdict ?? ""));
+      addBoolean(args, "--final", input.final);
+      for (const flag of ["hits", "yields", "assumes", "conditions", "evidence"]) {
+        addList(args, `--${flag}`, input[flag]);
+      }
+      for (const flag of ["method", "result", "commit", "body"]) addString(args, `--${flag}`, input[flag]);
+      addBoolean(args, "--force", input.force);
+      break;
+    }
+    case "frontier": {
+      args.push("frontier");
+      addList(args, "--conditions", input.conditions);
+      break;
+    }
+    case "why": {
+      args.push("why", String(input.node ?? ""));
+      break;
+    }
+    case "brief": {
+      args.push("brief");
+      if (typeof input.limit === "number") args.push("--limit", String(input.limit));
+      break;
+    }
+    default:
+      break;
+  }
+  args.push("--json");
+  return args;
+}
+
+function runCli(args: string[], cwd: string): { code: number; stdout: string; stderr: string } {
+  const proc = Bun.spawnSync({
+    cmd: [process.execPath, cliPath(), ...args],
+    cwd,
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  return {
+    code: proc.exitCode ?? 1,
+    stdout: proc.stdout.toString(),
+    stderr: proc.stderr.toString(),
+  };
+}
+
+function toolResult(name: string, input: Record<string, unknown>, defaultRoot?: string): Record<string, unknown> {
+  const args = toolArgs(name, input, defaultRoot);
+  const cwd = resolveRoot(input, defaultRoot) ?? process.cwd();
+  const result = runCli(args, cwd);
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(result.stdout);
+  } catch {
+    parsed = undefined;
+  }
+  const structured = parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : {
+    ok: false,
+    command: name,
+    exitCode: result.code,
+    stdout: result.stdout,
+    stderr: result.stderr,
+  };
+  const isError = result.code === 1;
+  return {
+    content: [{ type: "text", text: JSON.stringify(structured, null, 2) }],
+    structuredContent: structured,
+    ...(isError ? { isError: true } : {}),
+  };
+}
+
+function response(id: JsonRpcRequest["id"], result: unknown): string {
+  return JSON.stringify({ jsonrpc: "2.0", id: id ?? null, result });
+}
+
+function errorResponse(id: JsonRpcRequest["id"], code: number, message: string): string {
+  return JSON.stringify({ jsonrpc: "2.0", id: id ?? null, error: { code, message } });
+}
+
+async function handle(request: JsonRpcRequest, io: IO, defaultRoot?: string): Promise<void> {
+  const method = request.method;
+  if (!method) {
+    io.out(errorResponse(request.id, -32600, "Invalid Request"));
+    return;
+  }
+  if (method === "initialize") {
+    const requested = request.params?.protocolVersion;
+    io.out(
+      response(request.id, {
+        protocolVersion: typeof requested === "string" ? requested : "2024-11-05",
+        capabilities: { tools: { listChanged: false } },
+        serverInfo: { name: "cairn", version: VERSION },
+      }),
+    );
+    return;
+  }
+  if (method === "notifications/initialized" || method === "notifications/cancelled") return;
+  if (method === "ping") {
+    io.out(response(request.id, {}));
+    return;
+  }
+  if (method === "tools/list") {
+    io.out(response(request.id, { tools: TOOLS }));
+    return;
+  }
+  if (method === "tools/call") {
+    const name = request.params?.name;
+    const input = request.params?.arguments;
+    if (typeof name !== "string" || !TOOLS.some((tool) => tool.name === name)) {
+      io.out(errorResponse(request.id, -32602, `Unknown tool: ${String(name)}`));
+      return;
+    }
+    if (!input || typeof input !== "object" || Array.isArray(input)) {
+      io.out(errorResponse(request.id, -32602, "Tool arguments must be an object"));
+      return;
+    }
+    io.out(response(request.id, toolResult(name, input as Record<string, unknown>, defaultRoot)));
+    return;
+  }
+  io.out(errorResponse(request.id, -32601, `Method not found: ${method}`));
+}
+
+export async function cmdMcp(io: IO, defaultRoot?: string): Promise<number> {
+  const decoder = new TextDecoder();
+  let buffer = "";
+  const processLine = async (line: string) => {
+    const text = line.trim();
+    if (!text) return;
+    let request: JsonRpcRequest;
+    try {
+      request = JSON.parse(text) as JsonRpcRequest;
+    } catch {
+      io.out(errorResponse(null, -32700, "Parse error"));
+      return;
+    }
+    await handle(request, io, defaultRoot);
+  };
+
+  for await (const chunk of Bun.stdin.stream()) {
+    buffer += decoder.decode(chunk, { stream: true });
+    let newline = buffer.indexOf("\n");
+    while (newline >= 0) {
+      const line = buffer.slice(0, newline);
+      buffer = buffer.slice(newline + 1);
+      await processLine(line);
+      newline = buffer.indexOf("\n");
+    }
+  }
+  buffer += decoder.decode();
+  if (buffer.trim()) await processLine(buffer);
+  return 0;
+}

@@ -106,7 +106,22 @@ cairn path exp-261204-01
 cairn ls --kind experiment --verdict refute
 cairn stats
 cairn doctor
+cairn doctor --fix-hints    # print fix commands only; never executes them
 ```
+
+### 2.5 Evidence namespaces and config
+
+`evidence` accepts `path:line`, `namespace:path:line`, `runs://id`, and `commit:sha`. A relative path such as `memory/...` is resolved under `evidenceRoots.memory` **only when that mapping is explicitly configured**. Without it, `doctor` reports `unmapped-namespace` and suggests a command; it never rewrites `memory/` to `memory:` automatically.
+
+```bash
+cairn config set evidenceRoots.memory ~/notes/memory
+cairn config get evidenceRoots.memory
+cairn config set conditions.ios 26.0
+```
+
+- `config set` writes `.cairn/config.json` atomically, preserves unknown fields and version 1, and expands `~`.
+- Every `doctor --json` issue carries `id/code/evidence/reason/field/repo/suggestedCommand`; `--fix-hints` adds `fix:` lines to text output.
+- Untracked `test_records` suggest `git -C <repo> add -f <path>`; missing method suggests `cairn edit <id> --method ...`; orphan hypotheses suggest `cairn log ... --hyp <id>`. The CLI never runs these commands.
 
 ---
 
@@ -119,6 +134,8 @@ cairn doctor
     exp-261209-01-a1b2.md
     blk-ci-quota.md
 ```
+
+`config.json` maps namespaces to absolute paths via `evidenceRoots`; change it with `cairn config set evidenceRoots.<ns> <path>`, not by hand-editing JSON.
 
 One node per file: **YAML frontmatter + Markdown body**. Edges are implied by fields, not separate edge files.
 
@@ -245,7 +262,24 @@ cp -r .claude/skills/cairn /path/to/your-research-project/.claude/skills/
 - If `.cairn/` exists, run **`cairn check` before trying a path**; record with **`cairn log`**; respect exit codes `3` and `4`.
 - A copy under `~/.claude/skills/cairn/` is optional; treat the repo path as source of truth.
 
-`cairn mcp` (MCP server) is planned for M3.
+### MCP server
+
+`cairn mcp` exposes six tools over stdio JSON-RPC: `check` / `log` / `verdict` / `frontier` / `why` / `brief`. It has zero runtime dependencies, and tool arguments mirror the CLI `--json` output.
+
+```json
+{
+  "mcpServers": {
+    "cairn": {
+      "command": "cairn",
+      "args": ["mcp", "--root", "/path/to/research-project"]
+    }
+  }
+}
+```
+
+- Tool calls return `structuredContent` matching the corresponding CLI `--json` payload.
+- `check` exit 3/4 is not a tool error; only exit 1 sets `isError`.
+- Write tools (`log` / `verdict`) keep the CLI validation and immutability rules.
 
 ---
 

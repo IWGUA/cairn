@@ -133,13 +133,26 @@ cairn frontier                            # ♻ 原实验变为可重试
 | `cairn path <节点>` | 起点到该节点的路线 | ✅ M1 |
 | `cairn ls` | 列表（按类型 / 判决 / 状态 / 方向过滤） | ✅ M1 |
 | `cairn stats` | 统计、已判读覆盖率、疑似重复实验 | ✅ M2 |
-| `cairn doctor` | 健康检查：悬空引用、定案缺证据、疑似重复卡点 | ✅ M2 |
+| `cairn doctor [--fix-hints]` | 健康检查：悬空引用、缺失证据、未映射 namespace、疑似重复；`--fix-hints` 只打印修复命令 | ✅ M2 |
+| `cairn config get/set` | 读取 / 修改 `config.json`（`evidenceRoots`、`conditions`、`name`），原子写、`~` 展开 | ✅ |
 | `cairn render [--direction D \| --blocker B] [--out file.md]` | 导出 Mermaid 子图；`--out` 写成 GUI 可直接渲染的 Markdown | ✅ M2 |
 | `cairn import …` | 从旧日志 / 提交历史回填为“未判读” | ⏳ M2 |
 | `cairn brief` | 给新会话 / agent 的 ~1KB 前沿摘要 | ✅ M3 |
-| `cairn mcp` | MCP server（check / log / frontier） | ⏳ M3 |
+| `cairn mcp` | MCP stdio server：`check` / `log` / `verdict` / `frontier` / `why` / `brief` | ✅ M3 |
 
 所有命令支持 `--json`；`--root <项目根>` 可以放在命令前后。
+
+### 证据 namespace
+
+`evidence` 可以写 `memory/note.md`、`memory:note.md`、`runs://id` 或 `commit:sha`。只有显式配置 `evidenceRoots.memory` 后，`memory/...` 才按该根解析；未配置时 `doctor` 报 `unmapped-namespace` 并给出建议命令，不会自动改写指针。
+
+```bash
+cairn config set evidenceRoots.memory ~/notes/memory
+cairn config get evidenceRoots.memory
+cairn doctor --fix-hints
+```
+
+`config set` 原子写 `.cairn/config.json`，保留未知字段与 version 1；`doctor --json` 的每条 issue 带 `id/code/evidence/reason/field/repo/suggestedCommand`。
 
 ### 判决
 
@@ -288,7 +301,7 @@ Mermaid 输出已用 Mermaid 11 解析器验证：全图、方向子图，以及
 3. **日志只存指针**：`evidence` 是 `路径:行` / `namespace:路径:行` / `runs://id` / `commit:sha`，图不吞原文。`stats` 与 `doctor` 使用同一健康检查：行号不计入文件名，namespace 只按 `evidenceRoots` 解析，`test_records` 的入库状态按目标文件所在仓库判断。
 4. **查无记录 ≠ 没走过**：输出恒带覆盖率，只作既有检索的前置快查。
 5. **记录成本 ≤ 1 条命令**：`cairn log` 可以从开实验一步写到定案。
-6. **通用内核，项目可配**：显示用词、条件轴、只读根都放 `.cairn/config.json`，内核不含领域概念。
+6. **通用内核，项目可配**：显示用词、条件轴、只读根、evidence namespace 都放 `.cairn/config.json`；`cairn config set` 原子写并保留未知字段，内核不含领域概念。
 
 更多取舍见 [`docs/decisions/`](docs/decisions/)。
 
@@ -297,7 +310,7 @@ Mermaid 输出已用 Mermaid 11 解析器验证：全图、方向子图，以及
 ## 开发
 
 ```bash
-bun test                 # 73 个测试
+bun test                 # 76 个测试
 bun run typecheck        # tsc --noEmit
 bun run bench            # A10：1 万节点加载 / 建图 / 检索
 ```
