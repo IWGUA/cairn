@@ -13,8 +13,10 @@
   ],
   "scripts": {
     "test": "bun test",
+    "test:binary": "bun run scripts/test-binary.ts",
     "typecheck": "tsc --noEmit",
-    "bench": "bun run scripts/bench.ts"
+    "bench": "bun run scripts/bench.ts",
+    "build:binaries": "bun run scripts/build.ts"
   },
   "keywords": [
     "research",

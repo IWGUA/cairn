@@ -19,6 +19,8 @@ cairn --help
 # Without link: bun src/cli.ts --help
 ```
 
+**No Bun?** For distribution, `bun run build:binaries` produces single-file binaries (building needs Bun; running them does not; the Bun runtime is embedded, 61–85 MiB; only Linux x64 has been run-tested locally, other platforms are format-checked only). See [README](../README.md) for the size table.
+
 **Initialize in a research repo** (creates `.cairn/config.json` and `.cairn/nodes/`):
 
 ```bash
@@ -318,6 +320,7 @@ bd close <bead-id>
 bun test
 bun run typecheck
 bun run bench
+bun run test:binary  # compile the host binary and smoke-test it (slow, run separately)
 ```
 
 Fixture: `test/fixtures/neutral/.cairn/` (49-node neutral CI speedup scenario).

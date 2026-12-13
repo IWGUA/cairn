@@ -74,6 +74,26 @@ cairn --help
 # 未 link 时：bun src/cli.ts --help
 ```
 
+### 预编译二进制（可选）
+
+需要分发或不想装 Bun 时，可以用 `bun run build:binaries` 生成五个平台的单文件二进制（构建本身仍需 Bun，拿到产物的人不需要）。它内嵌 Bun 运行时，**体积 61–85 MiB**，和「轻量 CLI」的观感有冲突——介意体积就用上面的 `bun link` / 源码运行，二进制只作备选。
+
+| 平台 | 文件 | 体积（bun 1.4.0 实测） |
+|---|---|---|
+| macOS arm64 | `cairn-darwin-arm64` | 61.1 MiB |
+| macOS x64 | `cairn-darwin-x64` | 67.6 MiB |
+| Linux x64 | `cairn-linux-x64` | 78.9 MiB |
+| Linux arm64 | `cairn-linux-arm64` | 78.8 MiB |
+| Windows x64 | `cairn-windows-x64.exe` | 84.9 MiB |
+
+```bash
+bun run build:binaries             # → dist/ + dist/manifest.json（体积、sha256、bun 版本）
+bun run build:binaries --baseline  # 额外构建 Linux x64 baseline（无 AVX2 的老 CPU）
+bun run test:binary                # 编译 host 目标并冒烟：init/log/check/doctor + MCP 六工具
+```
+
+验证边界：只有 **Linux x64** 在本机实跑过（`--version` + `bun run test:binary`）；macOS、Windows、Linux arm64 只校验了文件格式，未在对应系统实跑。编译产物同样支持 `cairn mcp`。
+
 ### Claude Code skill（仓库内已附带）
 
 ```
@@ -313,6 +333,7 @@ Mermaid 输出已用 Mermaid 11 解析器验证：全图、方向子图，以及
 bun test                 # 76 个测试
 bun run typecheck        # tsc --noEmit
 bun run bench            # A10：1 万节点加载 / 建图 / 检索
+bun run test:binary      # 编译 host 二进制并冒烟（较慢，单独跑）
 ```
 
 中性领域 fixture 在 [`test/fixtures/neutral/`](test/fixtures/neutral/)：49 个节点，模拟一条 CI 构建提速的探索史，覆盖 6 类判决、3 路重开信号、别名、条件差异、作废链与并发/合并场景。
@@ -338,7 +359,7 @@ bun run bench            # A10：1 万节点加载 / 建图 / 检索
 
 - **M1 内核**：完成。
 - **M2 可视化与回填**：`render` / `stats` / `doctor` 完成；`import` 待做。
-- **M3 协作与接入**：多根只读并集与 `brief` 已完成；`mcp`、hook 示例待做。
+- **M3 协作与接入**：多根只读并集、`brief`、`mcp` 已完成；hook 示例待做。
 - **M4 可选**：交互式 HTML 视图、语义辅助、从日志起草节点。
 
 ---

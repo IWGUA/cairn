@@ -1,5 +1,6 @@
 /** cairn mcp：stdio JSON-RPC MCP server，零运行时依赖。 */
 
+import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import type { IO } from "../cli.ts";
@@ -139,6 +140,15 @@ function cliPath(): string {
   return join(import.meta.dir, "..", "cli.ts");
 }
 
+/**
+ * 编译成单文件二进制后没有 src/cli.ts：import.meta.dir 指向 Bun 虚拟文件系统
+ * （Linux 实测为 /$bunfs/root），此时应直接重入二进制自身，而不是再拼脚本路径。
+ * 用源文件是否存在判断，避免依赖平台相关的虚拟路径前缀。
+ */
+function isCompiledBinary(): boolean {
+  return !existsSync(cliPath());
+}
+
 function addList(args: string[], flag: string, value: unknown): void {
   if (Array.isArray(value)) {
     for (const item of value) {
@@ -222,8 +232,11 @@ function toolArgs(name: string, input: Record<string, unknown>, defaultRoot?: st
 }
 
 function runCli(args: string[], cwd: string): { code: number; stdout: string; stderr: string } {
+  const cmd = isCompiledBinary()
+    ? [process.execPath, ...args]
+    : [process.execPath, cliPath(), ...args];
   const proc = Bun.spawnSync({
-    cmd: [process.execPath, cliPath(), ...args],
+    cmd,
     cwd,
     stdout: "pipe",
     stderr: "pipe",
