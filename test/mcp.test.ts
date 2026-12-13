@@ -108,4 +108,33 @@ describe("mcp", () => {
       fixture.cleanup();
     }
   });
+
+  test("tool root 不能指向另一个项目", async () => {
+    const pinned = copyFixture();
+    const other = copyFixture();
+    try {
+      const result = await runMcpAsync(pinned.root, [
+        {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/call",
+          params: { name: "brief", arguments: { root: other.root } },
+        },
+        {
+          jsonrpc: "2.0",
+          id: 2,
+          method: "tools/call",
+          params: { name: "brief", arguments: { root: pinned.root, limit: 1 } },
+        },
+      ]);
+      expect(result.code, result.stderr).toBe(0);
+      expect(result.responses[0]!.error?.code).toBe(-32602);
+      expect(result.responses[0]!.error?.message).toContain("pinned");
+      const brief = result.responses[1]!.result as { structuredContent: { graph: { nodes: number } } };
+      expect(brief.structuredContent.graph.nodes).toBe(49);
+    } finally {
+      pinned.cleanup();
+      other.cleanup();
+    }
+  });
 });

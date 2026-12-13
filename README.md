@@ -162,6 +162,8 @@ cairn frontier                            # ♻ 原实验变为可重试
 
 所有命令支持 `--json`；`--root <项目根>` 可以放在命令前后。
 
+每个项目只读自己根目录下的 `.cairn/`。未给 `--root` 时：当前目录有 `.cairn/config.json` 就用它；否则只在 Git 仓库内向上找到最近一层含 `.git` 的目录为止。没有 `.git` 时不离开当前目录，也不会去读祖先项目或 `$HOME` 上的 `.cairn/`。`config.roots` 不再并入其他目录。证据指针仍可按 `evidenceRoots` 检查项目外的文件是否存在，但那些文件的内容不会读进图。
+
 ### 证据 namespace
 
 `evidence` 可以写 `memory/note.md`、`memory:note.md`、`runs://id` 或 `commit:sha`。只有显式配置 `evidenceRoots.memory` 后，`memory/...` 才按该根解析；未配置时 `doctor` 报 `unmapped-namespace` 并给出建议命令，不会自动改写指针。
@@ -304,7 +306,7 @@ Mermaid 输出已用 Mermaid 11 解析器验证：全图、方向子图，以及
 
 ```
 .cairn/
-  config.json       条件轴默认值、项目名、只读根
+  config.json       条件轴默认值、项目名、evidenceRoots
   nodes/            一节点一 Markdown
     exp-261209-01-a1b2.md
     blk-ci-quota.md
@@ -321,7 +323,7 @@ Mermaid 输出已用 Mermaid 11 解析器验证：全图、方向子图，以及
 3. **日志只存指针**：`evidence` 是 `路径:行` / `namespace:路径:行` / `runs://id` / `commit:sha`，图不吞原文。`stats` 与 `doctor` 使用同一健康检查：行号不计入文件名，namespace 只按 `evidenceRoots` 解析，`test_records` 的入库状态按目标文件所在仓库判断。
 4. **查无记录 ≠ 没走过**：输出恒带覆盖率，只作既有检索的前置快查。
 5. **记录成本 ≤ 1 条命令**：`cairn log` 可以从开实验一步写到定案。
-6. **通用内核，项目可配**：显示用词、条件轴、只读根、evidence namespace 都放 `.cairn/config.json`；`cairn config set` 原子写并保留未知字段，内核不含领域概念。
+6. **通用内核，项目可配**：显示用词、条件轴、evidence namespace 都放本项目 `.cairn/config.json`；`cairn config set` 原子写并保留未知字段，内核不含领域概念。图数据不从其他项目的 `.cairn/` 读取。
 
 更多取舍见 [`docs/decisions/`](docs/decisions/)。
 
@@ -359,7 +361,7 @@ bun run test:binary      # 编译 host 二进制并冒烟（较慢，单独跑�
 
 - **M1 内核**：完成。
 - **M2 可视化与回填**：`render` / `stats` / `doctor` 完成；`import` 待做。
-- **M3 协作与接入**：多根只读并集、`brief`、`mcp` 已完成；hook 示例待做。
+- **M3 协作与接入**：`brief`、`mcp` 已完成；hook 示例待做。每个项目只读自己的 `.cairn/`。
 - **M4 可选**：交互式 HTML 视图、语义辅助、从日志起草节点。
 
 ---

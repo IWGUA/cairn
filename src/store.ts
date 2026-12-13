@@ -4,7 +4,8 @@
  * - 原子写：先写隐藏临时文件并 fsync，再用硬链接落成目标名（独占创建），
  *   并发创建时由文件系统保证 id 不撞车。
  * - id 方案：`类型前缀-YYMMDD-序号`；也接受用户指定的可读 id。
- * - 多根只读并集：config.roots 里的数据目录只读并入索引，写入永远落到主根。
+ * - 单根：只读当前项目根下的 `.cairn/`。不并入 config.roots，也不读取解析到
+ *   `.cairn/` 之外的节点文件。向上查找项目根时停在最近的 `.git`，且不认 `$HOME` 及更上层。
  */
 
 import { randomBytes, randomUUID } from "node:crypto";
@@ -13,14 +14,17 @@ import {
   existsSync,
   fsyncSync,
   linkSync,
+  lstatSync,
   mkdirSync,
   openSync,
   readFileSync,
   readdirSync,
+  realpathSync,
   renameSync,
   unlinkSync,
   writeSync,
 } from "node:fs";
+import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 import { CairnError } from "./errors.ts";
@@ -44,9 +48,7 @@ export interface TrailConfig {
   conditions: Record<string, string>;
   /** 显示用词覆盖，例如 { "experiment": "试验" }。 */
   vocabulary?: Record<string, string>;
-  /** 额外只读数据目录（相对项目根或绝对路径）。 */
-  roots?: string[];
-  /** evidence 前缀 → 绝对根目录，如 memory、ds_rescue。 */
+  /** evidence 前缀 → 绝对根目录，如 memory、ds_rescue。只用于证据可达性检查，不进图。 */
   evidenceRoots?: Record<string, string>;
 }
 
@@ -90,8 +92,57 @@ function randomSuffix(length = 4): string {
   return out;
 }
 
-function walkMarkdown(dir: string): string[] {
-  const out: string[] = [];
+function realpathOrNull(path: string): string | null {
+  try {
+    return realpathSync(path);
+  } catch {
+    return null;
+  }
+}
+
+/** candidate 的 realpath 是否落在 root 的 realpath 之内（含自身）。 */
+export function pathInside(root: string, candidate: string): boolean {
+  const rootReal = realpathOrNull(root);
+  const candidateReal = realpathOrNull(candidate);
+  if (!rootReal || !candidateReal) return false;
+  const rel = relative(rootReal, candidateReal);
+  return rel === "" || (!rel.startsWith(`..${sep}`) && rel !== ".." && !isAbsolute(rel));
+}
+
+function isHomeOrAbove(dir: string): boolean {
+  const home = resolve(homedir());
+  const rel = relative(resolve(dir), home);
+  return rel === "" || (!rel.startsWith(`..${sep}`) && rel !== ".." && !isAbsolute(rel));
+}
+
+function hasTrail(dir: string): boolean {
+  return existsSync(join(dir, DATA_DIR, "config.json"));
+}
+
+function isGitBoundary(dir: string): boolean {
+  return existsSync(join(dir, ".git"));
+}
+
+/** dir 自身或某个未越过 $HOME 的祖先含 `.git`。 */
+function insideGitWorkTree(dir: string): boolean {
+  let current = resolve(dir);
+  for (;;) {
+    if (isHomeOrAbove(current)) return false;
+    if (isGitBoundary(current)) return true;
+    const parent = dirname(current);
+    if (parent === current) return false;
+    current = parent;
+  }
+}
+
+interface WalkResult {
+  files: string[];
+  rejected: string[];
+}
+
+function walkMarkdown(dir: string, bound: string): WalkResult {
+  const files: string[] = [];
+  const rejected: string[] = [];
   const walk = (current: string) => {
     let entries;
     try {
@@ -103,18 +154,36 @@ function walkMarkdown(dir: string): string[] {
     for (const entry of entries) {
       if (entry.name.startsWith(".")) continue;
       const full = join(current, entry.name);
+      let link = false;
+      try {
+        link = lstatSync(full).isSymbolicLink();
+      } catch {
+        continue;
+      }
+      if (link) {
+        if (!pathInside(bound, full)) rejected.push(full);
+        else if (entry.name.endsWith(".md")) files.push(full);
+        // 目录符号链接即使仍在界内也不跟随，避免把别处的节点读进图。
+        continue;
+      }
       if (entry.isDirectory()) walk(full);
-      else if (entry.name.endsWith(".md")) out.push(full);
+      else if (entry.name.endsWith(".md")) {
+        if (!pathInside(bound, full)) rejected.push(full);
+        else files.push(full);
+      }
     }
   };
   walk(dir);
-  return out;
+  return { files, rejected };
 }
 
 /** 读取原始 config 对象，保留未知字段供 config set 回写。 */
 export function readConfigObject(dataDir: string): Record<string, unknown> {
   const file = join(dataDir, "config.json");
   if (!existsSync(file)) return { version: 1, conditions: {} };
+  if (!pathInside(dataDir, file)) {
+    throw new CairnError("outside-data-dir", `config.json 解析到 ${DATA_DIR}/ 之外，拒绝读取`);
+  }
   let raw: unknown;
   try {
     raw = JSON.parse(readFileSync(file, "utf8"));
@@ -140,9 +209,6 @@ function loadConfig(dataDir: string): TrailConfig {
       if (value !== null && value !== undefined) conditions[axis] = String(value);
     }
   }
-  const roots = Array.isArray(object.roots)
-    ? object.roots.filter((item): item is string => typeof item === "string")
-    : undefined;
   const vocabulary =
     object.vocabulary && typeof object.vocabulary === "object" && !Array.isArray(object.vocabulary)
       ? (object.vocabulary as Record<string, string>)
@@ -161,7 +227,6 @@ function loadConfig(dataDir: string): TrailConfig {
     ...(typeof object.name === "string" ? { name: object.name } : {}),
     conditions,
     ...(vocabulary ? { vocabulary } : {}),
-    ...(roots ? { roots } : {}),
     ...(evidenceRoots ? { evidenceRoots } : {}),
   };
 }
@@ -213,14 +278,25 @@ export class Store {
     return join(this.dataDir, Store.nodesSubdir);
   }
 
+  /**
+   * 定位项目根。显式路径不走这里。
+   * - 当前目录有 `.cairn/config.json` 就用它（`$HOME` 及更上层除外）。
+   * - 否则只向上找到最近一层含 `.git` 的目录为止；没有 `.git` 就不离开当前目录。
+   * - 不跨过 `.git` 去读祖先项目的 `.cairn/`。
+   */
   static findRoot(start = process.cwd()): string | null {
-    let current = resolve(start);
+    const origin = resolve(start);
+    if (isHomeOrAbove(origin)) return null;
+    if (hasTrail(origin)) return origin;
+
+    let current = origin;
     for (;;) {
-      const dataDir = join(current, DATA_DIR);
-      if (existsSync(dataDir) && existsSync(join(dataDir, "config.json"))) return current;
+      if (isGitBoundary(current)) return null;
       const parent = dirname(current);
-      if (parent === current) return null;
+      if (parent === current || isHomeOrAbove(parent)) return null;
       current = parent;
+      if (hasTrail(current)) return insideGitWorkTree(current) ? current : null;
+      if (isGitBoundary(current)) return null;
     }
   }
 
@@ -272,32 +348,53 @@ export class Store {
     this.issues.length = 0;
     this.nodeDirs = [];
 
-    const dirs = [
-      this.dataDir,
-      ...(this.config.roots ?? []).map((root) => (isAbsolute(root) ? root : resolve(this.root, root))),
-    ];
+    const raw = readConfigObject(this.dataDir);
+    if (Object.prototype.hasOwnProperty.call(raw, "roots")) {
+      this.issues.push({
+        severity: "error",
+        code: "roots-disabled",
+        message: "config.json 含 roots：cairn 只读本项目 .cairn/，不再并入其他目录。删掉 roots 键。",
+        file: join(this.dataDir, "config.json"),
+      });
+    }
 
-    for (let index = 0; index < dirs.length; index++) {
-      const dir = dirs[index]!;
-      const nodesDir = join(dir, Store.nodesSubdir);
-      if (!existsSync(nodesDir)) {
-        if (index > 0) {
+    const nodesDir = this.primaryNodesDir;
+    if (existsSync(nodesDir)) {
+      if (!pathInside(this.dataDir, nodesDir)) {
+        this.issues.push({
+          severity: "error",
+          code: "outside-data-dir",
+          message: `nodes/ 解析到 ${DATA_DIR}/ 之外，拒绝读取`,
+          file: nodesDir,
+        });
+      } else {
+        this.nodeDirs.push(nodesDir);
+        const walked = walkMarkdown(nodesDir, this.dataDir);
+        for (const file of walked.rejected) {
           this.issues.push({
-            severity: "warning",
-            code: "missing-root",
-            message: `配置的只读根不存在: ${dir}`,
+            severity: "error",
+            code: "outside-data-dir",
+            message: `${relative(this.root, file)} 解析到 ${DATA_DIR}/ 之外，未读入图`,
+            file,
           });
         }
-        continue;
+        for (const file of walked.files) this.loadFile(file);
       }
-      this.nodeDirs.push(nodesDir);
-      for (const file of walkMarkdown(nodesDir)) this.loadFile(file);
     }
 
     return this;
   }
 
   private loadFile(file: string): void {
+    if (!pathInside(this.dataDir, file)) {
+      this.issues.push({
+        severity: "error",
+        code: "outside-data-dir",
+        message: `${relative(this.root, file)} 解析到 ${DATA_DIR}/ 之外，未读入图`,
+        file,
+      });
+      return;
+    }
     let text: string;
     try {
       text = readFileSync(file, "utf8");
@@ -449,9 +546,8 @@ export class Store {
 
   private writePath(node: AnyNode): string {
     if (!node.file) return join(this.primaryNodesDir, `${node.id}.md`);
-    const rel = relative(this.dataDir, node.file);
-    if (rel.startsWith("..") || isAbsolute(rel)) {
-      throw new CairnError("readonly-root", `${node.id} 来自只读根，不能修改`);
+    if (!pathInside(this.dataDir, node.file)) {
+      throw new CairnError("outside-data-dir", `${node.id} 不在本项目 ${DATA_DIR}/ 内，不能修改`);
     }
     return node.file;
   }

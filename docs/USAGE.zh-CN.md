@@ -28,7 +28,7 @@ cd /path/to/your-project
 cairn init
 ```
 
-- CLI 会从当前目录**向上**查找 `.cairn/`，也可用 `--root /path/to/project`。
+- 只读该项目根下的 `.cairn/`。未给 `--root` 时，当前目录有库就用当前目录；否则只在 Git 仓库内向上找到最近的 `.git` 为止。没有 `.git` 时不跨目录查找，请显式 `--root /path/to/project`。找不到库是 exit 1，不代表这条路没走过，也不要因此在子目录里另建一张图。
 - `.cairn/` 应随项目提交到 Git；临时写入文件在 `.cairn/.tmp-*`，已忽略。
 
 ---
@@ -134,7 +134,7 @@ cairn config set conditions.ios 26.0
 
 ```
 .cairn/
-  config.json    # 项目名、条件轴默认值、可选只读根、evidenceRoots
+  config.json    # 项目名、条件轴默认值、evidenceRoots
   nodes/
     exp-261209-01-a1b2.md
     blk-ci-quota.md
@@ -201,7 +201,7 @@ cairn 不把数据复制进你的个人知识库；在 Obsidian 里看拓扑有�
 - vault 根目录是否就是包含 `nodes/` 的那一层（`.cairn/`）；
 - **设置 → 文件与链接**：勿只认 wikilink 而忽略普通 Markdown 链接；
 - 节点是否至少用 CLI 保存过一次（旧手写文件可能只有 frontmatter、没有关系块链接）；
-- 多根只读并集若链到 vault 外的 `../`，Obsidian 不会画那些边（见 ADR 0006）。
+- 节点文件若用符号链接指到 `.cairn/` 之外，cairn 不会读入图。Obsidian 也不会画 vault 外的边（见 ADR 0006）。
 
 > M0 **未在 Obsidian GUI 内逐条实测**；若相对 `[id](id.md)` 仍不进图谱，见 [ADR 0006](decisions/0006-gui-compatibility.md) 改判条件（例如未来的 `--wikilinks` 或 vault 镜像导出）。
 

@@ -28,7 +28,7 @@ cd /path/to/your-project
 cairn init
 ```
 
-- The CLI walks **upward** from the current directory to find `.cairn/`, or use `--root /path/to/project`.
+- Only this project's `.cairn/` is read. Without `--root`, the current directory wins if it already has a trail; otherwise the CLI walks up only to the nearest directory that contains `.git`. With no `.git`, it does not leave the current directory — pass `--root /path/to/project`. A missing trail is exit 1, not proof the path is new, and is not a reason to `init` a second graph in a subdirectory.
 - Commit `.cairn/` with your project. Atomic writes use `.cairn/.tmp-*` (gitignored).
 
 ---

@@ -1,9 +1,10 @@
 /** cairn mcp：stdio JSON-RPC MCP server，零运行时依赖。 */
 
-import { existsSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { existsSync, realpathSync } from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
 
 import type { IO } from "../cli.ts";
+import { DATA_DIR, Store } from "../store.ts";
 import { VERSION } from "../version.ts";
 
 interface JsonRpcRequest {
@@ -25,7 +26,7 @@ const STRING_OR_ARRAY = {
 
 const ROOT_PROPERTY = {
   type: "string",
-  description: "Project root containing .cairn/ (defaults to the server working directory).",
+  description: "Must resolve to the project root pinned when this MCP server started. Other projects are rejected.",
 };
 
 const TOOLS: ToolDefinition[] = [
@@ -167,15 +168,32 @@ function addBoolean(args: string[], flag: string, value: unknown): void {
   if (value === true) args.push(flag);
 }
 
-function resolveRoot(input: Record<string, unknown>, defaultRoot?: string): string | undefined {
-  const root = typeof input.root === "string" ? input.root : defaultRoot;
-  return root ? resolve(root) : undefined;
+function canonicalRoot(path: string): string {
+  const absolute = resolve(path);
+  const project = basename(absolute) === DATA_DIR ? dirname(absolute) : absolute;
+  try {
+    return realpathSync(project);
+  } catch {
+    return project;
+  }
 }
 
-function toolArgs(name: string, input: Record<string, unknown>, defaultRoot?: string): string[] {
-  const args: string[] = [];
-  const root = resolveRoot(input, defaultRoot);
-  if (root) args.push("--root", root);
+function pinnedProjectRoot(defaultRoot?: string): string | null {
+  const resolved = Store.resolveProjectRoot(defaultRoot);
+  if (!resolved) return null;
+  if (!existsSync(join(resolved, DATA_DIR, "config.json"))) return null;
+  return canonicalRoot(resolved);
+}
+
+function requestedRoot(input: Record<string, unknown>, pinned: string): string | null {
+  if (typeof input.root !== "string" || !input.root.trim()) return pinned;
+  const resolved = Store.resolveProjectRoot(input.root);
+  if (!resolved) return null;
+  return canonicalRoot(resolved) === pinned ? pinned : null;
+}
+
+function toolArgs(name: string, input: Record<string, unknown>, root: string): string[] {
+  const args: string[] = ["--root", root];
 
   switch (name) {
     case "check": {
@@ -248,10 +266,9 @@ function runCli(args: string[], cwd: string): { code: number; stdout: string; st
   };
 }
 
-function toolResult(name: string, input: Record<string, unknown>, defaultRoot?: string): Record<string, unknown> {
-  const args = toolArgs(name, input, defaultRoot);
-  const cwd = resolveRoot(input, defaultRoot) ?? process.cwd();
-  const result = runCli(args, cwd);
+function toolResult(name: string, input: Record<string, unknown>, root: string): Record<string, unknown> {
+  const args = toolArgs(name, input, root);
+  const result = runCli(args, root);
   let parsed: unknown;
   try {
     parsed = JSON.parse(result.stdout);
@@ -281,7 +298,7 @@ function errorResponse(id: JsonRpcRequest["id"], code: number, message: string):
   return JSON.stringify({ jsonrpc: "2.0", id: id ?? null, error: { code, message } });
 }
 
-async function handle(request: JsonRpcRequest, io: IO, defaultRoot?: string): Promise<void> {
+async function handle(request: JsonRpcRequest, io: IO, pinnedRoot: string | null): Promise<void> {
   const method = request.method;
   if (!method) {
     io.out(errorResponse(request.id, -32600, "Invalid Request"));
@@ -318,13 +335,23 @@ async function handle(request: JsonRpcRequest, io: IO, defaultRoot?: string): Pr
       io.out(errorResponse(request.id, -32602, "Tool arguments must be an object"));
       return;
     }
-    io.out(response(request.id, toolResult(name, input as Record<string, unknown>, defaultRoot)));
+    if (!pinnedRoot) {
+      io.out(errorResponse(request.id, -32000, "cairn MCP is not pinned to a project .cairn/; start it with --root <project>"));
+      return;
+    }
+    const root = requestedRoot(input as Record<string, unknown>, pinnedRoot);
+    if (!root) {
+      io.out(errorResponse(request.id, -32602, "root must be the project pinned when this MCP server started"));
+      return;
+    }
+    io.out(response(request.id, toolResult(name, input as Record<string, unknown>, root)));
     return;
   }
   io.out(errorResponse(request.id, -32601, `Method not found: ${method}`));
 }
 
 export async function cmdMcp(io: IO, defaultRoot?: string): Promise<number> {
+  const pinnedRoot = pinnedProjectRoot(defaultRoot);
   const decoder = new TextDecoder();
   let buffer = "";
   const processLine = async (line: string) => {
@@ -337,7 +364,7 @@ export async function cmdMcp(io: IO, defaultRoot?: string): Promise<number> {
       io.out(errorResponse(null, -32700, "Parse error"));
       return;
     }
-    await handle(request, io, defaultRoot);
+    await handle(request, io, pinnedRoot);
   };
 
   for await (const chunk of Bun.stdin.stream()) {

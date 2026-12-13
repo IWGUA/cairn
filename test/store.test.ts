@@ -1,11 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { CairnError } from "../src/errors.ts";
 import { newExperiment } from "../src/model.ts";
 import { Store } from "../src/store.ts";
-import { copyFixture, tempDir } from "./helpers.ts";
+import { copyFixture, runCli, tempDir } from "./helpers.ts";
 
 describe("store", () => {
   test("init 建出 config.json、nodes/ 与 .gitignore", () => {
@@ -22,14 +22,37 @@ describe("store", () => {
     }
   });
 
-  test("findRoot 从子目录向上找到项目根", () => {
+  test("findRoot 只在 Git 仓库内从子目录向上找，不跨项目", () => {
     const { root, cleanup } = tempDir();
     try {
       Store.init(root);
-      expect(Store.findRoot(join(root, ".cairn", "nodes"))).toBe(root);
+      const nested = join(root, ".cairn", "nodes");
+      expect(Store.findRoot(nested)).toBeNull();
+      mkdirSync(join(root, ".git"));
+      expect(Store.findRoot(nested)).toBe(root);
       expect(Store.resolveProjectRoot(join(root, ".cairn"))).toBe(root);
     } finally {
       cleanup();
+    }
+  });
+
+  test("祖先目录的 .cairn 不会被读进当前目录", () => {
+    const parent = tempDir("cairn-ancestor-");
+    try {
+      Store.init(parent.root);
+      writeFileSync(
+        join(parent.root, ".cairn", "nodes", "fnd-ancestor.md"),
+        "---\nid: fnd-ancestor\nkind: finding\ntitle: 祖先结论\n---\n# 祖先结论\n",
+      );
+      const child = join(parent.root, "child");
+      mkdirSync(child);
+      expect(Store.findRoot(child)).toBeNull();
+      const result = runCli(["ls", "--json"], { cwd: child });
+      expect(result.code).toBe(1);
+      expect(result.err + result.out).toContain("不跨项目向上查找");
+      expect(result.out).not.toContain("fnd-ancestor");
+    } finally {
+      parent.cleanup();
     }
   });
 
@@ -113,7 +136,7 @@ describe("store", () => {
     }
   });
 
-  test("多根只读并集；重复 id 报错", () => {
+  test("config.roots 不再并入外部节点，并报 error", () => {
     const primary = tempDir();
     const extra = tempDir();
     try {
@@ -128,16 +151,26 @@ describe("store", () => {
       config.roots = [extra.root];
       writeFileSync(configPath, JSON.stringify(config, null, 2));
 
-      let store = Store.open(primary.root);
-      expect(store.nodes.has("fnd-extra")).toBe(true);
-      expect(store.issues).toEqual([]);
+      const store = Store.open(primary.root);
+      expect(store.nodes.has("fnd-extra")).toBe(false);
+      expect(store.issues.some((issue) => issue.code === "roots-disabled" && issue.severity === "error")).toBe(true);
+    } finally {
+      primary.cleanup();
+      extra.cleanup();
+    }
+  });
 
-      writeFileSync(
-        join(primary.root, ".cairn", "nodes", "fnd-extra.md"),
-        "---\nid: fnd-extra\nkind: finding\ntitle: 主根同名\n---\n",
-      );
-      store = Store.open(primary.root);
-      expect(store.issues.some((issue) => issue.code === "duplicate-id")).toBe(true);
+  test("指向 .cairn 之外的节点符号链接不读入图", () => {
+    const primary = tempDir();
+    const extra = tempDir();
+    try {
+      Store.init(primary.root);
+      const outside = join(extra.root, "fnd-outside.md");
+      writeFileSync(outside, "---\nid: fnd-outside\nkind: finding\ntitle: 外部结论\n---\n# 外部结论\n");
+      symlinkSync(outside, join(primary.root, ".cairn", "nodes", "fnd-outside.md"));
+      const store = Store.open(primary.root);
+      expect(store.nodes.has("fnd-outside")).toBe(false);
+      expect(store.issues.some((issue) => issue.code === "outside-data-dir" && issue.severity === "error")).toBe(true);
     } finally {
       primary.cleanup();
       extra.cleanup();

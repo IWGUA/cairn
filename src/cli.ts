@@ -430,7 +430,10 @@ export async function main(argv: readonly string[], io: IO = defaultIO): Promise
 
     const root = Store.resolveProjectRoot(rootFlag);
     if (!root) {
-      throw new CairnError("not-initialized", `未找到 ${DATA_DIR}/。先运行 cairn init（或 --root <项目根>）`);
+      throw new CairnError(
+        "not-initialized",
+        `未找到 ${DATA_DIR}/。不跨项目向上查找：Git 仓库只找到最近的仓库根，没有 .git 时只看当前目录。在项目根运行，或使用 --root <项目根>`,
+      );
     }
 
     let stdinText: string | undefined;
