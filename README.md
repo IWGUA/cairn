@@ -332,7 +332,7 @@ Mermaid 输出已用 Mermaid 11 解析器验证：全图、方向子图，以及
 ## 开发
 
 ```bash
-bun test                 # 76 个测试
+bun test                 # 81 个测试
 bun run typecheck        # tsc --noEmit
 bun run bench            # A10：1 万节点加载 / 建图 / 检索
 bun run test:binary      # 编译 host 二进制并冒烟（较慢，单独跑）
