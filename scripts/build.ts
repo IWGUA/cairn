@@ -89,6 +89,11 @@ for (const item of selected) {
 }
 
 const manifestPath = join(DIST, "manifest.json");
-await Bun.write(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
-console.log("");
-console.log(`manifest: ${manifestPath}`);
+if (filters.length === 0) {
+  await Bun.write(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+  console.log("");
+  console.log(`manifest: ${manifestPath}`);
+} else {
+  console.log("");
+  console.log("过滤构建：dist/manifest.json 未更新（无过滤参数的全量构建才会写 manifest）");
+}

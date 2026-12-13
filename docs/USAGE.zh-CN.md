@@ -19,7 +19,7 @@ cairn --help
 # 未 link 时：bun src/cli.ts --help
 ```
 
-**不想装 Bun？** 分发时可用 `bun run build:binaries` 生成单文件二进制（构建需要 Bun，使用不需要；内嵌 Bun 运行时，61–85 MiB；只有 Linux x64 在本机实跑过，其余平台仅校验格式）。详见 [README「预编译二进制」](../README.md#预编译二进制可选)。
+**不想装 Bun？** 分发时可用 `bun run build:binaries` 生成单文件二进制（构建需要 Bun，使用不需要；内嵌 Bun 运行时，61–85 MiB；只有 Linux x64 在本机实跑过，其余平台仅校验格式）。详见 [README「构建单文件二进制」](../README.md#构建单文件二进制分发用尚未发布)。
 
 **在研究项目里建库**（会创建 `.cairn/config.json` 与 `.cairn/nodes/`）：
 

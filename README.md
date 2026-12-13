@@ -74,9 +74,9 @@ cairn --help
 # 未 link 时：bun src/cli.ts --help
 ```
 
-### 预编译二进制（可选）
+### 构建单文件二进制（分发用，尚未发布）
 
-需要分发或不想装 Bun 时，可以用 `bun run build:binaries` 生成五个平台的单文件二进制（构建本身仍需 Bun，拿到产物的人不需要）。它内嵌 Bun 运行时，**体积 61–85 MiB**，和「轻量 CLI」的观感有冲突——介意体积就用上面的 `bun link` / 源码运行，二进制只作备选。
+目前没有发布 Release。需要分发时，用 `bun run build:binaries` 自行构建五个平台的单文件二进制（构建本身仍需 Bun，拿到产物的人不需要）。它内嵌 Bun 运行时，**体积 61–85 MiB**，和「轻量 CLI」的观感有冲突——cairn 自身代码打包后约 1.1 MB（minify 后约 0.6 MB），其余都是运行时。介意体积就用上面的 `bun link` / 源码运行，二进制只作备选。
 
 | 平台 | 文件 | 体积（bun 1.4.0 实测） |
 |---|---|---|
@@ -92,7 +92,7 @@ bun run build:binaries --baseline  # 额外构建 Linux x64 baseline（无 AVX2 
 bun run test:binary                # 编译 host 目标并冒烟：init/log/check/doctor + MCP 六工具
 ```
 
-验证边界：只有 **Linux x64** 在本机实跑过（`--version` + `bun run test:binary`）；macOS、Windows、Linux arm64 只校验了文件格式，未在对应系统实跑。编译产物同样支持 `cairn mcp`。
+验证边界：只有 **Linux x64** 在本机实跑过（`--version` + `bun run test:binary`）；macOS、Windows、Linux arm64 只校验了文件格式，未在对应系统实跑。编译产物同样支持 `cairn mcp`。体积由内嵌的 Bun 运行时决定，随 Bun 版本变化，以 `dist/manifest.json` 为准。
 
 ### Claude Code skill（仓库内已附带）
 
