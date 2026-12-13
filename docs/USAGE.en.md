@@ -28,7 +28,7 @@ cd /path/to/your-project
 cairn init
 ```
 
-- Only this project's `.cairn/` is read. Without `--root`, the current directory wins if it already has a trail; otherwise the CLI walks up only to the nearest directory that contains `.git`. With no `.git`, it does not leave the current directory — pass `--root /path/to/project`. A missing trail is exit 1, not proof the path is new, and is not a reason to `init` a second graph in a subdirectory.
+- Only this project's `.cairn/` is read. Without `--root`, the current directory wins if it already has a trail; otherwise the CLI walks up only to the nearest directory that contains `.git`. With no `.git`, it does not leave the current directory — a non-Git project must pass `--root /path/to/project` from a subdirectory. Inside a Git repo, if a parent already has a trail, `cairn init` in a child directory fails unless `--force`. A missing trail is exit 1, not proof the path is new, and is not a reason to `init` a second graph.
 - Commit `.cairn/` with your project. Atomic writes use `.cairn/.tmp-*` (gitignored).
 
 ---

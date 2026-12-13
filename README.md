@@ -162,7 +162,7 @@ cairn frontier                            # ♻ 原实验变为可重试
 
 所有命令支持 `--json`；`--root <项目根>` 可以放在命令前后。
 
-每个项目只读自己根目录下的 `.cairn/`。未给 `--root` 时：当前目录有 `.cairn/config.json` 就用它；否则只在 Git 仓库内向上找到最近一层含 `.git` 的目录为止。没有 `.git` 时不离开当前目录，也不会去读祖先项目或 `$HOME` 上的 `.cairn/`。`config.roots` 不再并入其他目录。证据指针仍可按 `evidenceRoots` 检查项目外的文件是否存在，但那些文件的内容不会读进图。
+每个项目只读自己根目录下的 `.cairn/`。未给 `--root` 时：当前目录有 `.cairn/config.json` 就用它；否则只在 Git 仓库内向上找到最近一层含 `.git` 的目录为止。没有 `.git` 时不离开当前目录，非 Git 项目在子目录里必须带 `--root`。也不会去读祖先项目或 `$HOME` 上的 `.cairn/`。Git 仓库里若上级已有库，子目录里的 `cairn init` 会拒绝，除非 `--force`。没有 `.git` 时，子目录 `init` 不会把祖先目录的 `.cairn/` 当成当前项目。`config.roots` 不再并入其他目录；残留这个键时 `doctor` 以 exit 1 报错，删掉 `roots` 键即可。证据指针仍可按 `evidenceRoots` 检查项目外的文件是否存在，但那些文件的内容不会读进图。
 
 ### 证据 namespace
 

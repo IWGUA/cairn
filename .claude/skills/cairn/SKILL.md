@@ -36,7 +36,7 @@ CAIRN="/path/to/cairn/.claude/skills/cairn/scripts/cairn"
 - 包装器位于本仓库 **`.claude/skills/cairn/scripts/cairn`**（可拷到其他项目的 `.claude/skills/cairn/`）。
 - 未 link 时设 **`CAIRN_HOME`** 为 cairn 源码根目录；在 cairn 仓库内运行时默认自动推断。
 - 命令在**该研究项目**运行，只读它根目录下的 `.cairn/`。未给 `--root` 时，当前目录有库就用当前目录；否则只在 Git 仓库内向上找到最近的 `.git`。没有 `.git` 时加 `--root <项目根>`。
-- `not-initialized` / exit 1 不是“没走过”。不要因为向上找不到库就在子目录里 `cairn init`。
+- `not-initialized` / exit 1 不是“没走过”。不要因为向上找不到库就在子目录里 `cairn init`。Git 仓库里上级已有库时，CLI 会拒绝这次 init，除非 `--force`。非 Git 项目在子目录里要带 `--root`。
 - Bash 状态不跨调用：每条命令前重新设 `CAIRN=…` 或依赖 PATH 上的 `cairn`。
 - 无 `.cairn/` 时：**仅用户明确要求记录/跟踪研究**才 `init`。
 

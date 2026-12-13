@@ -1,6 +1,9 @@
 #!/usr/bin/env bun
 /** CLI 入口：参数解析、命令分发、退出码。 */
 
+import { existsSync } from "node:fs";
+import { basename, dirname, join, resolve } from "node:path";
+
 import { getValue, hasFlag, parseArgs, type FlagSpec } from "./args.ts";
 import { cmdEdit } from "./commands/edit.ts";
 import { cmdConfig } from "./commands/config.ts";
@@ -421,6 +424,19 @@ export async function main(argv: readonly string[], io: IO = defaultIO): Promise
     const rootFlag = getValue(args, "root");
     if (commandName === "init") {
       const target = rootFlag ?? process.cwd();
+      const absolute = resolve(target);
+      const project = basename(absolute) === DATA_DIR ? dirname(absolute) : absolute;
+      if (!hasFlag(args, "force") && !existsSync(join(project, DATA_DIR, "config.json"))) {
+        // 与查找规则一致：只有 Git 仓库内向上能发现的上级库才阻止另建。
+        // 没有 .git 时不把祖先目录（例如 /tmp/.cairn）当成当前项目。
+        const enclosing = Store.findRoot(project);
+        if (enclosing && enclosing !== project) {
+          throw new CairnError(
+            "enclosing-trail",
+            `${project} 的上级已有 ${DATA_DIR}/（${enclosing}）。不在子目录另建一张图。用 --root ${enclosing}，或加 --force`,
+          );
+        }
+      }
       const ctx = { args, json, out: io.out } as Omit<Ctx, "session">;
       return cmdInit(target, ctx);
     }

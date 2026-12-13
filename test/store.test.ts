@@ -51,8 +51,47 @@ describe("store", () => {
       expect(result.code).toBe(1);
       expect(result.err + result.out).toContain("不跨项目向上查找");
       expect(result.out).not.toContain("fnd-ancestor");
+
+      const allowed = runCli(["init"], { cwd: child });
+      expect(allowed.code).toBe(0);
+      expect(existsSync(join(child, ".cairn", "config.json"))).toBe(true);
+
+      const nested = join(parent.root, "nested");
+      mkdirSync(nested);
+      mkdirSync(join(parent.root, ".git"));
+      const blocked = runCli(["init"], { cwd: nested });
+      expect(blocked.code).toBe(1);
+      expect(blocked.err + blocked.out).toContain(parent.root);
+      expect(existsSync(join(nested, ".cairn"))).toBe(false);
+
+      const forced = runCli(["init", "--force"], { cwd: nested });
+      expect(forced.code).toBe(0);
+      expect(existsSync(join(nested, ".cairn", "config.json"))).toBe(true);
     } finally {
       parent.cleanup();
+    }
+  });
+
+  test("非 Git 项目在子目录里必须 --root；符号链接项目根仍可读", () => {
+    const project = tempDir("cairn-real-");
+    const holder = tempDir("cairn-link-");
+    try {
+      Store.init(project.root);
+      const nested = join(project.root, "src");
+      mkdirSync(nested);
+      expect(Store.findRoot(nested)).toBeNull();
+      const missed = runCli(["ls", "--json"], { cwd: nested });
+      expect(missed.code).toBe(1);
+      const found = runCli(["--root", project.root, "ls", "--json"], { cwd: nested });
+      expect(found.code).toBe(0);
+
+      const mirror = join(holder.root, "mirror");
+      symlinkSync(project.root, mirror);
+      const viaLink = runCli(["--root", mirror, "ls", "--json"]);
+      expect(viaLink.code).toBe(0);
+    } finally {
+      project.cleanup();
+      holder.cleanup();
     }
   });
 

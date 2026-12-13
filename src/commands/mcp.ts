@@ -352,6 +352,10 @@ async function handle(request: JsonRpcRequest, io: IO, pinnedRoot: string | null
 
 export async function cmdMcp(io: IO, defaultRoot?: string): Promise<number> {
   const pinnedRoot = pinnedProjectRoot(defaultRoot);
+  if (!pinnedRoot) {
+    io.err("cairn mcp: 未钉住项目根。在项目根启动，或使用 --root <项目根>。不跨项目向上查找。");
+    return 1;
+  }
   const decoder = new TextDecoder();
   let buffer = "";
   const processLine = async (line: string) => {

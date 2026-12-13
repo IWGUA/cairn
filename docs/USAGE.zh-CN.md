@@ -28,7 +28,7 @@ cd /path/to/your-project
 cairn init
 ```
 
-- 只读该项目根下的 `.cairn/`。未给 `--root` 时，当前目录有库就用当前目录；否则只在 Git 仓库内向上找到最近的 `.git` 为止。没有 `.git` 时不跨目录查找，请显式 `--root /path/to/project`。找不到库是 exit 1，不代表这条路没走过，也不要因此在子目录里另建一张图。
+- 只读该项目根下的 `.cairn/`。未给 `--root` 时，当前目录有库就用当前目录；否则只在 Git 仓库内向上找到最近的 `.git` 为止。没有 `.git` 时不跨目录查找，非 Git 项目在子目录里必须 `--root /path/to/project`。Git 仓库里上级已有库时，子目录 `cairn init` 会失败，除非 `--force`。找不到库是 exit 1，不代表这条路没走过，也不要因此另建一张图。
 - `.cairn/` 应随项目提交到 Git；临时写入文件在 `.cairn/.tmp-*`，已忽略。
 
 ---

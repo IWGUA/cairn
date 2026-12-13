@@ -137,4 +137,29 @@ describe("mcp", () => {
       other.cleanup();
     }
   });
+
+  test("同一项目的尾斜杠和 .. 路径仍算钉住的根", async () => {
+    const fixture = copyFixture();
+    try {
+      const result = await runMcpAsync(fixture.root, [
+        {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/call",
+          params: { name: "brief", arguments: { root: `${fixture.root}/`, limit: 1 } },
+        },
+        {
+          jsonrpc: "2.0",
+          id: 2,
+          method: "tools/call",
+          params: { name: "brief", arguments: { root: `${fixture.root}/nodes/..`, limit: 1 } },
+        },
+      ]);
+      expect(result.code, result.stderr).toBe(0);
+      expect(result.responses[0]!.error).toBeUndefined();
+      expect(result.responses[1]!.error).toBeUndefined();
+    } finally {
+      fixture.cleanup();
+    }
+  });
 });
