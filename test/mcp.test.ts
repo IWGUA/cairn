@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { CLI, copyFixture } from "./helpers.ts";
+import { CLI, copyFixture, tempDir } from "./helpers.ts";
 
 interface RpcResponse {
   jsonrpc: string;
@@ -160,6 +160,20 @@ describe("mcp", () => {
       expect(result.responses[1]!.error).toBeUndefined();
     } finally {
       fixture.cleanup();
+    }
+  });
+
+  test("钉不住项目根时 MCP 启动即失败", async () => {
+    const empty = tempDir("cairn-mcp-empty-");
+    try {
+      const result = await runMcpAsync(empty.root, [
+        { jsonrpc: "2.0", id: 1, method: "initialize", params: {} },
+      ]);
+      expect(result.code).toBe(1);
+      expect(result.stderr).toContain("未钉住项目根");
+      expect(result.responses).toEqual([]);
+    } finally {
+      empty.cleanup();
     }
   });
 });

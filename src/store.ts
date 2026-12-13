@@ -14,6 +14,7 @@ import {
   existsSync,
   fsyncSync,
   linkSync,
+  lstatSync,
   mkdirSync,
   openSync,
   readFileSync,
@@ -158,14 +159,28 @@ function walkMarkdown(dir: string, boundReal: string): WalkResult {
     for (const entry of entries) {
       if (entry.name.startsWith(".")) continue;
       const full = join(current, entry.name);
-      if (entry.isSymbolicLink()) {
+      let symlink = entry.isSymbolicLink();
+      let directory = entry.isDirectory();
+      let file = entry.isFile();
+      if (!symlink && !directory && !file) {
+        // 个别文件系统的目录项不带类型，Dirent 会全是 false。回退 lstat，避免把外链当成普通文件读进来。
+        try {
+          const stat = lstatSync(full);
+          symlink = stat.isSymbolicLink();
+          directory = stat.isDirectory();
+          file = stat.isFile();
+        } catch {
+          continue;
+        }
+      }
+      if (symlink) {
         if (!insideReal(boundReal, full)) rejected.push(full);
         else if (entry.name.endsWith(".md")) files.push(full);
         // 目录符号链接即使仍在界内也不跟随，避免把别处的节点读进图。
         continue;
       }
-      if (entry.isDirectory()) walk(full);
-      else if (entry.name.endsWith(".md")) files.push(full);
+      if (directory) walk(full);
+      else if (file && entry.name.endsWith(".md")) files.push(full);
     }
   };
   walk(dir);
