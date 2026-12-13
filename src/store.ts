@@ -14,7 +14,6 @@ import {
   existsSync,
   fsyncSync,
   linkSync,
-  lstatSync,
   mkdirSync,
   openSync,
   readFileSync,
@@ -100,13 +99,18 @@ function realpathOrNull(path: string): string | null {
   }
 }
 
+function insideReal(boundReal: string, candidate: string): boolean {
+  const candidateReal = realpathOrNull(candidate);
+  if (!candidateReal) return false;
+  const rel = relative(boundReal, candidateReal);
+  return rel === "" || (!rel.startsWith(`..${sep}`) && rel !== ".." && !isAbsolute(rel));
+}
+
 /** candidate 的 realpath 是否落在 root 的 realpath 之内（含自身）。 */
 export function pathInside(root: string, candidate: string): boolean {
   const rootReal = realpathOrNull(root);
-  const candidateReal = realpathOrNull(candidate);
-  if (!rootReal || !candidateReal) return false;
-  const rel = relative(rootReal, candidateReal);
-  return rel === "" || (!rel.startsWith(`..${sep}`) && rel !== ".." && !isAbsolute(rel));
+  if (!rootReal) return false;
+  return insideReal(rootReal, candidate);
 }
 
 function isHomeOrAbove(dir: string): boolean {
@@ -140,7 +144,7 @@ interface WalkResult {
   rejected: string[];
 }
 
-function walkMarkdown(dir: string, bound: string): WalkResult {
+function walkMarkdown(dir: string, boundReal: string): WalkResult {
   const files: string[] = [];
   const rejected: string[] = [];
   const walk = (current: string) => {
@@ -154,23 +158,14 @@ function walkMarkdown(dir: string, bound: string): WalkResult {
     for (const entry of entries) {
       if (entry.name.startsWith(".")) continue;
       const full = join(current, entry.name);
-      let link = false;
-      try {
-        link = lstatSync(full).isSymbolicLink();
-      } catch {
-        continue;
-      }
-      if (link) {
-        if (!pathInside(bound, full)) rejected.push(full);
+      if (entry.isSymbolicLink()) {
+        if (!insideReal(boundReal, full)) rejected.push(full);
         else if (entry.name.endsWith(".md")) files.push(full);
         // 目录符号链接即使仍在界内也不跟随，避免把别处的节点读进图。
         continue;
       }
       if (entry.isDirectory()) walk(full);
-      else if (entry.name.endsWith(".md")) {
-        if (!pathInside(bound, full)) rejected.push(full);
-        else files.push(full);
-      }
+      else if (entry.name.endsWith(".md")) files.push(full);
     }
   };
   walk(dir);
@@ -359,8 +354,9 @@ export class Store {
     }
 
     const nodesDir = this.primaryNodesDir;
+    const boundReal = realpathOrNull(this.dataDir);
     if (existsSync(nodesDir)) {
-      if (!pathInside(this.dataDir, nodesDir)) {
+      if (!boundReal || !insideReal(boundReal, nodesDir)) {
         this.issues.push({
           severity: "error",
           code: "outside-data-dir",
@@ -369,7 +365,7 @@ export class Store {
         });
       } else {
         this.nodeDirs.push(nodesDir);
-        const walked = walkMarkdown(nodesDir, this.dataDir);
+        const walked = walkMarkdown(nodesDir, boundReal);
         for (const file of walked.rejected) {
           this.issues.push({
             severity: "error",
@@ -386,15 +382,6 @@ export class Store {
   }
 
   private loadFile(file: string): void {
-    if (!pathInside(this.dataDir, file)) {
-      this.issues.push({
-        severity: "error",
-        code: "outside-data-dir",
-        message: `${relative(this.root, file)} 解析到 ${DATA_DIR}/ 之外，未读入图`,
-        file,
-      });
-      return;
-    }
     let text: string;
     try {
       text = readFileSync(file, "utf8");

@@ -86,7 +86,7 @@ const FLAG_HELP: Record<string, string> = {
   blocker: "渲染卡点邻域",
   out: "Markdown 输出路径（- = stdout；Gitea/GitHub/Obsidian 可直接渲染）",
   name: "项目名",
-  force: "重写 config.json；列表字段缩短时允许替换",
+  force: "重写 config.json；列表字段缩短时允许替换；init 时允许在已有上级库的子目录另建",
   title: "新标题（edit）",
   "conditions-append": "在现有 conditions 后追加",
   "evidence-append": "在现有 evidence 后追加",
