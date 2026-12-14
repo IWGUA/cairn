@@ -53,6 +53,12 @@
     <h1>cairn 现在能做什么</h1>
     <p class="lead">cairn 是探索路线图 CLI。它把一个研究项目里走过的方向、假设、实验、卡点和结论记成 Markdown 图，开工前回答三件事：这条路走过吗，当时为什么死、证据在哪，那个结论现在还成立吗。</p>
 
+    <h2>AI agent 什么时候用</h2>
+    <section>
+      <p>项目已有 <code>.cairn/</code>，并且要开始一条研究、实验、排障或逆向路线时，动手前先 <code>check</code>。用户问走过吗、为什么死、结论还成立吗时也用它。一轮实验做完、被卡住、卡点解开、结论被推翻时记下来。新会话接手或要导出路线图时，用 <code>brief</code>、<code>frontier</code>、<code>render</code>。</p>
+      <p>普通改代码、写文档、跑已有命令时不用。项目没有 <code>.cairn/</code>、用户也没要求记录这项研究时，不要擅自 <code>init</code>。退出码 1 不是“没走过”。</p>
+    </section>
+
     <div class="grid">
       <div class="card">
         <h3>查重</h3>
