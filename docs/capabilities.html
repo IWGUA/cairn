@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cairn 现在能做什么</title>
+  <style>
+    :root {
+      --bg: #f6f3ee;
+      --ink: #1c1915;
+      --muted: #5c564c;
+      --card: #fffdf9;
+      --line: #e4ddd2;
+      --accent: #8a4b2f;
+      --ok: #2f6b4f;
+      --warn: #8a5a12;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font: 16px/1.6 "Source Han Sans SC", "Noto Sans CJK SC", sans-serif;
+      color: var(--ink);
+      background: var(--bg);
+    }
+    main { max-width: 920px; margin: 0 auto; padding: 40px 22px 72px; }
+    h1 { font-size: 32px; line-height: 1.2; margin: 0 0 8px; }
+    h2 { font-size: 20px; margin: 36px 0 12px; }
+    p, li { color: var(--ink); }
+    .lead { color: var(--muted); margin: 0 0 18px; }
+    .meta { color: var(--muted); font-size: 13px; }
+    section, .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 16px 18px;
+    }
+    .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .card h3 { margin: 0 0 6px; font-size: 16px; }
+    .card p { margin: 0; color: var(--muted); font-size: 14px; }
+    table { width: 100%; border-collapse: collapse; background: var(--card); }
+    th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+    th { font-size: 13px; color: var(--muted); font-weight: 600; }
+    code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.92em; }
+    .ok { color: var(--ok); }
+    .wait { color: var(--warn); }
+    ul { padding-left: 1.2em; }
+    @media (max-width: 720px) { .grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <main>
+    <p class="meta">按 2026-12-14 的代码整理</p>
+    <h1>cairn 现在能做什么</h1>
+    <p class="lead">cairn 是探索路线图 CLI。它把一个研究项目里走过的方向、假设、实验、卡点和结论记成 Markdown 图，开工前回答三件事：这条路走过吗，当时为什么死、证据在哪，那个结论现在还成立吗。</p>
+
+    <div class="grid">
+      <div class="card">
+        <h3>查重</h3>
+        <p><code>check</code> 先看图里有没有走过。命中定案否定时退出码 3，只有可重开的否定时退出码 4。</p>
+      </div>
+      <div class="card">
+        <h3>汇聚</h3>
+        <p>卡点和结论是规范节点。不同实验撞到同一堵墙，会连到同一个卡点。</p>
+      </div>
+      <div class="card">
+        <h3>可重开</h3>
+        <p>卡点解掉、前提被推翻、条件变化时，会提醒这条判决可能该重看。</p>
+      </div>
+    </div>
+
+    <h2>数据放在哪</h2>
+    <section>
+      <p>每个项目只读自己根目录下的 <code>.cairn/</code>。一节点一个 Markdown，随项目进 Git。没有数据库，没有常驻服务。</p>
+      <ul>
+        <li>当前目录有 <code>.cairn/config.json</code>，就用当前目录。</li>
+        <li>否则只在 Git 仓库里向上找到最近的 <code>.git</code>。</li>
+        <li>没有 <code>.git</code> 时不离开当前目录，要显式 <code>--root</code>。</li>
+        <li>不读祖先项目，也不把 <code>$HOME</code> 及以上当成项目根。</li>
+        <li><code>config.roots</code> 不再并入其他目录。残留这个键时 <code>doctor</code> 以退出码 1 报错。</li>
+        <li>指到 <code>.cairn/</code> 之外的节点文件不读进图。</li>
+      </ul>
+      <p>例外：证据指针仍可以在 <code>.cairn/</code> 之外检查文件是否存在，并在证据所在仓库核对 git 入库状态。这只做存在性和入库检查，不把那些文件的内容读进图。</p>
+    </section>
+
+    <h2>命令</h2>
+    <table>
+      <thead>
+        <tr><th>命令</th><th>现在能做的事</th><th>状态</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><code>init</code></td><td>建 <code>.cairn/</code>。Git 仓库里若上级已有库，子目录再初始化会被拒绝，除非 <code>--force</code>。</td><td class="ok">可用</td></tr>
+        <tr><td><code>check</code></td><td>开工前查重。输出带已判读覆盖率。查无记录不等于没走过。</td><td class="ok">可用</td></tr>
+        <tr><td><code>log</code></td><td>记一次实验，可以从开实验一步写到定案。</td><td class="ok">可用</td></tr>
+        <tr><td><code>verdict</code></td><td>给未定案实验定判决。已定案不可改写，可追加证据。</td><td class="ok">可用</td></tr>
+        <tr><td><code>edit</code></td><td>改标题、别名、状态、类型、条件、证据。不改已定案判决。</td><td class="ok">可用</td></tr>
+        <tr><td><code>dir</code> / <code>hyp</code> / <code>blk</code> / <code>fnd</code></td><td>新建方向、假设、卡点、结论。</td><td class="ok">可用</td></tr>
+        <tr><td><code>resolve</code></td><td>标记卡点已解，并列出因此可重开的实验和方向。</td><td class="ok">可用</td></tr>
+        <tr><td><code>why</code></td><td>看判决从哪来、靠什么前提、挡在哪。</td><td class="ok">可用</td></tr>
+        <tr><td><code>frontier</code></td><td>看立着的卡点、进行中、可重开、前提失效。</td><td class="ok">可用</td></tr>
+        <tr><td><code>path</code></td><td>看从起点到某个节点的路线。</td><td class="ok">可用</td></tr>
+        <tr><td><code>ls</code></td><td>按类型、判决、状态、方向过滤列表。</td><td class="ok">可用</td></tr>
+        <tr><td><code>stats</code></td><td>统计、已判读覆盖率、疑似重复。</td><td class="ok">可用</td></tr>
+        <tr><td><code>doctor</code></td><td>查悬空引用、缺失证据、未映射 namespace、疑似重复。<code>--fix-hints</code> 只打印修复命令。</td><td class="ok">可用</td></tr>
+        <tr><td><code>config</code></td><td>读写 <code>config.json</code> 里的 <code>name</code>、<code>conditions</code>、<code>evidenceRoots</code>。</td><td class="ok">可用</td></tr>
+        <tr><td><code>render</code></td><td>导出 Mermaid 子图，可写成 Markdown 给 GUI 渲染。</td><td class="ok">可用</td></tr>
+        <tr><td><code>brief</code></td><td>给新会话或 agent 一份大约 1KB 的前沿摘要。</td><td class="ok">可用</td></tr>
+        <tr><td><code>mcp</code></td><td>stdio MCP。工具是 <code>check</code>、<code>log</code>、<code>verdict</code>、<code>frontier</code>、<code>why</code>、<code>brief</code>。启动时钉住一个项目根，不能改去读别的项目。</td><td class="ok">可用</td></tr>
+        <tr><td><code>import</code></td><td>从旧日志或提交历史回填为未判读。</td><td class="wait">还没做</td></tr>
+      </tbody>
+    </table>
+    <p class="meta">所有命令支持 <code>--json</code>。<code>--root</code> 可以放在命令前后。</p>
+
+    <h2>判决和退出码</h2>
+    <section>
+      <p>判决：<code>support</code> 支持，<code>refute</code> 否定，<code>inconclusive</code> 不确定，<code>blocked</code> 被卡住，<code>open</code> 进行中，<code>untriaged</code> 导入未判读。</p>
+      <ul>
+        <li><code>refute</code> 加 <code>final</code> 必须带条件和至少一条证据。</li>
+        <li><code>blocked</code> 必须指向卡点。卡点解掉后可以重试。</li>
+        <li><code>inconclusive</code> 必须写原因。</li>
+        <li>已定案的判决不改写。反转要新建实验或新结论。</li>
+      </ul>
+      <p>退出码：0 没有定案否定；3 命中定案否定；4 只命中可重开的否定；1 出错。</p>
+    </section>
+
+    <h2>图里有什么</h2>
+    <section>
+      <p>五类节点：方向、假设、实验、卡点、结论。最小用法只记实验、卡点、结论也能跑。</p>
+      <p>九类边：属于、检验、接续、撞到、产出、依赖前提、推翻、解掉、需要。节点文件末尾的关系块由 cairn 自动写成相对 Markdown 链接，方便 Obsidian、GitHub、Gitea、VS Code 看见边。</p>
+    </section>
+
+    <h2>这台机器上怎么跑</h2>
+    <section>
+      <p>全局命令 <code>cairn</code> 通过 <code>bun link</code> 指向本仓库的 <code>src/cli.ts</code>，用 Bun 运行时执行当前工作区源码，不是 <code>dist/</code> 里的单文件二进制。</p>
+      <p>单文件二进制可以自行构建，内嵌 Bun，大约 61–85 MiB，尚未发布。只有 Linux x64 在本机实跑过。</p>
+    </section>
+
+    <h2>现在不做的事</h2>
+    <section>
+      <ul>
+        <li>不是通用知识图谱：没有本体、向量库、Web UI、云同步，也不吞日志原文。</li>
+        <li>不跨项目合并多张图。</li>
+        <li><code>import</code> 和 hook 示例还没做。</li>
+        <li>查无记录只说明图里没有，不替代日志、笔记和提交历史。</li>
+      </ul>
+    </section>
+  </main>
+</body>
+</html>
