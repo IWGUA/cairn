@@ -223,6 +223,12 @@ export interface FindingNode extends NodeBase {
    * 空数组不写入文件，也不参与判决、假设状态和重开。
    */
   objects: string[];
+  /**
+   * 这条结论决定把哪些已经写了范围的局部结果收得更宽。
+   * 不是推翻，也不是汇总：对象仍按自己的范围和判决算。
+   * 空数组不写入文件，也不参与判决、假设状态和重开。
+   */
+  generalizes: string[];
 }
 
 export type AnyNode = DirectionNode | HypothesisNode | ExperimentNode | BlockerNode | FindingNode;
@@ -549,6 +555,7 @@ export function newFinding(id = "", title = ""): FindingNode {
     evidence: [],
     gathers: [],
     objects: [],
+    generalizes: [],
   };
 }
 
@@ -639,6 +646,10 @@ export function validateFinding(node: FindingNode): string[] {
   if (node.id && node.assumes.includes(node.id)) errors.push("结论不能依赖自己");
   if (node.id && node.gathers.includes(node.id)) errors.push("结论不能汇总自己");
   if (node.id && node.objects.includes(node.id)) errors.push("结论不能反对自己");
+  if (node.id && node.generalizes.includes(node.id)) errors.push("结论不能收宽自己");
+  if (node.generalizes.length > 0 && !node.scope.trim()) {
+    errors.push("收宽要先写这条结论自己的范围。没写范围不是到处成立，收宽也不是判决");
+  }
   return errors;
 }
 
@@ -917,7 +928,7 @@ const KIND_KEYS: Record<Kind, string[]> = {
     "poisonScope",
   ],
   blocker: ["type", "status", "resolvedBy", "resolved_by", "resolved-by", "conditions"],
-  finding: ["confidence", "scope", "conditions", "supersedes", "assumes", "evidence", "gathers", "objects"],
+  finding: ["confidence", "scope", "conditions", "supersedes", "assumes", "evidence", "gathers", "objects", "generalizes"],
 };
 
 const KNOWN_KEYS = Object.fromEntries(
@@ -1081,6 +1092,7 @@ export function parseNode(text: string, file?: string): ParseOutcome {
         evidence: asArray(data.evidence),
         gathers: asArray(data.gathers),
         objects: asArray(data.objects),
+        generalizes: asArray(data.generalizes),
         extra,
       };
       break;
@@ -1134,6 +1146,7 @@ function relationGroups(node: AnyNode): RelationGroup[] {
         { label: "依赖前提", ids: node.assumes },
         { label: "汇总", ids: node.gathers },
         { label: "异议", ids: node.objects },
+        { label: "收宽", ids: node.generalizes },
       ];
   }
 }
@@ -1286,6 +1299,7 @@ export function serializeNode(node: AnyNode, options: SerializeOptions = {}): st
       emitList(lines, "evidence", node.evidence);
       emitList(lines, "gathers", node.gathers);
       emitList(lines, "objects", node.objects);
+      emitList(lines, "generalizes", node.generalizes);
       break;
   }
 

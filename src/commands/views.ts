@@ -299,6 +299,73 @@ function objectionLines(graph: Ctx["session"]["graph"], node: AnyNode): string[]
   return lines;
 }
 
+/** 收宽。只给 check 看，不改退出码：局部结果仍按它自己的判决和范围算。 */
+function boundLabel(scope: string): string {
+  const text = scope.trim();
+  return text ? `范围: ${text}` : "范围未写";
+}
+
+function generalizeLines(graph: Ctx["session"]["graph"], node: AnyNode): string[] {
+  const lines: string[] = [];
+  if (node.kind === "finding" && node.generalizes.length > 0) {
+    const bits = node.generalizes.map((id) => {
+      const target = graph.node(id);
+      if (target?.kind === "experiment") {
+        return `${id}（${experimentVerdictMark(target)}，${boundLabel(target.scope)}）`;
+      }
+      if (target?.kind === "finding") {
+        const voided = graph.isSuperseded(target.id) ? "已作废，" : "";
+        return `${id}（${voided}${boundLabel(target.scope)}）`;
+      }
+      return id;
+    });
+    lines.push(`   收宽: ${bits.join(" · ")}`);
+  }
+  if (node.kind === "experiment" || node.kind === "finding") {
+    const incoming = graph.generalizedBy(node.id);
+    if (incoming.length > 0) {
+      lines.push(
+        `   被收宽: ${incoming.map((finding) => `${finding.id}（${boundLabel(finding.scope)}）`).join(" · ")}`,
+      );
+    }
+  }
+  return lines;
+}
+
+function generalizeJson(graph: Ctx["session"]["graph"], node: AnyNode): Record<string, unknown> {
+  const extra: Record<string, unknown> = {};
+  if (node.kind === "finding" && node.generalizes.length > 0) {
+    extra.generalizes = node.generalizes.map((id) => {
+      const target = graph.node(id);
+      if (target?.kind === "experiment") {
+        return {
+          id,
+          kind: "experiment",
+          verdict: target.verdict,
+          final: target.final,
+          scope: target.scope.trim(),
+        };
+      }
+      if (target?.kind === "finding") {
+        return {
+          id,
+          kind: "finding",
+          scope: target.scope.trim(),
+          superseded: graph.isSuperseded(target.id),
+        };
+      }
+      return { id, kind: target?.kind ?? "missing", scope: "" };
+    });
+  }
+  if (node.kind === "experiment" || node.kind === "finding") {
+    const incoming = graph.generalizedBy(node.id);
+    if (incoming.length > 0) {
+      extra.generalizedBy = incoming.map((finding) => ({ id: finding.id, scope: finding.scope.trim() }));
+    }
+  }
+  return extra;
+}
+
 function objectionJson(graph: Ctx["session"]["graph"], node: AnyNode): Record<string, unknown> {
   const extra: Record<string, unknown> = {};
   if (node.kind === "finding" && node.objects.length > 0) {
@@ -432,6 +499,7 @@ function checkItemLines(ctx: Ctx, item: CheckItem): string[] {
   lines.push(...replicationLines(graph, node));
   lines.push(...usageLines(graph, node));
   lines.push(...objectionLines(graph, node));
+  lines.push(...generalizeLines(graph, node));
 
   if (node.kind === "experiment") {
     const bits: string[] = [];
@@ -558,6 +626,7 @@ export function cmdCheck(ctx: Ctx): number {
         ...replicationJson(graph, item.node),
         ...usageJson(graph, item.node),
         ...objectionJson(graph, item.node),
+        ...generalizeJson(graph, item.node),
         ...(alternativeReads(graph, item.node).length > 0
           ? { alternatives: alternativeReads(graph, item.node) }
           : {}),
@@ -708,6 +777,7 @@ export function cmdWhy(ctx: Ctx): number {
     pushRefSection(lines, "产出结论", graph, node.yields);
     pushRefSection(lines, "被这些结论汇总", graph, graph.gatheredBy(node.id).map((finding) => finding.id));
     pushRefSection(lines, "被这些结论记为异议", graph, graph.objectedBy(node.id).map((finding) => finding.id));
+    pushRefSection(lines, "被这些结论收宽", graph, graph.generalizedBy(node.id).map((finding) => finding.id));
     lines.push(...alternativeLines(graph, node));
   } else if (node.kind === "finding") {
     lines.push(`   置信度: ${node.confidence}`);
@@ -726,6 +796,13 @@ export function cmdWhy(ctx: Ctx): number {
     pushRefSection(lines, "依赖前提", graph, node.assumes);
     pushRefSection(lines, "汇总实验", graph, node.gathers);
     pushRefSection(lines, "异议", graph, node.objects);
+    pushRefSection(lines, "收宽", graph, node.generalizes);
+    pushRefSection(
+      lines,
+      "被这些结论收宽",
+      graph,
+      graph.generalizedBy(node.id).map((finding) => finding.id),
+    );
     pushRefSection(lines, "由实验产出", graph, graph.yieldedBy(node.id).map((experiment) => experiment.id));
     pushRefSection(lines, "被这些实验当来源", graph, graph.inspiredFrom(node.id).map((experiment) => experiment.id));
     pushRefSection(

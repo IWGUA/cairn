@@ -151,6 +151,7 @@ function refFields(node: AnyNode): RefField[] {
         { field: "assumes", values: node.assumes, expect: ["finding"] },
         { field: "gathers", values: node.gathers, expect: ["experiment"] },
         { field: "objects", values: node.objects, expect: ["experiment"] },
+        { field: "generalizes", values: node.generalizes, expect: ["experiment", "finding"] },
       ];
   }
 }
@@ -176,6 +177,8 @@ export class Graph {
     this.flagUsageCycles();
     this.flagGatherCycles();
     this.flagObjectionCycles();
+    this.flagGeneralizeCycles();
+    this.flagGeneralizeScope();
     this.buildSuperseded();
   }
 
@@ -529,6 +532,78 @@ export class Graph {
     }
   }
 
+  /**
+   * 收宽不能绕回自己。结论指向实验或另一条结论，实验的 yields 又产出结论；
+   * 隔着这几跳指回来仍是环。收宽不是推翻，也不改判决，但互相指没有信息。
+   */
+  private flagGeneralizeCycles(): void {
+    const findings = this.findings();
+    const findingIndex = new Map(findings.map((finding) => [finding.id, finding]));
+    const state = new Map<string, number>();
+    const stack: string[] = [];
+    const onStack = new Set<string>();
+    const reported = new Set<string>();
+
+    const visit = (id: string): void => {
+      state.set(id, 1);
+      stack.push(id);
+      onStack.add(id);
+      const node = this.nodes.get(id);
+      const nextIds: string[] = [];
+      if (node?.kind === "finding") nextIds.push(...node.generalizes);
+      else if (node?.kind === "experiment") nextIds.push(...node.yields);
+      for (const nextId of [...new Set(nextIds)]) {
+        if (!this.nodes.has(nextId)) continue;
+        const mark = state.get(nextId) ?? 0;
+        if (mark === 0) visit(nextId);
+        else if (onStack.has(nextId)) {
+          const start = stack.indexOf(nextId);
+          const cycle = stack.slice(start);
+          const key = [...cycle].sort().join(",");
+          if (reported.has(key)) continue;
+          reported.add(key);
+          const owner = cycle.map((item) => findingIndex.get(item)).find((item) => item !== undefined);
+          const anchor = owner ?? findings[0];
+          if (!anchor) continue;
+          this.issues.push({
+            severity: "error",
+            code: "generalizes-cycle",
+            message: `收宽绕回了自己: ${[...cycle, cycle[0]!].join(" → ")}。收宽不是推翻，也不是产出，也不能成环`,
+            ...(anchor.file ? { file: anchor.file } : {}),
+          });
+        }
+      }
+      stack.pop();
+      onStack.delete(id);
+      state.set(id, 2);
+    };
+
+    for (const finding of findings) {
+      if ((state.get(finding.id) ?? 0) === 0) visit(finding.id);
+    }
+  }
+
+  /** 收宽的结论和它指向的局部结果都要有范围。没写范围不是到处成立。 */
+  private flagGeneralizeScope(): void {
+    for (const finding of this.findings()) {
+      if (finding.generalizes.length === 0) continue;
+      const missing: string[] = [];
+      if (!finding.scope.trim()) missing.push(finding.id);
+      for (const id of finding.generalizes) {
+        const target = this.nodes.get(id);
+        if (target?.kind !== "experiment" && target?.kind !== "finding") continue;
+        if (!target.scope.trim()) missing.push(id);
+      }
+      if (missing.length === 0) continue;
+      this.issues.push({
+        severity: "error",
+        code: "generalizes-scope",
+        message: `${finding.id} 在收宽，但范围没写: ${[...new Set(missing)].join("、")}。没写范围不是到处成立，收宽也不是判决`,
+        ...(finding.file ? { file: finding.file } : {}),
+      });
+    }
+  }
+
   /** 观察和检验不能是同一个实验：那会把「要解释的现象」和「对解释的检验」缠成环。 */
   private flagExplanationCycles(): void {
     for (const hypothesis of this.hypotheses()) {
@@ -625,6 +700,13 @@ export class Graph {
   objectedBy(experimentId: string): FindingNode[] {
     return this.findings()
       .filter((finding) => finding.objects.includes(experimentId))
+      .sort((left, right) => left.id.localeCompare(right.id));
+  }
+
+  /** 把这个实验或这条结论收得更宽的结论，按 id 排序。收宽不是推翻。 */
+  generalizedBy(targetId: string): FindingNode[] {
+    return this.findings()
+      .filter((finding) => finding.generalizes.includes(targetId))
       .sort((left, right) => left.id.localeCompare(right.id));
   }
 

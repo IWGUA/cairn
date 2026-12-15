@@ -187,6 +187,8 @@ export interface FindingNode extends NodeBase {
   gathers: string[];
   /** 这条结论还没回答的反对意见，指向提出它的实验。不是推翻，也不是树的父子。空数组表示没有。 */
   objects: string[];
+  /** 这条结论收宽的局部结果。不是推翻，也不是树的父子。空数组表示没有。 */
+  generalizes: string[];
 }
 
 export type AnyNode = DirectionNode | HypothesisNode | ExperimentNode | BlockerNode | FindingNode;
@@ -539,7 +541,7 @@ const KIND_NODE_KEYS: Record<Kind, string[]> = {
     "poisonScope",
   ],
   blocker: ["type", "status", "resolvedBy", "resolved_by", "resolved-by", "conditions"],
-  finding: ["confidence", "scope", "conditions", "supersedes", "assumes", "evidence", "gathers", "objects"],
+  finding: ["confidence", "scope", "conditions", "supersedes", "assumes", "evidence", "gathers", "objects", "generalizes"],
 };
 
 function parseTreeNodeFile(text: string, file: string): AnyNode {
@@ -683,6 +685,7 @@ function parseTreeNodeFile(text: string, file: string): AnyNode {
         evidence: yamlAsArray(data.evidence),
         gathers: yamlAsArray(data.gathers),
         objects: yamlAsArray(data.objects),
+        generalizes: yamlAsArray(data.generalizes),
       };
   }
 }
@@ -720,7 +723,7 @@ function treeRefLists(node: AnyNode): string[][] {
     case "blocker":
       return [node.resolvedBy];
     case "finding":
-      return [node.supersedes, node.assumes, node.gathers, node.objects];
+      return [node.supersedes, node.assumes, node.gathers, node.objects, node.generalizes];
   }
 }
 
@@ -2073,6 +2076,13 @@ function objectedBy(graph: TreeGraph, experimentId: string): FindingNode[] {
     .sort((left, right) => left.id.localeCompare(right.id));
 }
 
+function generalizedBy(graph: TreeGraph, targetId: string): FindingNode[] {
+  return graph
+    .findings()
+    .filter((finding) => finding.generalizes.includes(targetId))
+    .sort((left, right) => left.id.localeCompare(right.id));
+}
+
 function relationLines(ctx: RenderCtx, label: string, ids: readonly string[]): string[] {
   if (ids.length === 0) return [];
   return ids.map((id) => `- ${label}: ${refText(ctx, id)}`);
@@ -2178,6 +2188,7 @@ function experimentBody(ctx: RenderCtx, entry: TreeEntry, experiment: Experiment
     ...relationLines(ctx, "hits", experiment.hits),
     ...relationLines(ctx, "被汇总", gatheredBy(ctx.graph, experiment.id).map((finding) => finding.id)),
     ...relationLines(ctx, "被记为异议", objectedBy(ctx.graph, experiment.id).map((finding) => finding.id)),
+    ...relationLines(ctx, "被收宽", generalizedBy(ctx.graph, experiment.id).map((finding) => finding.id)),
   ];
   lines.push(...(cross.length > 0 ? cross : ["- （无）"]));
   return lines;

@@ -26,7 +26,9 @@ import {
   assertComparisonLink,
   assertExplanationLink,
   assertGatherLink,
+  assertGeneralizesLink,
   assertObjectionLink,
+  assertScopeRetainedIfWidened,
   assertInspirationLink,
   assertReplicationLink,
   assertUsageLink,
@@ -149,6 +151,8 @@ export function cmdEdit(ctx: Ctx): number {
   const gathersRemove = getValues(ctx.args, "gathers-remove");
   const objectsAdd = getValues(ctx.args, "objects");
   const objectsRemove = getValues(ctx.args, "objects-remove");
+  const generalizesAdd = getValues(ctx.args, "generalizes");
+  const generalizesRemove = getValues(ctx.args, "generalizes-remove");
   const ranAdd = getValues(ctx.args, "ran");
   const ranRemove = getValues(ctx.args, "ran-remove");
   const artifactAdd = getValues(ctx.args, "artifact");
@@ -192,6 +196,9 @@ export function cmdEdit(ctx: Ctx): number {
   if ((objectsAdd.length > 0 || objectsRemove.length > 0) && node.kind !== "finding") {
     throw new CairnError("wrong-kind", `--objects 只用于结论节点（${node.id} 是${node.kind}）`);
   }
+  if ((generalizesAdd.length > 0 || generalizesRemove.length > 0) && node.kind !== "finding") {
+    throw new CairnError("wrong-kind", `--generalizes 只用于结论节点（${node.id} 是${node.kind}）`);
+  }
   if ((ranAdd.length > 0 || ranRemove.length > 0) && node.kind !== "experiment") {
     throw new CairnError("wrong-kind", `--ran 只用于实验节点（${node.id} 是${node.kind}）`);
   }
@@ -205,6 +212,9 @@ export function cmdEdit(ctx: Ctx): number {
   const scope = scopeArg(ctx);
   if (scope !== undefined && node.kind !== "experiment" && node.kind !== "finding") {
     throw new CairnError("wrong-kind", `--scope 只用于实验或结论（${node.id} 是${node.kind}）`);
+  }
+  if (node.kind === "experiment" || node.kind === "finding") {
+    assertScopeRetainedIfWidened(ctx.session.graph, node.id, scope);
   }
   const confidence = confidenceArg(ctx);
   if (confidence !== undefined && node.kind !== "experiment") {
@@ -263,6 +273,14 @@ export function cmdEdit(ctx: Ctx): number {
   const objectsRemoveIds =
     objectsRemove.length > 0
       ? resolveRefs(ctx, objectsRemove, { field: "--objects-remove", expect: ["experiment"] })
+      : [];
+  const generalizesAddIds =
+    generalizesAdd.length > 0
+      ? resolveRefs(ctx, generalizesAdd, { field: "--generalizes", expect: ["experiment", "finding"] })
+      : [];
+  const generalizesRemoveIds =
+    generalizesRemove.length > 0
+      ? resolveRefs(ctx, generalizesRemove, { field: "--generalizes-remove", expect: ["experiment", "finding"] })
       : [];
   if (node.kind === "experiment" && node.final && (hasValue(ctx.args, "verdict") || hasFlag(ctx.args, "final"))) {
     throw new CairnError(
@@ -451,6 +469,17 @@ export function cmdEdit(ctx: Ctx): number {
           ]),
         ];
         assertObjectionLink(ctx.session.graph, finding.id, finding.objects);
+      }
+      if (generalizesAddIds.length > 0 || generalizesRemoveIds.length > 0) {
+        finding.generalizes = [
+          ...new Set([
+            ...finding.generalizes.filter((id) => !generalizesRemoveIds.includes(id)),
+            ...generalizesAddIds.filter((id) => !generalizesRemoveIds.includes(id)),
+          ]),
+        ];
+      }
+      if (finding.generalizes.length > 0) {
+        assertGeneralizesLink(ctx.session.graph, finding.id, finding.generalizes, finding.scope);
       }
       if (hasValue(ctx.args, "conditions") || hasValue(ctx.args, "conditions-append")) {
         finding.conditions = applyListField(finding.conditions, ctx, "conditions", force);

@@ -38,6 +38,7 @@ import {
   assertComparisonLink,
   assertExplanationLink,
   assertGatherLink,
+  assertGeneralizesLink,
   assertObjectionLink,
   assertInspirationLink,
   assertReplicationLink,
@@ -625,6 +626,11 @@ export function cmdCreate(ctx: Ctx, kind: Kind): number {
         expect: ["experiment"],
       });
       assertObjectionLink(ctx.session.graph, node.id, node.objects);
+      node.generalizes = resolveRefs(ctx, getValues(ctx.args, "generalizes"), {
+        field: "--generalizes",
+        expect: ["experiment", "finding"],
+      });
+      assertGeneralizesLink(ctx.session.graph, node.id, node.generalizes, node.scope);
       break;
     }
   }

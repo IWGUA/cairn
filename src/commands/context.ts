@@ -248,6 +248,70 @@ export function assertObjectionLink(graph: Graph, findingId: string, experimentI
   }
 }
 
+/**
+ * 收宽不能绕回这条结论，而且结论自己和每个对象都要已经写了范围。
+ * 结论指向实验或另一条结论，实验的 yields 又产出结论；顺着这些边走回自己就是环。
+ * 已有环和手改掉的范围由 doctor 报，这里只拦即将写入的那一跳。
+ */
+export function assertGeneralizesLink(
+  graph: Graph,
+  findingId: string,
+  targetIds: readonly string[],
+  findingScope: string,
+): void {
+  if (targetIds.length === 0) return;
+  if (!findingScope.trim()) {
+    throw new CairnError(
+      "generalizes-scope",
+      "收宽要先写这条结论自己的范围。没写范围不是到处成立，收宽也不是判决",
+    );
+  }
+  for (const id of targetIds) {
+    const target = graph.node(id);
+    if (target?.kind !== "experiment" && target?.kind !== "finding") continue;
+    if (!target.scope.trim()) {
+      throw new CairnError(
+        "generalizes-scope",
+        `收宽的对象要先写范围（${id} 没有）。没写范围不是已划定的局部结果，也不是到处成立`,
+      );
+    }
+  }
+  const seen = new Set<string>();
+  const stack = [...targetIds];
+  while (stack.length > 0) {
+    const id = stack.pop()!;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    if (findingId && id === findingId) {
+      throw new CairnError(
+        "generalizes-cycle",
+        `收宽绕回了 ${findingId}。收宽不是推翻，也不是产出，也不能成环`,
+      );
+    }
+    const node = graph.node(id);
+    if (node?.kind === "experiment") {
+      for (const finding of node.yields) {
+        if (!seen.has(finding)) stack.push(finding);
+      }
+    } else if (node?.kind === "finding" && node.id !== findingId) {
+      for (const nextId of node.generalizes) {
+        if (!seen.has(nextId)) stack.push(nextId);
+      }
+    }
+  }
+}
+
+/** 被收宽的节点不能再把范围擦掉。没写范围不是到处成立。 */
+export function assertScopeRetainedIfWidened(graph: Graph, nodeId: string, scope: string | undefined): void {
+  if (scope === undefined || scope.trim()) return;
+  const widened = graph.generalizedBy(nodeId);
+  if (widened.length === 0) return;
+  throw new CairnError(
+    "generalizes-scope",
+    `${nodeId} 被 ${widened.map((finding) => finding.id).join("、")} 收宽，不能去掉范围。没写范围不是到处成立`,
+  );
+}
+
 /** 来源不能绕回这条实验。已有环由 doctor 报，这里只拦即将写入的那一跳。 */
 export function assertInspirationLink(
   graph: Graph,
