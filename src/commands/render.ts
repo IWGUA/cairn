@@ -6,14 +6,16 @@ import { dirname, join, resolve } from "node:path";
 
 import { getValue } from "../args.ts";
 import { CairnError } from "../errors.ts";
-import type { AnyNode } from "../model.ts";
-import { truncateDisplay } from "../ui.ts";
+import { BEAD_ID_RE, type AnyNode } from "../model.ts";
+import { displayWidth, truncateDisplay } from "../ui.ts";
 import { findOne, nodeState, printJson, stateIcon, type Ctx } from "./context.ts";
 
 function labelOf(ctx: Ctx, node: AnyNode): string {
   const state = nodeState(ctx.session.graph, node);
   const text = `${stateIcon(ctx.session.graph, node)} ${node.title}<br/>${state.label}`;
-  return truncateDisplay(text, 70).replace(/"/g, "'").replace(/\n/g, " ");
+  // 合法 bead 接在标签末尾。先从截断预算里扣掉，避免长标题把 id 切成半截。不调用 bd。
+  const bead = node.kind === "experiment" && BEAD_ID_RE.test(node.bead) ? ` · ${node.bead}` : "";
+  return truncateDisplay(text, 70 - displayWidth(bead)).replace(/"/g, "'").replace(/\n/g, " ") + bead;
 }
 
 function shapeOf(node: AnyNode, id: string, label: string): string {

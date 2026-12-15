@@ -1190,6 +1190,71 @@ describe("查看命令", () => {
       fixture.cleanup();
     }
   });
+
+  test("render 实验标签末尾带合法 bead id，没有就不加", async () => {
+    const { root, cleanup } = tempDir();
+    try {
+      const init = await runInProcess(["--root", root, "init", "--name", "render-bead"]);
+      expect(init.code, init.err).toBe(0);
+      const tagged = await runInProcess([
+        "--root",
+        root,
+        "log",
+        "带 bead 的实验",
+        "--id",
+        "exp-with-bead",
+        "--bead",
+        "bd-a1b2",
+      ]);
+      expect(tagged.code, tagged.err).toBe(0);
+      const plain = await runInProcess([
+        "--root",
+        root,
+        "log",
+        "没有 bead 的实验",
+        "--id",
+        "exp-no-bead",
+      ]);
+      expect(plain.code, plain.err).toBe(0);
+      const long = await runInProcess([
+        "--root",
+        root,
+        "log",
+        "长标题".repeat(30),
+        "--id",
+        "exp-long-bead",
+        "--bead",
+        "bd-a3f8.1",
+      ]);
+      expect(long.code, long.err).toBe(0);
+      const bad = await runInProcess(["--root", root, "log", "非法 bead", "--id", "exp-bad-bead"]);
+      expect(bad.code, bad.err).toBe(0);
+      const badPath = join(root, ".cairn", "nodes", "exp-bad-bead.md");
+      writeFileSync(badPath, readFileSync(badPath, "utf8").replace("verdict: open", "verdict: open\nbead: nope"));
+      const badNode = Store.open(root).nodes.get("exp-bad-bead");
+      expect(badNode?.kind === "experiment" ? badNode.bead : null).toBe("nope");
+
+      const result = await runInProcess(["--root", root, "render"]);
+      expect(result.code, result.err).toBe(0);
+      const lines = result.out.split("\n");
+      const withBead = lines.find((text) => text.includes("n_exp_with_bead["));
+      const noBead = lines.find((text) => text.includes("n_exp_no_bead["));
+      const longBead = lines.find((text) => text.includes("n_exp_long_bead["));
+      const badBead = lines.find((text) => text.includes("n_exp_bad_bead["));
+      expect(withBead).toBeDefined();
+      expect(noBead).toBeDefined();
+      expect(longBead).toBeDefined();
+      expect(badBead).toBeDefined();
+      expect(result.out).toContain("bd-a1b2");
+      expect(withBead).toMatch(/ · bd-a1b2"\]$/);
+      expect(noBead).not.toContain("bd-");
+      expect(longBead).toMatch(/ · bd-a3f8\.1"\]$/);
+      expect(badBead).not.toContain("bd-");
+      expect(badBead).not.toContain("nope");
+    } finally {
+      cleanup();
+    }
+  });
 });
 
 describe("beads id", () => {
