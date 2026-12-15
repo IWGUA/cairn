@@ -738,6 +738,11 @@ describe("tree: 进度视图", () => {
       expect(ids.has("hyp-done")).toBe(true);
       expect(ids.has("hyp-open")).toBe(true);
       expect(progress.filtered.experiments).toBe(finished.length - RECENT_FINISHED_EXPERIMENTS);
+      const fromLoader = buildTreePlan(loadTreeGraph(tmp.root), { scope: "progress" });
+      expect(fromLoader.entries.map((entry) => entry.cairnId).sort()).toEqual(
+        progress.entries.map((entry) => entry.cairnId).sort(),
+      );
+      expect(fromLoader.filtered).toEqual(progress.filtered);
 
       const full = buildTreePlan(graph);
       const fullIds = new Set(full.entries.map((entry) => entry.cairnId));
