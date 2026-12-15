@@ -3,9 +3,47 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
-import { resolveEvidencePointer } from "../src/evidence.ts";
+import { evidenceIssues, resolveEvidencePointer } from "../src/evidence.ts";
+import { newFinding } from "../src/model.ts";
 import { Store } from "../src/store.ts";
 import { copyFixture, runInProcess, tempDir } from "./helpers.ts";
+
+/** 只拆本测试生成的单引号命令，用来确认建议命令能原样执行。 */
+function splitShellWords(command: string): string[] {
+  const tokens: string[] = [];
+  let current = "";
+  let quoted = false;
+  for (let index = 0; index < command.length; index++) {
+    const char = command[index]!;
+    if (quoted) {
+      if (command.startsWith("'\\''", index)) {
+        current += "'";
+        index += 3;
+        continue;
+      }
+      if (char === "'") {
+        quoted = false;
+        continue;
+      }
+      current += char;
+      continue;
+    }
+    if (char === "'") {
+      quoted = true;
+      continue;
+    }
+    if (char === " ") {
+      if (current.length > 0) {
+        tokens.push(current);
+        current = "";
+      }
+      continue;
+    }
+    current += char;
+  }
+  if (current.length > 0) tokens.push(current);
+  return tokens;
+}
 
 describe("改进 B3–B8", () => {
   test("B3 空 .cairn（无 config.json）不能查重通过", async () => {
@@ -384,6 +422,105 @@ describe("改进 B3–B8", () => {
     } finally {
       project.cleanup();
       memory.cleanup();
+    }
+  });
+
+  test("finding 的 evidence-missing 建议改路径并保留其余指针", () => {
+    const project = tempDir("cairn-missing-fnd-");
+    try {
+      mkdirSync(join(project.root, "docs"), { recursive: true });
+      writeFileSync(join(project.root, "docs", "keep me.md"), "keep\n");
+      const finding = newFinding("fnd-missing-ev", "缺文件");
+      finding.evidence = ["docs/gone.md", "docs/keep me.md"];
+      const issues = evidenceIssues([finding], {
+        projectRoot: project.root,
+        config: { version: 1, conditions: {} },
+        skipGit: true,
+      });
+      const missing = issues.filter((item) => item.code === "evidence-missing");
+      expect(missing).toHaveLength(1);
+      expect(missing[0]?.details?.evidence).toBe("docs/gone.md");
+      expect(missing[0]?.details?.suggestedCommand).toBe(
+        "cairn edit 'fnd-missing-ev' --evidence '<核对或修正后的路径>' --evidence 'docs/keep me.md'",
+      );
+    } finally {
+      project.cleanup();
+    }
+  });
+
+  test("doctor --fix-hints 对项目内缺失路径给出可执行的 edit 建议", async () => {
+    const project = tempDir("cairn-missing-ev-");
+    const placeholder = "<核对或修正后的路径>";
+    try {
+      const created = await runInProcess(["--root", project.root, "init", "--name", "missing-ev"]);
+      expect(created.code, created.err).toBe(0);
+      mkdirSync(join(project.root, "docs"), { recursive: true });
+      writeFileSync(join(project.root, "docs", "keep me.md"), "keep\n");
+      const logged = await runInProcess([
+        "--root",
+        project.root,
+        "log",
+        "缺失证据",
+        "--id",
+        "exp-missing-ev",
+        "--verdict",
+        "open",
+        "--commit",
+        "0123456789abcdef",
+        "--evidence",
+        "docs/gone.md",
+        "--evidence",
+        "docs/keep me.md",
+        "--evidence",
+        "memory:sample.md",
+      ]);
+      expect(logged.code, logged.err).toBe(0);
+
+      const doctor = await runInProcess(["--root", project.root, "doctor", "--json"]);
+      const doctorJson = JSON.parse(doctor.out) as {
+        evidenceIssues: Array<{ evidence: string; code: string; reason: string; suggestedCommand: string | null }>;
+      };
+      const missing = doctorJson.evidenceIssues.find((item) => item.evidence === "docs/gone.md");
+      const unmapped = doctorJson.evidenceIssues.find((item) => item.evidence === "memory:sample.md");
+      expect(missing?.code).toBe("evidence-missing");
+      expect(missing?.reason).toBe("target-missing");
+      const command = missing?.suggestedCommand ?? "";
+      expect(command).toBe(
+        `cairn edit 'exp-missing-ev' --evidence '${placeholder}' --evidence 'docs/keep me.md' --evidence 'memory:sample.md'`,
+      );
+      expect(command).not.toContain("commit:");
+      expect(command).not.toContain("0123456789abcdef");
+      expect(unmapped?.suggestedCommand).toBe("cairn config set evidenceRoots.memory <path-to-memory-root>");
+
+      const hints = await runInProcess(["--root", project.root, "doctor", "--fix-hints"]);
+      expect(hints.out).toContain(`fix: ${command}`);
+      expect(hints.out).toContain("目标不存在");
+
+      const corrected = "docs/back.md";
+      writeFileSync(join(project.root, corrected), "back\n");
+      const tokens = splitShellWords(command).map((token) => (token === placeholder ? corrected : token));
+      expect(tokens[0]).toBe("cairn");
+      const edited = await runInProcess(["--root", project.root, ...tokens.slice(1)]);
+      expect(edited.code, edited.err).toBe(0);
+
+      const text = readFileSync(join(project.root, ".cairn", "nodes", "exp-missing-ev.md"), "utf8");
+      expect(text).toContain("docs/back.md");
+      expect(text).toContain("docs/keep me.md");
+      expect(text).toContain("memory:sample.md");
+      expect(text).not.toContain("docs/gone.md");
+      expect(text).toContain("0123456789abcdef");
+
+      const again = await runInProcess(["--root", project.root, "doctor", "--json"]);
+      const againJson = JSON.parse(again.out) as {
+        evidenceIssues: Array<{ evidence: string; code: string; suggestedCommand: string | null }>;
+      };
+      expect(againJson.evidenceIssues.some((item) => item.evidence === "docs/gone.md")).toBe(false);
+      expect(againJson.evidenceIssues.some((item) => item.evidence === "docs/back.md")).toBe(false);
+      expect(againJson.evidenceIssues.find((item) => item.evidence === "memory:sample.md")?.suggestedCommand).toBe(
+        "cairn config set evidenceRoots.memory <path-to-memory-root>",
+      );
+    } finally {
+      project.cleanup();
     }
   });
 });
