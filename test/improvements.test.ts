@@ -425,6 +425,50 @@ describe("改进 B3–B8", () => {
     }
   });
 
+  test("不存在的 commit sha 产生 evidence-commit-missing，建议 git log 且不改节点", async () => {
+    const project = tempDir("cairn-missing-commit-");
+    const sha = "0123456789abcdef0123456789abcdef01234567";
+    const git = (args: string[]) => Bun.spawnSync({ cmd: ["git", ...args], cwd: project.root, stdout: "pipe", stderr: "pipe" });
+    try {
+      expect(git(["init", "-q"]).exitCode).toBe(0);
+      writeFileSync(join(project.root, "README.md"), "fixture\n");
+      expect(git(["add", "--", "README.md"]).exitCode).toBe(0);
+      expect(
+        git(["-c", "user.email=test@example.invalid", "-c", "user.name=cairn-test", "commit", "-qm", "fixture"]).exitCode,
+      ).toBe(0);
+      const repo = git(["rev-parse", "--show-toplevel"]).stdout.toString().trim();
+
+      const created = await runInProcess(["--root", project.root, "init", "--name", "missing-commit"]);
+      expect(created.code, created.err).toBe(0);
+      const logged = await runInProcess([
+        "--root", project.root, "log", "缺失提交", "--id", "exp-missing-commit", "--verdict", "open", "--commit", sha,
+      ]);
+      expect(logged.code, logged.err).toBe(0);
+      const nodePath = join(project.root, ".cairn", "nodes", "exp-missing-commit.md");
+      const before = readFileSync(nodePath);
+
+      const doctor = await runInProcess(["--root", project.root, "doctor", "--json"]);
+      const doctorJson = JSON.parse(doctor.out) as {
+        evidenceIssues: Array<{ evidence: string; code: string; reason: string; suggestedCommand: string | null }>;
+      };
+      const missing = doctorJson.evidenceIssues.find((item) => item.code === "evidence-commit-missing");
+      expect(missing?.evidence).toBe(`commit:${sha}`);
+      expect(missing?.reason).toBe("commit-not-in-repo");
+      expect(missing?.suggestedCommand).toBe(`git -C '${repo}' log -1 '${sha}'`);
+      expect(missing?.suggestedCommand).toContain(sha);
+      expect(readFileSync(nodePath)).toEqual(before);
+
+      const hints = await runInProcess(["--root", project.root, "doctor", "--fix-hints"]);
+      expect(hints.out).toContain(`fix: git -C '${repo}' log -1 '${sha}'`);
+      expect(readFileSync(nodePath)).toEqual(before);
+
+      const checked = git(["log", "-1", sha]);
+      expect(checked.exitCode).not.toBe(0);
+    } finally {
+      project.cleanup();
+    }
+  });
+
   test("finding 的 evidence-missing 建议改路径并保留其余指针", () => {
     const project = tempDir("cairn-missing-fnd-");
     try {

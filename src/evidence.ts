@@ -364,11 +364,18 @@ export function evidenceIssues(nodes: Iterable<AnyNode>, options: EvidenceCheckO
 
     if (resolved.kind === "commit") {
       if (skipGit) continue;
-      const exists = commitExists.get(resolved.path ?? "") ?? null;
+      const sha = resolved.path ?? "";
+      const exists = commitExists.get(sha) ?? null;
       if (exists === false) {
+        const repo = repoForPath(projectRoot, projectRoot);
+        // 只建议查看，不 fetch、不改节点。非 hex 的指针给 git log 没有诊断价值。
+        const suggestedCommand = /^[0-9a-f]{7,64}$/i.test(sha)
+          ? `git -C ${shellQuote(repo)} log -1 ${shellQuote(sha)}`
+          : undefined;
         issues.push(
           issue(node, "warning", "evidence-commit-missing", pointer, "commit-not-in-repo", "提交不在仓库", {
-            repo: repoForPath(projectRoot, projectRoot),
+            repo,
+            ...(suggestedCommand ? { suggestedCommand } : {}),
           }),
         );
       }
