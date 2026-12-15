@@ -368,6 +368,7 @@ cairn-tree --direction dir-cache --out /tmp/tree-one   # 单方向全量导出�
 - Obsidian 里改状态不回同步：投影是单向导出，只有 `cairn-tree add` 经 `cairn dir` 新建方向节点会写 `.cairn/`；插件里改 status/next/reason 不会写回 `.cairn/`（仅 `next` 在下次生成时被保留）；唯一正本始终是 cairn。
 - 生成 next 只对 blocked 实验自动给出（「解卡点: …」），其余节点留空待人工填。
 - 实验的 `direction`/`baseline`、假设的 `hypothesis` 字段 cairn 无对应数据，一律留空，不从正文猜测。
+- 汇出论文大纲（插件「汇出論文大綱」）只收正文 `## Paper paragraph`。生成笔记都有这一节，但只复用节点已有文字：方向用 goal 第一段，实验用 result，其余用标题或 idea/metric 的第一句；没有就写「待补」。不填 objective 的 higher/lower，也不编假设。手改这一节会在下次生成时被覆盖。
 
 ### Gitea / GitHub / VS Code
 
