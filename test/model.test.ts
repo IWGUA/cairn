@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import {
+  beadIdError,
   bodyWithHeading,
   newExperiment,
   newFinding,
@@ -29,6 +30,7 @@ describe("model: frontmatter", () => {
     node.evidence = ["runs://x", "路径:行 12"];
     node.commit = "abc";
     node.reopen = "当 ios: 26 时可重开";
+    node.bead = "bd-a3f8.1";
     node.aliases = ["别名 1", "it's"];
     node.body = "# 标题\n\n正文";
     node.extra["custom"] = "值";
@@ -47,6 +49,9 @@ describe("model: frontmatter", () => {
     expect(out.evidence).toEqual(["runs://x", "路径:行 12"]);
     expect(out.reopen).toBe("当 ios: 26 时可重开");
     expect(text).toContain('reopen: "当 ios: 26 时可重开"');
+    expect(out.bead).toBe("bd-a3f8.1");
+    expect(text).toContain("\nbead: bd-a3f8.1\n");
+    expect(text.split("\nbead:")[0]).not.toContain("bd-a3f8");
     expect(out.aliases).toEqual(["别名 1", "it's"]);
     expect(out.body).toBe("# 标题\n\n正文");
     expect((out.extra as Record<string, unknown>).custom).toBe("值");
@@ -123,6 +128,26 @@ describe("model: frontmatter", () => {
     expect(bodyWithHeading("T", "")).toBe("# T\n");
     expect(bodyWithHeading("T", "# 已有\n\n内容")).toBe("# 已有\n\n内容\n");
     expect(bodyWithHeading("T", "内容")).toBe("# T\n\n内容\n");
+  });
+});
+
+describe("model: bead id", () => {
+  test("只接受 bd- 加字母数字，点只作分段", () => {
+    expect(beadIdError("bd-a1b2")).toBeNull();
+    expect(beadIdError("  bd-a3f8.1  ")).toBeNull();
+    expect(beadIdError("")).toContain("空");
+    expect(beadIdError("   ")).toContain("空");
+    expect(beadIdError("nope")).toContain("bd-");
+    expect(beadIdError("BD-a1b2")).toContain("bd-");
+    expect(beadIdError("bd-")).not.toBeNull();
+    expect(beadIdError("bd-a1-b2")).not.toBeNull();
+    expect(beadIdError("bd-.")).not.toBeNull();
+    expect(beadIdError("bd-a1b2.")).not.toBeNull();
+  });
+
+  test("未填写的 bead 不写入 frontmatter", () => {
+    const text = serializeNode(newExperiment("exp-1", "t"));
+    expect(text).not.toMatch(/^bead:/m);
   });
 });
 

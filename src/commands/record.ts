@@ -26,7 +26,7 @@ import {
   type Kind,
 } from "../model.ts";
 import { Store, todayIso } from "../store.ts";
-import { findOne, nodeState, nodeView, printJson, resolveRefs, type Ctx } from "./context.ts";
+import { findOne, nodeState, nodeView, printJson, resolveRefs, takeBead, type Ctx } from "./context.ts";
 
 function titleArg(ctx: Ctx, command: string): string {
   const title = ctx.args.positionals.join(" ").trim();
@@ -163,6 +163,7 @@ export function cmdInit(root: string, ctx: Omit<Ctx, "session">): number {
 
 export function cmdLog(ctx: Ctx): number {
   const title = titleArg(ctx, "log");
+  const bead = takeBead(ctx);
   const hasVerdict = hasValue(ctx.args, "verdict");
   const verdictRaw = getValue(ctx.args, "verdict") ?? "open";
   if (!isVerdictValue(verdictRaw)) {
@@ -182,6 +183,7 @@ export function cmdLog(ctx: Ctx): number {
   node.conditions = getValues(ctx.args, "conditions");
   node.evidence = getValues(ctx.args, "evidence");
   node.reopen = reopen ?? "";
+  if (bead !== undefined) node.bead = bead;
   node.hits = getValues(ctx.args, "hits");
   node.yields = getValues(ctx.args, "yields");
   node.assumes = getValues(ctx.args, "assumes");

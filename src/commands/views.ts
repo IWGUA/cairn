@@ -374,6 +374,7 @@ export function cmdWhy(ctx: Ctx): number {
   ];
 
   if (node.kind === "experiment") {
+    if (node.bead) lines.push(`   beads: ${node.bead}`);
     if (node.method) lines.push(`   方法: ${node.method}`);
     if (node.result) lines.push(`   结果: ${node.result}`);
     if (node.conditions.length > 0) lines.push(`   条件: ${node.conditions.join(" · ")}`);

@@ -28,6 +28,7 @@ const SCALAR_FIELDS = [
   "verdict",
   "final",
   "commit",
+  "bead",
   "type",
   "confidence",
 ] as const;

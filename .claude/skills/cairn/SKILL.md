@@ -67,6 +67,7 @@ CAIRN="/path/to/cairn/.claude/skills/cairn/scripts/cairn"
    可 `edit --evidence-append` / `verdict --evidence-append` 补证据。
 7. **列表追加**：`--evidence-append` 等；整体变短需 `--force`。
 8. **一条 `log`** 记一轮；**勿手改** `.cairn/nodes/*.md`；勿写用户 Obsidian 库。
+9. **beads 只记 id**：`log` / `edit` 的 `--bead bd-a1b2`（可含点，如 `bd-a3f8.1`）写在实验 frontmatter 的 `bead`。不要调用 `bd`，不要读 `.beads/`，不要把 id 写进 evidence，不要做 ready / claim / close。
 
 ## 2. 标准工作流
 

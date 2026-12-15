@@ -69,6 +69,7 @@ const FLAG_HELP: Record<string, string> = {
   method: "实验方法",
   result: "实验结果 / 不确定原因",
   commit: "提交号（也算一条证据）",
+  bead: "beads issue id（bd- 加字母数字，可含点；只记录，不调用 bd）",
   date: "日期 YYYY-MM-DD（默认今天）",
   id: "指定可读 id",
   alias: "别名（可重复）",
@@ -118,11 +119,12 @@ const COMMANDS: Record<string, CommandSpec> = {
   },
   log: {
     summary: "记录一次实验，可一步到定案",
-    usage: 'cairn log "<标题>" [--verdict …] [--final] [--reopen "<一句>"] [--hits …] [--yields …] …',
+    usage: 'cairn log "<标题>" [--verdict …] [--final] [--reopen "<一句>"] [--bead bd-…] [--hits …] [--yields …] …',
     flags: {
       verdict: "value",
       final: "bool",
       reopen: "value",
+      bead: "value",
       dir: "value",
       hyp: "value",
       from: "value",
@@ -165,9 +167,10 @@ const COMMANDS: Record<string, CommandSpec> = {
   },
   edit: {
     summary: "编辑节点（不改已定案 verdict）；可追加 evidence",
-    usage: 'cairn edit <id> [--title …] [--alias +a/−a …] [--status …] [--type …] [--conditions-append …]',
+    usage: 'cairn edit <id> [--title …] [--bead bd-…] [--alias +a/−a …] [--status …] [--type …] [--conditions-append …]',
     flags: {
       title: "value",
+      bead: "value",
       alias: "value",
       body: "value",
       goal: "value",

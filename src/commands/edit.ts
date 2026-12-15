@@ -16,7 +16,7 @@ import {
   type FindingNode,
   type HypothesisNode,
 } from "../model.ts";
-import { findOne, nodeState, nodeView, printJson, type Ctx } from "./context.ts";
+import { findOne, nodeState, nodeView, printJson, takeBead, type Ctx } from "./context.ts";
 
 function readBody(ctx: Ctx): string | undefined {
   const flag = getValue(ctx.args, "body");
@@ -57,9 +57,13 @@ function applyListField(
 
 export function cmdEdit(ctx: Ctx): number {
   const refText = ctx.args.positionals.join(" ").trim();
-  if (!refText) throw new CairnError("usage", '用法: cairn edit <id> [--title …] [--alias +a/−a …] [--body …] …');
+  if (!refText) throw new CairnError("usage", '用法: cairn edit <id> [--title …] [--bead bd-…] [--alias +a/−a …] [--body …] …');
 
   const node = findOne(ctx, refText);
+  const bead = takeBead(ctx);
+  if (bead !== undefined && node.kind !== "experiment") {
+    throw new CairnError("bad-bead", "--bead 只用于实验节点");
+  }
   if (node.kind === "experiment" && node.final && (hasValue(ctx.args, "verdict") || hasFlag(ctx.args, "final"))) {
     throw new CairnError(
       "immutable",
@@ -111,6 +115,7 @@ export function cmdEdit(ctx: Ctx): number {
       if (hasValue(ctx.args, "result")) experiment.result = getValue(ctx.args, "result") ?? "";
       if (hasValue(ctx.args, "method")) experiment.method = getValue(ctx.args, "method") ?? "";
       if (hasValue(ctx.args, "commit")) experiment.commit = getValue(ctx.args, "commit") ?? "";
+      if (bead !== undefined) experiment.bead = bead;
       if (hasValue(ctx.args, "conditions") || hasValue(ctx.args, "conditions-append")) {
         experiment.conditions = applyListField(experiment.conditions, ctx, "conditions", force);
       }
