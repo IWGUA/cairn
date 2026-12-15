@@ -30,6 +30,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "nod
 import { CairnError } from "./errors.ts";
 import {
   bodyWithHeading,
+  calendarDateError,
   kindLabel,
   KIND_PREFIX,
   parseNode,
@@ -73,10 +74,6 @@ export interface LoadIssue {
 export function todayIso(now = new Date()): string {
   const pad = (value: number) => String(value).padStart(2, "0");
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-}
-
-function isDate(value: string): boolean {
-  return /^\d{4}-\d{2}-\d{2}$/.test(value);
 }
 
 function escapeRegExp(value: string): string {
@@ -481,7 +478,8 @@ export class Store {
 
   create(node: AnyNode): AnyNode {
     if (!node.date) node.date = todayIso();
-    if (!isDate(node.date)) throw new CairnError("bad-date", `日期格式应为 YYYY-MM-DD: ${node.date}`);
+    const dateError = calendarDateError(node.date);
+    if (dateError) throw new CairnError("bad-date", dateError);
 
     const explicit = node.id.trim() !== "";
     node.title = node.title.trim();

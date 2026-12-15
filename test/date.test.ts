@@ -1,0 +1,117 @@
+import { describe, expect, test } from "bun:test";
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
+
+import { calendarDateError, newExperiment, validateNode } from "../src/model.ts";
+import { Store } from "../src/store.ts";
+import { runInProcess, tempDir } from "./helpers.ts";
+
+describe("calendarDateError", () => {
+  test("accepts real days, including leap day, and rejects dates that do not exist", () => {
+    expect(calendarDateError("")).toBeNull();
+    expect(calendarDateError("2024-02-29")).toBeNull();
+    expect(calendarDateError("2000-02-29")).toBeNull();
+    expect(calendarDateError("2026-12-15")).toBeNull();
+    expect(calendarDateError("2026-01-31")).toBeNull();
+    expect(calendarDateError("2026-04-30")).toBeNull();
+
+    expect(calendarDateError("2026-13-01")).toContain("01–12");
+    expect(calendarDateError("2026-00-01")).toContain("01–12");
+    expect(calendarDateError("2026-02-29")).toContain("日须落在该月");
+    expect(calendarDateError("2026-02-29")).toContain("28");
+    expect(calendarDateError("2026-02-30")).toContain("日须落在该月");
+    expect(calendarDateError("2024-04-31")).toContain("日须落在该月");
+    expect(calendarDateError("2100-02-29")).toContain("日须落在该月");
+    expect(calendarDateError("2026-02-00")).toContain("日须落在该月");
+
+    for (const value of ["2026/12/15", "26-12-15", "2026-12", "2026-2-03", "2026-02-3"]) {
+      const error = calendarDateError(value);
+      expect(error, value).toContain("YYYY-MM-DD");
+      expect(error, value).toContain(value);
+      expect(error, value).not.toContain("01–12");
+    }
+  });
+
+  test("validateNode reports the same reason, and an empty date stays valid", () => {
+    const bad = newExperiment("exp-bad", "坏日期");
+    bad.date = "2026-02-30";
+    expect(validateNode(bad).some((error) => error.includes("日须落在该月"))).toBe(true);
+
+    const empty = newExperiment("exp-empty", "未填日期");
+    expect(validateNode(empty)).toEqual([]);
+  });
+});
+
+describe("log --date", () => {
+  test("2026-13-01 is rejected and creates no node", async () => {
+    const project = tempDir("cairn-date-month-");
+    try {
+      Store.init(project.root);
+      const result = await runInProcess(["--root", project.root, "log", "不存在的月", "--date", "2026-13-01"]);
+      expect(result.code).toBe(1);
+      expect(result.err).toContain("01–12");
+      expect(result.err).toContain("2026-13-01");
+      expect(Store.open(project.root).nodes.size).toBe(0);
+      expect(readdirSync(join(project.root, ".cairn", "nodes"))).toEqual([]);
+    } finally {
+      project.cleanup();
+    }
+  });
+
+  test("2024-02-29 is accepted and ids use that day", async () => {
+    const project = tempDir("cairn-date-leap-");
+    try {
+      Store.init(project.root);
+      const result = await runInProcess(["--root", project.root, "log", "闰日", "--date", "2024-02-29", "--json"]);
+      expect(result.code, result.err + result.out).toBe(0);
+      const summary = JSON.parse(result.out) as { node: { id: string; date: string } };
+      expect(summary.node.date).toBe("2024-02-29");
+      expect(summary.node.id).toMatch(/^exp-240229-/);
+      expect(Store.open(project.root).nodes.size).toBe(1);
+    } finally {
+      project.cleanup();
+    }
+  });
+
+  test("2026-02-29 with a new blocker creates neither node", async () => {
+    const project = tempDir("cairn-date-day-");
+    try {
+      Store.init(project.root);
+      const result = await runInProcess([
+        "--root",
+        project.root,
+        "log",
+        "非闰年二月",
+        "--date",
+        "2026-02-29",
+        "--hits",
+        "new:不该出现的卡点",
+      ]);
+      expect(result.code).toBe(1);
+      expect(result.err).toContain("日须落在该月");
+      expect(result.err).toContain("2026-02-29");
+      const store = Store.open(project.root);
+      expect(store.nodes.size).toBe(0);
+      expect([...store.nodes.values()].some((node) => node.title === "不该出现的卡点")).toBe(false);
+      expect(readdirSync(join(project.root, ".cairn", "nodes"))).toEqual([]);
+    } finally {
+      project.cleanup();
+    }
+  });
+
+  test("slashes, a two-digit year, and year-month are rejected without creating a node", async () => {
+    const project = tempDir("cairn-date-shape-");
+    try {
+      Store.init(project.root);
+      for (const value of ["2026/12/15", "26-12-15", "2026-12"]) {
+        const result = await runInProcess(["--root", project.root, "log", "形状不对", "--date", value]);
+        expect(result.code, value).toBe(1);
+        expect(result.err, value).toContain("YYYY-MM-DD");
+        expect(result.err, value).toContain(value);
+      }
+      expect(Store.open(project.root).nodes.size).toBe(0);
+    } finally {
+      project.cleanup();
+    }
+  });
+});

@@ -190,6 +190,39 @@ export function isValidId(id: string): boolean {
   return ID_RE.test(id);
 }
 
+const MONTH_LENGTHS = [0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+
+function isLeapYear(year: number): boolean {
+  if (year % 400 === 0) return true;
+  if (year % 100 === 0) return false;
+  return year % 4 === 0;
+}
+
+function daysInMonth(year: number, month: number): number {
+  if (month === 2 && isLeapYear(year)) return 29;
+  return MONTH_LENGTHS[month] ?? 0;
+}
+
+/**
+ * 节点日期必须是存在的公历日，形如 YYYY-MM-DD。
+ * 空串表示未填（写入时补今天），合法。否则返回给用户看的原因。
+ */
+export function calendarDateError(value: string): string | null {
+  if (value === "") return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return `日期须为 YYYY-MM-DD: ${value}`;
+
+  const year = Number(value.slice(0, 4));
+  const month = Number(value.slice(5, 7));
+  const day = Number(value.slice(8, 10));
+  if (month < 1 || month > 12) return `日期 ${value} 不存在：月须为 01–12`;
+
+  const length = daysInMonth(year, month);
+  if (day < 1 || day > length) {
+    return `日期 ${value} 不存在：日须落在该月（${month} 月只有 ${length} 天）`;
+  }
+  return null;
+}
+
 export function isKindValue(value: unknown): value is Kind {
   return typeof value === "string" && (KINDS as readonly string[]).includes(value);
 }
@@ -357,6 +390,8 @@ export function validateNode(node: AnyNode): string[] {
   const errors: string[] = [];
   if (!node.title.trim()) errors.push("title 不能为空");
   if (node.id && !isValidId(node.id)) errors.push(`id "${node.id}" 只能包含字母、数字、点、下划线、连字符`);
+  const dateError = calendarDateError(node.date);
+  if (dateError) errors.push(dateError);
   if (node.kind === "experiment") {
     errors.push(...validateExperiment(node));
     if (node.id && (node.from.includes(node.id) || node.hypothesis.includes(node.id) || node.direction.includes(node.id))) {
