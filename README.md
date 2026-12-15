@@ -442,7 +442,7 @@ bun run test:binary      # 编译 host 二进制并冒烟（较慢，单独跑�
 
 - **M1 内核**：完成。
 - **M2 可视化与回填**：`render` / `stats` / `doctor` / `import` 完成。
-- **M3 协作与接入**：`brief`、`mcp` 已完成；hook 示例待做。每个项目只读自己的 `.cairn/`。
+- **M3 协作与接入**：`brief`、`mcp` 已完成；Claude Code 开工前查重 hook 示例见 [`docs/examples/claude-code-check-hook.md`](docs/examples/claude-code-check-hook.md)（项目级复制，不装入全局设置）。每个项目只读自己的 `.cairn/`。
 - **M4 可选**：交互式 HTML 视图、语义辅助、从日志起草节点。
 
 ---
