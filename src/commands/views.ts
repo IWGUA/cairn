@@ -641,7 +641,9 @@ export function cmdFrontier(ctx: Ctx): number {
   for (const experiment of inProgress) {
     // 只显示实验 frontmatter 的 bead。空串不出现 bd-，也不读 .beads/、不调用 bd。
     const bead = experiment.bead ? `  beads: ${experiment.bead}` : "";
-    ctx.out(`  ${experiment.verdict === "untriaged" ? "◻" : "▶"} ${experiment.id}${bead}  ${experiment.title}`);
+    // 只标非法公历日。空串表示未填，calendarDateError 认为合法，不加。不改节点。
+    const badDate = calendarDateError(experiment.date) ? "  日期无效" : "";
+    ctx.out(`  ${experiment.verdict === "untriaged" ? "◻" : "▶"} ${experiment.id}${bead}  ${experiment.title}${badDate}`);
   }
 
   ctx.out("");
