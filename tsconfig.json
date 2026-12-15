@@ -12,5 +12,5 @@
     "verbatimModuleSyntax": true,
     "forceConsistentCasingInFileNames": true
   },
-  "include": ["src", "test", "scripts"]
+  "include": ["src", "test", "scripts", "docs/examples"]
 }
