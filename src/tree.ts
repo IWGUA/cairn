@@ -1792,8 +1792,23 @@ function bodyOf(node: AnyNode | null): string {
   return stripHeading(node.body).trim();
 }
 
+/**
+ * 实验 frontmatter 里的 beads 任务 id。
+ * `bead` 不是 cairn 已知字段，解析时留在 extra 里；只认 `bd-…` 形式的标量。
+ * 不读 .beads/，也不调用 bd。
+ */
+function experimentBeadId(experiment: ExperimentNode): string | null {
+  const value = experiment.extra.bead;
+  if (typeof value !== "string") return null;
+  const id = value.trim();
+  if (!/^bd-[A-Za-z0-9][A-Za-z0-9._-]*$/.test(id)) return null;
+  return id;
+}
+
 function experimentBody(ctx: RenderCtx, entry: TreeEntry, experiment: ExperimentNode): string[] {
   const lines: string[] = ["", "## 实验", ""];
+  const bead = experimentBeadId(experiment);
+  if (bead) lines.push(`- 对应任务: ${bead}`);
   lines.push(`- method: ${experiment.method || "(未记录)"}`);
   lines.push(`- conditions: ${experiment.conditions.length > 0 ? experiment.conditions.join("; ") : "(无)"}`);
   lines.push(`- result: ${experiment.result || "(未记录)"}`);
