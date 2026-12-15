@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { writeFileSync } from "node:fs";
+import { readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { Store } from "../src/store.ts";
@@ -197,6 +197,115 @@ describe("import", () => {
       const spawned = runCli(["import", "--help"]);
       expect(spawned.code).toBe(0);
       expect(spawned.out).toContain("--dry-run");
+    } finally {
+      project.cleanup();
+    }
+  });
+
+  test("stdin: two valid lines around a bad date are counted, and a second pass skips both", () => {
+    const project = tempDir("cairn-import-stdin-");
+    try {
+      Store.init(project.root);
+      const stdin = [
+        JSON.stringify({ id: "exp-stdin-1", title: "标准输入一", date: "2026-12-01" }),
+        JSON.stringify({ id: "exp-stdin-bad", title: "坏日期", date: "2026-13-01" }),
+        JSON.stringify({ id: "exp-stdin-2", title: "标准输入二", date: "2026-12-02" }),
+        "",
+      ].join("\n");
+
+      const first = runCli(["--root", project.root, "import", "-", "--json"], { stdin });
+      expect(first.code, first.err + first.out).toBe(1);
+      const summary = JSON.parse(first.out) as {
+        created: string[];
+        skipped: Array<{ id: string }>;
+        errors: Array<{ line: number; file: string; message: string }>;
+      };
+      expect(summary.created).toEqual(["exp-stdin-1", "exp-stdin-2"]);
+      expect(summary.skipped).toEqual([]);
+      expect(summary.errors).toEqual([
+        { line: 2, file: "<stdin>", message: expect.stringContaining("2026-13-01") },
+      ]);
+      expect(Store.open(project.root).nodes.size).toBe(2);
+
+      const again = runCli(["--root", project.root, "import", "-", "--json"], { stdin });
+      expect(again.code, again.err + again.out).toBe(1);
+      const second = JSON.parse(again.out) as { created: string[]; skipped: Array<{ id: string }> };
+      expect(second.created).toEqual([]);
+      expect(second.skipped.map((item) => item.id)).toEqual(["exp-stdin-1", "exp-stdin-2"]);
+      expect(Store.open(project.root).nodes.size).toBe(2);
+    } finally {
+      project.cleanup();
+    }
+  });
+
+  test("stdin of only valid lines exits 0", () => {
+    const project = tempDir("cairn-import-stdin-ok-");
+    try {
+      Store.init(project.root);
+      const stdin = `${JSON.stringify({ id: "exp-stdin-ok", title: "干净" })}\n`;
+      const result = runCli(["--root", project.root, "import", "-", "--json"], { stdin });
+      expect(result.code, result.err + result.out).toBe(0);
+      expect(JSON.parse(result.out).created).toEqual(["exp-stdin-ok"]);
+    } finally {
+      project.cleanup();
+    }
+  });
+
+  test("stdin dry-run reports the lines and writes no node files", () => {
+    const project = tempDir("cairn-import-stdin-dry-");
+    try {
+      Store.init(project.root);
+      const nodesDir = join(project.root, ".cairn", "nodes");
+      expect(readdirSync(nodesDir)).toEqual([]);
+      const stdin = [
+        JSON.stringify({ id: "exp-stdin-dry", title: "只预览" }),
+        JSON.stringify({ id: "exp-stdin-dry-bad", title: "坏日期", date: "2026-13-01" }),
+        "",
+      ].join("\n");
+      const result = runCli(["--root", project.root, "import", "-", "--dry-run", "--json"], { stdin });
+      expect(result.code, result.err + result.out).toBe(1);
+      const summary = JSON.parse(result.out) as { created: string[]; errors: unknown[] };
+      expect(summary.created).toEqual(["exp-stdin-dry"]);
+      expect(summary.errors).toHaveLength(1);
+      expect(readdirSync(nodesDir)).toEqual([]);
+      expect(Store.open(project.root).nodes.size).toBe(0);
+    } finally {
+      project.cleanup();
+    }
+  });
+
+  test("stdin mixed with a file skips the repeated id and labels each source", () => {
+    const project = tempDir("cairn-import-stdin-mix-");
+    try {
+      Store.init(project.root);
+      const extra = join(project.root, "extra.jsonl");
+      writeJsonl(extra, [
+        { id: "exp-stdin-1", title: "文件里的重复" },
+        { id: "exp-file-bad", title: "文件坏日期", date: "2026-13-01" },
+      ]);
+      const stdin = [
+        JSON.stringify({ id: "exp-stdin-1", title: "标准输入一" }),
+        JSON.stringify({ id: "exp-stdin-bad", title: "坏日期", date: "2026-13-01" }),
+        JSON.stringify({ id: "exp-stdin-2", title: "标准输入二" }),
+        "",
+      ].join("\n");
+
+      const result = runCli(["--root", project.root, "import", "-", extra, "--json"], { stdin });
+      expect(result.code, result.err + result.out).toBe(1);
+      const summary = JSON.parse(result.out) as {
+        files: number;
+        created: string[];
+        skipped: Array<{ id: string }>;
+        errors: Array<{ line: number; file: string }>;
+      };
+      expect(summary.files).toBe(2);
+      expect(summary.created).toEqual(["exp-stdin-1", "exp-stdin-2"]);
+      expect(summary.skipped.map((item) => item.id)).toEqual(["exp-stdin-1"]);
+      expect(summary.errors.map(({ line, file }) => ({ line, file }))).toEqual([
+        { line: 2, file: "<stdin>" },
+        { line: 2, file: extra },
+      ]);
+      expect(Store.open(project.root).nodes.size).toBe(2);
     } finally {
       project.cleanup();
     }

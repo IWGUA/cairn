@@ -460,7 +460,9 @@ export async function main(argv: readonly string[], io: IO = defaultIO): Promise
     }
 
     let stdinText: string | undefined;
-    if (getValue(args, "body") === "-") stdinText = await Bun.stdin.text();
+    if (getValue(args, "body") === "-" || (commandName === "import" && args.positionals.includes("-"))) {
+      stdinText = await Bun.stdin.text();
+    }
 
     const session = new Session(root);
     const ctx: Ctx = { session, args, json, out: io.out, ...(stdinText !== undefined ? { stdinText } : {}) };

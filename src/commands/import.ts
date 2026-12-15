@@ -74,13 +74,19 @@ function isCalendarDate(value: string): boolean {
   return date.getUTCFullYear() === year && date.getUTCMonth() === month! - 1 && date.getUTCDate() === day;
 }
 
-function readFileText(file: string): string {
+const STDIN_SOURCE = "<stdin>";
+
+function readSourceText(file: string, stdinText: string | undefined): string {
+  if (file === "-") {
+    if (stdinText === undefined) throw new Error("未传入 stdin");
+    return stdinText;
+  }
   return readFileSync(file, "utf8");
 }
 
 export function cmdImport(ctx: Ctx): number {
   const files = ctx.args.positionals;
-  if (files.length === 0) throw new CairnError("usage", "用法: cairn import <file.jsonl>… [--dry-run]");
+  if (files.length === 0) throw new CairnError("usage", "用法: cairn import <file.jsonl|->… [--dry-run]；- 表示从标准输入读 JSONL");
   const dryRun = hasFlag(ctx.args, "dry-run");
   const summary: ImportSummary = {
     ok: true,
@@ -95,13 +101,14 @@ export function cmdImport(ctx: Ctx): number {
   const planned = new Set<string>();
 
   for (const file of files) {
+    const source = file === "-" ? STDIN_SOURCE : file;
     let text: string;
     try {
-      text = readFileText(file);
+      text = readSourceText(file, ctx.stdinText);
     } catch (error) {
       summary.errors.push({
         line: 0,
-        file,
+        file: source,
         message: `读取失败: ${error instanceof Error ? error.message : String(error)}`,
       });
       continue;
@@ -118,7 +125,7 @@ export function cmdImport(ctx: Ctx): number {
       } catch (error) {
         summary.errors.push({
           line: lineNo,
-          file,
+          file: source,
           message: `不是合法的 JSON 行: ${error instanceof Error ? error.message : String(error)}`,
         });
         return;
@@ -126,13 +133,13 @@ export function cmdImport(ctx: Ctx): number {
 
       const title = record.title?.trim() ?? "";
       if (!title) {
-        summary.errors.push({ line: lineNo, file, message: "title 不能为空" });
+        summary.errors.push({ line: lineNo, file: source, message: "title 不能为空" });
         return;
       }
 
       const id = record.id?.trim() ?? "";
       if (id && !isValidId(id)) {
-        summary.errors.push({ line: lineNo, file, message: `id "${id}" 不合法` });
+        summary.errors.push({ line: lineNo, file: source, message: `id "${id}" 不合法` });
         return;
       }
       if (id && (ctx.session.store.nodes.has(id) || planned.has(id))) {
@@ -142,7 +149,7 @@ export function cmdImport(ctx: Ctx): number {
 
       const date = record.date?.trim() ?? "";
       if (date && !isCalendarDate(date)) {
-        summary.errors.push({ line: lineNo, file, message: `日期应为真实的 YYYY-MM-DD: ${date}` });
+        summary.errors.push({ line: lineNo, file: source, message: `日期应为真实的 YYYY-MM-DD: ${date}` });
         return;
       }
 
@@ -161,7 +168,7 @@ export function cmdImport(ctx: Ctx): number {
       if (dryRun) {
         const errors = validateNode(node);
         if (errors.length > 0) {
-          summary.errors.push({ line: lineNo, file, message: errors.join("；") });
+          summary.errors.push({ line: lineNo, file: source, message: errors.join("；") });
           return;
         }
         if (id) planned.add(id);
@@ -178,7 +185,7 @@ export function cmdImport(ctx: Ctx): number {
         }
         summary.errors.push({
           line: lineNo,
-          file,
+          file: source,
           message: error instanceof Error ? error.message : String(error),
         });
         return;
