@@ -546,7 +546,12 @@ export function cmdFrontier(ctx: Ctx): number {
         blockedCount: graph.blockedCount(blocker.id),
         state: graph.blockerState(blocker.id),
       })),
-      inProgress: inProgress.map((experiment) => ({ id: experiment.id, title: experiment.title, verdict: experiment.verdict })),
+      inProgress: inProgress.map((experiment) => ({
+        id: experiment.id,
+        title: experiment.title,
+        verdict: experiment.verdict,
+        ...(experiment.bead ? { bead: experiment.bead } : {}),
+      })),
       retryable: retryable.map((node) => ({ id: node.id, kind: node.kind, title: node.title })),
       stale: stale.map((node) => ({
         id: node.id,
@@ -594,7 +599,9 @@ export function cmdFrontier(ctx: Ctx): number {
   ctx.out(`▶ 进行中（${inProgress.length}）`);
   if (inProgress.length === 0) ctx.out("   （无）");
   for (const experiment of inProgress) {
-    ctx.out(`  ${experiment.verdict === "untriaged" ? "◻" : "▶"} ${experiment.id}  ${experiment.title}`);
+    // 只显示实验 frontmatter 的 bead。空串不出现 bd-，也不读 .beads/、不调用 bd。
+    const bead = experiment.bead ? `  beads: ${experiment.bead}` : "";
+    ctx.out(`  ${experiment.verdict === "untriaged" ? "◻" : "▶"} ${experiment.id}${bead}  ${experiment.title}`);
   }
 
   ctx.out("");
