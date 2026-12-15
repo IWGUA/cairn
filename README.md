@@ -163,7 +163,7 @@ cairn frontier                            # ♻ 原实验变为可重试
 | `cairn why <节点>` | 证据链：判决从哪来、靠什么前提、挡在哪 | ✅ M1 |
 | `cairn frontier` | 立着的卡点（按挡住数量）+ 进行中 + 可重开 + 前提失效 | ✅ M1 |
 | `cairn path <节点>` | 起点到该节点的路线 | ✅ M1 |
-| `cairn ls` | 列表（按类型 / 判决 / 状态 / 方向过滤） | ✅ M1 |
+| `cairn ls` | 列表（按类型 / 判决 / 状态 / 方向 / bead id 过滤） | ✅ M1 |
 | `cairn stats` | 统计、已判读覆盖率、疑似重复实验 | ✅ M2 |
 | `cairn doctor [--fix-hints]` | 健康检查：悬空引用、缺失证据、未映射 namespace、疑似重复；`--fix-hints` 只打印修复命令，不改写 `.cairn`。项目内相对路径缺失时建议 `cairn edit <id> --evidence …`，保留其余指针，占位符处核对或改正路径。`commit:sha` 不在仓库时建议 `git -C <repo> log -1 <sha>`，不自动 fetch | ✅ M2 |
 | `cairn config get/set` | 读取 / 修改 `config.json`（`evidenceRoots`、`conditions`、`name`），原子写、`~` 展开 | ✅ |

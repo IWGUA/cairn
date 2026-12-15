@@ -108,6 +108,7 @@ cairn brief          # ~1KB summary for a new session / agent
 ```bash
 cairn path exp-261204-01
 cairn ls --kind experiment --verdict refute
+cairn ls --bead bd-a1b2          # experiments whose bead field equals this id; does not call bd
 cairn stats
 cairn doctor
 cairn doctor --fix-hints    # print fix commands only; never executes them

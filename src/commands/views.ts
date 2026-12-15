@@ -675,6 +675,8 @@ export function cmdLs(ctx: Ctx): number {
   const directionFilter = hasValue(ctx.args, "direction")
     ? findOne(ctx, getValue(ctx.args, "direction")!, ["direction"]).id
     : null;
+  // 只比实验 frontmatter 的 bead 字段，不读 .beads/，也不调用 bd。空值表示没有过滤；没有匹配时列表为空，退出码仍为 0。
+  const beadFilter = hasValue(ctx.args, "bead") ? (getValue(ctx.args, "bead") ?? "").trim() : null;
   const sort = getValue(ctx.args, "sort") ?? "date";
   if (!["date", "id", "title"].includes(sort)) {
     throw new CairnError("bad-sort", `无效排序: ${sort}（可选: date / id / title）`);
@@ -696,6 +698,9 @@ export function cmdLs(ctx: Ctx): number {
       if (node.kind === "experiment" || node.kind === "hypothesis") return node.direction.includes(directionFilter);
       return false;
     });
+  }
+  if (beadFilter !== null) {
+    nodes = nodes.filter((node) => node.kind === "experiment" && node.bead === beadFilter);
   }
 
   if (sort === "date") {

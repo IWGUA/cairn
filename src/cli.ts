@@ -259,12 +259,14 @@ const COMMANDS: Record<string, CommandSpec> = {
   },
   ls: {
     summary: "列表",
-    usage: "cairn ls [--kind …] [--verdict …] [--status …] [--direction …] [--sort date|id|title] [--limit N]",
+    usage:
+      "cairn ls [--kind …] [--verdict …] [--status …] [--direction …] [--bead bd-…] [--sort date|id|title] [--limit N]",
     flags: {
       kind: "value",
       verdict: "value",
       status: "value",
       direction: "value",
+      bead: "value",
       sort: "value",
       limit: "value",
     },
