@@ -70,6 +70,10 @@ export interface PoisonHit {
   title: string;
   reason: string;
   poisonedBy: string[];
+  /**
+   * 坏测量落在哪一段。不写表示没记，也不表示到处都算数，也不缩小这次不可信。
+   */
+  poisonScope?: string;
   /** 从被查询的节点走到那次实验，不含查询节点自己。空表示就是它自己。 */
   via: string[];
 }
@@ -872,11 +876,13 @@ export class Graph {
 
   private poisonOf(node: AnyNode, stack: Set<string>): PoisonHit | null {
     if (node.kind === "experiment" && node.evidenceStatus === "poisoned") {
+      const poisonScope = node.poisonScope.trim();
       return {
         id: node.id,
         title: node.title,
         reason: node.poisonReason,
         poisonedBy: [...node.poisonedBy],
+        ...(poisonScope ? { poisonScope } : {}),
         via: [],
       };
     }
@@ -1174,9 +1180,14 @@ export class Graph {
               );
             }
           }
-        } else if (node.poisonedBy.length > 0 || node.poisonReason.trim()) {
+        } else if (node.poisonedBy.length > 0 || node.poisonReason.trim() || node.poisonScope.trim()) {
           issues.push(
-            issue(node, "error", "poison-fields", `${node.id}: 干净的实验不能带 poisonedBy / poisonReason`),
+            issue(
+              node,
+              "error",
+              "poison-fields",
+              `${node.id}: 干净的实验不能带 poisonedBy / poisonReason / poisonScope`,
+            ),
           );
         }
       } else if (node.kind === "blocker") {

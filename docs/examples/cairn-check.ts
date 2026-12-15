@@ -38,7 +38,7 @@ export interface CheckHit {
     resolvedBlockers?: Array<{ id: string; title?: string; by?: string[] }>;
     stalePremises?: Array<{ id: string; title?: string; supersededBy?: string[] }>;
     conditionDiffs?: Array<{ axis: string; expected: string; actual?: string; status?: string }>;
-    poisonedEvidence?: { id: string; reason?: string } | null;
+    poisonedEvidence?: { id: string; reason?: string; poisonScope?: string } | null;
   };
 }
 
@@ -90,7 +90,10 @@ function reopenReason(hit: CheckHit): string {
     }
   }
   const poison = signals?.poisonedEvidence;
-  if (poison) parts.push(`测量不可信${poison.reason ? `（${poison.reason}）` : ""}，来自 ${poison.id}`);
+  if (poison) {
+    const where = poison.poisonScope ? `，测量范围: ${poison.poisonScope}` : "";
+    parts.push(`测量不可信${poison.reason ? `（${poison.reason}）` : ""}${where}，来自 ${poison.id}`);
+  }
   return parts.length > 0 ? parts.join("；") : "带重开信号";
 }
 

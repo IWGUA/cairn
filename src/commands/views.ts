@@ -410,6 +410,8 @@ function checkItemLines(ctx: Ctx, item: CheckItem): string[] {
     `   命中: field=${fieldLabel}`,
   ];
   if (scope) lines.push(`   范围: ${scope}`);
+  const poisonScope = item.signals.poisonedEvidence?.poisonScope?.trim() ?? "";
+  if (poisonScope) lines.push(`   测量范围: ${poisonScope}`);
   lines.push(...replicationLines(graph, node));
   lines.push(...usageLines(graph, node));
   lines.push(...objectionLines(graph, node));
@@ -525,6 +527,9 @@ export function cmdCheck(ctx: Ctx): number {
         signals: item.signals,
         ...(item.node.kind === "experiment" && item.node.bead ? { bead: item.node.bead } : {}),
         ...(recordedScope(item.node) ? { scope: recordedScope(item.node) } : {}),
+        ...(item.signals.poisonedEvidence?.poisonScope
+          ? { poisonScope: item.signals.poisonedEvidence.poisonScope }
+          : {}),
         ...replicationJson(graph, item.node),
         ...usageJson(graph, item.node),
         ...objectionJson(graph, item.node),
@@ -625,6 +630,7 @@ export function cmdWhy(ctx: Ctx): number {
     if (node.method) lines.push(`   方法: ${node.method}`);
     if (node.exitCriteria.trim()) lines.push(`   收尾: ${node.exitCriteria.trim()}`);
     if (node.scope.trim()) lines.push(`   范围: ${node.scope.trim()}`);
+    if (node.poisonScope.trim()) lines.push(`   测量范围: ${node.poisonScope.trim()}`);
     if (node.result) lines.push(`   结果: ${node.result}`);
     if (node.conditions.length > 0) lines.push(`   条件: ${node.conditions.join(" · ")}`);
     if (node.runs.length > 0) {
@@ -733,6 +739,10 @@ export function cmdWhy(ctx: Ctx): number {
   }
 
   const reasons = graph.reopenSignals(node);
+  const inheritedScope = reasons.poisonedEvidence?.poisonScope;
+  if (inheritedScope && reasons.poisonedEvidence?.id !== node.id) {
+    lines.push(`   测量范围: ${inheritedScope}`);
+  }
   const hasSignal = graph.hasReopenSignal(node);
   const previous = previousRevision(node);
   if (previous) lines.push(...previousLines(previous));
@@ -891,6 +901,7 @@ export function cmdFrontier(ctx: Ctx): number {
           source: hit?.id ?? experiment.id,
           reason: hit?.reason ?? "",
           via: hit?.via ?? [],
+          ...(hit?.poisonScope ? { poisonScope: hit.poisonScope } : {}),
         };
       }),
       dubious: dubious.map((blocker) => ({ id: blocker.id, title: blocker.title, note: graph.blockerState(blocker.id).note })),
@@ -977,7 +988,8 @@ export function cmdFrontier(ctx: Ctx): number {
   for (const experiment of poisoned) {
     const hit = graph.poisonHit(experiment.id);
     const via = hit && hit.id !== experiment.id ? `  来自 ${hit.id}` : "";
-    ctx.out(`  ⚠ ${experiment.id}${via}  ${hit?.reason || experiment.title}`);
+    const scope = hit?.poisonScope ? `  测量范围: ${hit.poisonScope}` : "";
+    ctx.out(`  ⚠ ${experiment.id}${via}  ${hit?.reason || experiment.title}${scope}`);
   }
 
   ctx.out("");

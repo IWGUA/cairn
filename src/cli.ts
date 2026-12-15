@@ -97,6 +97,8 @@ const FLAG_HELP: Record<string, string> = {
   "of-remove": "edit 摘除假设的观察引用（可重复）",
   "poison-by": "把实验标成测量不可信，指向说明原因的结论（可重复）。不改判决",
   "poison-reason": "测量为什么不可信。和 --poison-by 一起用",
+  "poison-scope":
+    "坏测量落在哪一段（一句）。不是结果的适用范围，不缩小「测量不可信」，也不改 check 退出码。空字符串等于没有；没写不等于坏测量到处都算数。只用于已经标成测量不可信的实验",
   "poison-clear": "去掉测量不可信标记。不改判决",
   "condition-changed": "ls 只列实验中记录条件与 config 默认任一轴不一致者（与 stats 的 conditionChanged 同口径）",
   "min-blocked": "frontier 只显示挡住实验数 ≥ N 的未解卡点（默认 0 = 全部；挡住 0 组在文本中折叠一行）",
@@ -213,7 +215,7 @@ const COMMANDS: Record<string, CommandSpec> = {
   edit: {
     summary: "编辑节点（不改已定案 verdict）；可追加 evidence，可用 --hyp/--dir 事后补挂，可标测量不可信",
     usage:
-      'cairn edit <id> [--title …] [--bead …] [--exit "<一句>"] [--scope "<一句>"] [--hyp …] [--dir …] [--of …] [--of-remove …] [--against …] [--against-remove …] [--inspired-by …] [--inspired-by-remove …] [--replicates …] [--replicates-remove …] [--uses …] [--uses-remove …] [--gathers …] [--gathers-remove …] [--objects …] [--objects-remove …] [--ran …] [--ran-remove …] [--artifact …] [--artifact-remove …] [--poison-by …] [--poison-reason …] [--poison-clear] [--alias +a/−a …] [--status …] [--type …] [--conditions-append …]',
+      'cairn edit <id> [--title …] [--bead …] [--exit "<一句>"] [--scope "<一句>"] [--hyp …] [--dir …] [--of …] [--of-remove …] [--against …] [--against-remove …] [--inspired-by …] [--inspired-by-remove …] [--replicates …] [--replicates-remove …] [--uses …] [--uses-remove …] [--gathers …] [--gathers-remove …] [--objects …] [--objects-remove …] [--ran …] [--ran-remove …] [--artifact …] [--artifact-remove …] [--poison-by …] [--poison-reason …] [--poison-scope "<一句>"] [--poison-clear] [--alias +a/−a …] [--status …] [--type …] [--conditions-append …]',
     flags: {
       title: "value",
       bead: "value",
@@ -241,6 +243,7 @@ const COMMANDS: Record<string, CommandSpec> = {
       "artifact-remove": "value",
       "poison-by": "value",
       "poison-reason": "value",
+      "poison-scope": "value",
       "poison-clear": "bool",
       alias: "value",
       body: "value",

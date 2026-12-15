@@ -178,6 +178,11 @@ export interface ExperimentNode extends NodeBase {
   /** 说明测量为什么不可信的结论。只在 poisoned 时非空。 */
   poisonedBy: string[];
   poisonReason: string;
+  /**
+   * 坏测量落在哪一段。不是 scope（结果在哪一段成立），也不缩小「测量不可信」。
+   * 空串表示没写，不写入文件，也不表示坏测量到处都算数。只在 poisoned 时可以非空。
+   */
+  poisonScope: string;
 }
 
 export interface BlockerNode extends NodeBase {
@@ -478,6 +483,7 @@ export function newExperiment(id = "", title = ""): ExperimentNode {
     evidenceStatus: "clean",
     poisonedBy: [],
     poisonReason: "",
+    poisonScope: "",
   };
 }
 
@@ -573,8 +579,8 @@ export function validateExperiment(node: ExperimentNode): string[] {
   if (node.evidenceStatus === "poisoned") {
     if (!node.poisonReason.trim()) errors.push("测量不可信必须写 poisonReason（为什么这次测量不算数）");
     if (node.poisonedBy.length === 0) errors.push("测量不可信必须用 poisonedBy 指向至少 1 条结论");
-  } else if (node.poisonedBy.length > 0 || node.poisonReason.trim()) {
-    errors.push("只有测量不可信的实验才记录 poisonedBy / poisonReason");
+  } else if (node.poisonedBy.length > 0 || node.poisonReason.trim() || node.poisonScope.trim()) {
+    errors.push("只有测量不可信的实验才记录 poisonedBy / poisonReason / poisonScope");
   }
   for (const run of node.runs) {
     if (!isRunStatusValue(run.status)) errors.push(`跑的记录状态不对: ${run.status}`);
@@ -865,6 +871,7 @@ const KIND_KEYS: Record<Kind, string[]> = {
     "evidenceStatus",
     "poisonedBy",
     "poisonReason",
+    "poisonScope",
   ],
   blocker: ["type", "status", "resolvedBy", "resolved_by", "resolved-by", "conditions"],
   finding: ["confidence", "scope", "conditions", "supersedes", "assumes", "evidence", "gathers", "objects"],
@@ -993,6 +1000,7 @@ export function parseNode(text: string, file?: string): ParseOutcome {
         evidenceStatus: evidenceStatusRaw,
         poisonedBy: asArray(data.poisonedBy),
         poisonReason: asString(data.poisonReason).trim(),
+        poisonScope: asString(data.poisonScope).trim(),
         extra,
       };
       break;
@@ -1210,6 +1218,7 @@ export function serializeNode(node: AnyNode, options: SerializeOptions = {}): st
       if (node.evidenceStatus === "poisoned") {
         lines.push("evidenceStatus: poisoned");
         emitString(lines, "poisonReason", node.poisonReason);
+        emitString(lines, "poisonScope", node.poisonScope.trim());
         emitList(lines, "poisonedBy", node.poisonedBy);
       }
       break;

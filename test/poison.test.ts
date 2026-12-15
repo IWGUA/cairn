@@ -310,4 +310,127 @@ describe("测量不可信", () => {
       cleanup();
     }
   });
+
+  test("测量范围只划定坏测量落在哪，不改退出码，也不写成结果的范围", async () => {
+    const bound = "只在 remoto32d 的原始提示";
+    const { root, cleanup } = tempDir("cairn-poison-scope-");
+    try {
+      expect((await runInProcess(["--root", root, "init"])).code).toBe(0);
+      await refute(root, "关掉 sourcemap", "exp-map", [
+        "--yields",
+        "new:关掉 sourcemap 没收益",
+        "--scope",
+        "所有解码器",
+      ]);
+      const finding = idByTitle(root, "关掉 sourcemap 没收益");
+
+      const bare = await runInProcess(["--root", root, "edit", "exp-map", "--poison-scope", bound]);
+      expect(bare.code).toBe(1);
+      expect(bare.err).toContain("测量不可信");
+      expect(nodeFile(root, "exp-map")).not.toContain("poisonScope");
+
+      const marked = await runInProcess([
+        "--root",
+        root,
+        "edit",
+        "exp-map",
+        "--poison-by",
+        finding,
+        "--poison-reason",
+        "计时器把空跑算进去了",
+        "--poison-scope",
+        bound,
+      ]);
+      expect(marked.code, marked.err).toBe(0);
+      const file = nodeFile(root, "exp-map");
+      expect(file).toContain(`poisonScope: ${bound}`);
+      expect(file).toContain("scope: 所有解码器");
+      expect(file).toContain("verdict: refute");
+      expect(file).toContain("final: true");
+
+      const check = await runInProcess(["--root", root, "check", "关掉 sourcemap"]);
+      expect(check.code, check.out).toBe(4);
+      expect(check.out).toContain("范围: 所有解码器");
+      expect(check.out).toContain(`测量范围: ${bound}`);
+
+      const byBound = await runInProcess(["--root", root, "--json", "check", "remoto32d"]);
+      expect(byBound.code, byBound.out).toBe(4);
+      const hit = JSON.parse(byBound.out).hits.find((item: { id: string }) => item.id === "exp-map");
+      expect(hit.field).toBe("body");
+      expect(hit.scope).toBe("所有解码器");
+      expect(hit.poisonScope).toBe(bound);
+      expect(hit.signals.poisonedEvidence.poisonScope).toBe(bound);
+
+      await refute(root, "再用那个结论", "exp-depends", ["--assumes", finding]);
+      const depends = await runInProcess(["--root", root, "check", "再用那个结论"]);
+      expect(depends.code, depends.out).toBe(4);
+      expect(depends.out).toContain(`测量范围: ${bound}`);
+
+      await refute(root, "换一台计时器再试", "exp-next", ["--from", "exp-map"]);
+      const next = await runInProcess(["--root", root, "check", "换一台计时器"]);
+      expect(next.code, next.out).toBe(3);
+      expect(next.out).not.toContain("测量范围");
+      expect(next.out).not.toContain("测量不可信");
+
+      const why = await runInProcess(["--root", root, "why", "exp-map"]);
+      expect(why.code, why.err).toBe(0);
+      expect(why.out).toContain(`测量范围: ${bound}`);
+      expect(why.out).toContain("范围: 所有解码器");
+      const whyDepends = await runInProcess(["--root", root, "why", "exp-depends"]);
+      expect(whyDepends.out).toContain(`测量范围: ${bound}`);
+
+      const frontier = await runInProcess(["--root", root, "frontier"]);
+      expect(frontier.out).toContain(`测量范围: ${bound}`);
+      const frontierJson = JSON.parse((await runInProcess(["--root", root, "--json", "frontier"])).out);
+      const poisoned = frontierJson.poisoned.find((item: { id: string }) => item.id === "exp-map");
+      expect(poisoned.poisonScope).toBe(bound);
+      const child = frontierJson.poisoned.find((item: { id: string }) => item.id === "exp-next");
+      expect(child).toBeUndefined();
+
+      const out = mkdtempSync(join(tmpdir(), "cairn-poison-scope-tree-"));
+      exportTree(loadTreeGraph(root), { outDir: out, projectRoot: root, directionId: null, scope: "full" });
+      const treeText = readMarkdown(out);
+      expect(treeText).toContain(`- 测量范围: ${bound}`);
+      expect(treeText).toContain("- 范围: 所有解码器");
+
+      const clearedScope = await runInProcess(["--root", root, "edit", "exp-map", "--poison-scope", ""]);
+      expect(clearedScope.code, clearedScope.err).toBe(0);
+      expect(nodeFile(root, "exp-map")).not.toContain("poisonScope");
+      expect(nodeFile(root, "exp-map")).toContain("evidenceStatus: poisoned");
+      const still = await runInProcess(["--root", root, "check", "关掉 sourcemap"]);
+      expect(still.code, still.out).toBe(4);
+      expect(still.out).not.toContain("测量范围");
+
+      const again = await runInProcess(["--root", root, "edit", "exp-map", "--poison-scope", bound]);
+      expect(again.code, again.err).toBe(0);
+      const withClear = await runInProcess([
+        "--root",
+        root,
+        "edit",
+        "exp-map",
+        "--poison-clear",
+        "--poison-scope",
+        bound,
+      ]);
+      expect(withClear.code).toBe(1);
+      expect(nodeFile(root, "exp-map")).toContain(`poisonScope: ${bound}`);
+
+      const cleared = await runInProcess(["--root", root, "edit", "exp-map", "--poison-clear"]);
+      expect(cleared.code, cleared.err).toBe(0);
+      expect(nodeFile(root, "exp-map")).not.toContain("poisonScope");
+      expect(nodeFile(root, "exp-map")).not.toContain("evidenceStatus");
+
+      const path = join(root, ".cairn", "nodes", "exp-map.md");
+      writeFileSync(path, nodeFile(root, "exp-map").replace("\n---\n", "\npoisonScope: 不该出现\n---\n"));
+      const doctor = await runInProcess(["--root", root, "doctor"]);
+      expect(doctor.code).toBe(1);
+      expect(doctor.out).toContain("poison-fields");
+
+      const onFinding = await runInProcess(["--root", root, "edit", finding, "--poison-scope", bound]);
+      expect(onFinding.code).toBe(1);
+      expect(onFinding.err).toContain("只用于实验");
+    } finally {
+      cleanup();
+    }
+  });
 });

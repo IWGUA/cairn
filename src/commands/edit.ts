@@ -155,12 +155,13 @@ export function cmdEdit(ctx: Ctx): number {
   const artifactRemove = getValues(ctx.args, "artifact-remove");
   const poisonBy = getValues(ctx.args, "poison-by");
   const poisonReason = hasValue(ctx.args, "poison-reason") ? (getValue(ctx.args, "poison-reason") ?? "").trim() : undefined;
+  const poisonScope = hasValue(ctx.args, "poison-scope") ? (getValue(ctx.args, "poison-scope") ?? "").trim() : undefined;
   const poisonClear = hasFlag(ctx.args, "poison-clear");
-  if ((poisonBy.length > 0 || poisonReason !== undefined || poisonClear) && node.kind !== "experiment") {
-    throw new CairnError("wrong-kind", `--poison-by 只用于实验节点（${node.id} 是${node.kind}）`);
+  if ((poisonBy.length > 0 || poisonReason !== undefined || poisonScope !== undefined || poisonClear) && node.kind !== "experiment") {
+    throw new CairnError("wrong-kind", `--poison-by / --poison-scope 只用于实验节点（${node.id} 是${node.kind}）`);
   }
-  if (poisonClear && (poisonBy.length > 0 || poisonReason !== undefined)) {
-    throw new CairnError("usage", "--poison-clear 不能和 --poison-by / --poison-reason 一起用");
+  if (poisonClear && (poisonBy.length > 0 || poisonReason !== undefined || poisonScope !== undefined)) {
+    throw new CairnError("usage", "--poison-clear 不能和 --poison-by / --poison-reason / --poison-scope 一起用");
   }
   const poisonByIds =
     poisonBy.length > 0 ? resolveRefs(ctx, poisonBy, { field: "--poison-by", expect: ["finding"] }) : [];
@@ -389,10 +390,19 @@ export function cmdEdit(ctx: Ctx): number {
         experiment.evidenceStatus = "clean";
         experiment.poisonedBy = [];
         experiment.poisonReason = "";
-      } else if (poisonByIds.length > 0 || poisonReason !== undefined) {
-        experiment.evidenceStatus = "poisoned";
-        if (poisonByIds.length > 0) experiment.poisonedBy = poisonByIds;
-        if (poisonReason !== undefined) experiment.poisonReason = poisonReason;
+        experiment.poisonScope = "";
+      } else if (poisonByIds.length > 0 || poisonReason !== undefined || poisonScope !== undefined) {
+        if (poisonByIds.length > 0 || poisonReason !== undefined) {
+          experiment.evidenceStatus = "poisoned";
+          if (poisonByIds.length > 0) experiment.poisonedBy = poisonByIds;
+          if (poisonReason !== undefined) experiment.poisonReason = poisonReason;
+        }
+        if (poisonScope !== undefined) {
+          if (experiment.evidenceStatus !== "poisoned") {
+            throw new CairnError("usage", "--poison-scope 只记在测量不可信的实验上");
+          }
+          experiment.poisonScope = poisonScope;
+        }
       }
       break;
     }

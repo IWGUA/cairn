@@ -157,7 +157,7 @@ cairn frontier                            # ♻ 原实验变为可重试
 | `cairn check <关键词…>` | 开工前查重；定案否定 → exit 3，只有可重开的否定 → exit 4。命中竞争解释时列出同一观察下的其他支，不把整件事判死 | ✅ M1 |
 | `cairn log "<标题>" [选项]` | 记一次实验，可一步到定案。`--of <观察> --hyp new:<解释>` 把一支竞争解释和检验它的实验一次写完 | ✅ M1 |
 | `cairn verdict <实验> <判决> [选项]` | 给未定案实验定判决（已定案不可改写；支持 `--evidence-append`） | ✅ M1 |
-| `cairn edit <id> [选项]` | 编辑标题/别名/状态/类型/条件/证据（不改已定案 verdict）；`--hyp`/`--dir` 事后补挂，`--hyp-remove`/`--dir-remove` 摘除；`--poison-by`/`--poison-reason` 标测量不可信，`--poison-clear` 去掉 | ✅ |
+| `cairn edit <id> [选项]` | 编辑标题/别名/状态/类型/条件/证据（不改已定案 verdict）；`--hyp`/`--dir` 事后补挂，`--hyp-remove`/`--dir-remove` 摘除；`--poison-by`/`--poison-reason` 标测量不可信，`--poison-scope` 划定坏测量落在哪，`--poison-clear` 去掉 | ✅ |
 | `cairn dir / hyp / blk / fnd "<标题>"` | 建方向 / 假设 / 卡点 / 结论。`hyp --of <观察>` 声明这条假设在解释哪个实验或方向 | ✅ M1 |
 | `cairn resolve <卡点> --by <节点>` | 标记卡点已解，列出可重开的实验/方向 | ✅ M1 |
 | `cairn why <节点>` | 证据链：判决从哪来、靠什么前提、挡在哪 | ✅ M1 |
@@ -386,10 +386,11 @@ cairn-tree 的结论不进树。实验节点的「跨边关系」里写一行「
 
 ```bash
 cairn fnd "评测脚本把非法输出算成错误" --id fnd-bad-metric --evidence runs://script
-cairn edit exp-seed --poison-by fnd-bad-metric --poison-reason "脚本把合法样本算进了分母"
+cairn edit exp-seed --poison-by fnd-bad-metric --poison-reason "脚本把合法样本算进了分母" \
+  --poison-scope "只在 remoto32d 的原始提示"
 ```
 
-`--poison-by` 必须指向结论，`--poison-reason` 写为什么这次测量不算。缺一不可。`--poison-clear` 去掉标记，不改判决。干净的实验不写这三个字段。
+`--poison-by` 必须指向结论，`--poison-reason` 写为什么这次测量不算。缺一不可。`--poison-scope` 另写坏测量落在哪一段，这不是结果的 `scope`：没写不等于坏测量到处都算数，写了也不把 exit 4 变回 3。`--poison-scope ""` 只去掉这句。`--poison-clear` 去掉标记，连这句一起去掉，不改判决。干净的实验不写这些字段。
 
 假设状态不计这些实验。一条坏测量不能把假设判死，也不能把它判成成立。若一条结论只由测量不可信的实验产出，依赖它的节点同样可重开。还有一条干净实验产出同一结论时，不传染。`--from` 是一次新测量，不继承。
 
@@ -421,7 +422,7 @@ cairn edit exp-seed --poison-by fnd-bad-metric --poison-reason "脚本把合法�
 |---|---|---|---|
 | `direction` 方向 | 一条进攻路线 / 研究方向 | `goal` `needs` `hits` `assumes` | active / paused / dead / done（手填） |
 | `hypothesis` 假设 | 一条可证伪的断言 | `direction` | **派生**：open / supported / refuted / mixed |
-| `experiment` 实验 | 一次具体尝试 | `hypothesis` `direction` `from` `against` `inspiredBy` `replicates` `uses` `runs` `method` `exitCriteria` `scope` `conditions` `result` `verdict` `final` `hits` `yields` `assumes` `evidence` `commit` `reopen`；不可信时才写 `evidenceStatus: poisoned` `poisonedBy` `poisonReason` | 见“判决” |
+| `experiment` 实验 | 一次具体尝试 | `hypothesis` `direction` `from` `against` `inspiredBy` `replicates` `uses` `runs` `method` `exitCriteria` `scope` `conditions` `result` `verdict` `final` `hits` `yields` `assumes` `evidence` `commit` `reopen`；不可信时才写 `evidenceStatus: poisoned` `poisonedBy` `poisonReason` `poisonScope` | 见“判决” |
 | `blocker` 卡点 | 规范化的障碍（同一堵墙只有一个） | `type` `status` `resolvedBy` | open / resolved |
 | `finding` 结论 | 已立住的一条知识 | `confidence` `scope` `conditions` `supersedes` `assumes` `evidence` `gathers` `objects` | 被 `supersedes` 指向即“已作废” |
 

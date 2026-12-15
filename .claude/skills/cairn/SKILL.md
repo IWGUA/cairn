@@ -78,6 +78,8 @@ cairn log "<标题>" --verdict refute --final --conditions runner=small --eviden
 cairn log "<实验>" --of <观察> --hyp "new:<解释>" --verdict refute --final --conditions runner=small --evidence runs://...
 # 测量不可信：不改判决。check 从 exit 3 变 4。--from 的新实验不继承。
 cairn edit <实验> --poison-by <结论> --poison-reason "<为什么这次测量不算>"
+# 测量范围不是结果的适用范围。--poison-scope 只划定坏测量落在哪一段，不缩小「测量不可信」，也不改 check 的退出码。没写不等于坏测量到处都算数。
+cairn edit <实验> --poison-scope "<坏测量落在哪一段>"
 # 对照不是接续。--against 只记比的是哪次，不改 check 的退出码。
 cairn log "<这次>" --against <对照实验> --verdict support --final --conditions k=128 --evidence runs://...
 # 来源不是接续。--inspired-by 只记看见谁才做的，不改 check 的退出码。看见一条死路再做另一次，死路仍是 exit 3。
@@ -146,6 +148,7 @@ cairn-tree --direction <方向> --out <目录>         # 单方向全量导出�
 - 实验的 `artifacts`（产出了哪些文件）也不是边。实验正文里写一节「产物」，一行一条 `产物 指针`。
 - 实验的 `exitCriteria`（什么情况算做完）不是边，也不是判决。实验正文里有才写一行「收尾」。
 - 实验的 `scope`（结果在哪一段成立）不是边，也不是判决。实验正文里有才写一行「范围」。结论的 `scope` 不进树。没写不等于到处成立。
+- 实验的 `poisonScope`（坏测量落在哪一段）不是边，也不是结果的 `scope`。测量不可信那一行下面，有才写一行「测量范围」。没写不等于坏测量到处都算数，写了也不改 check 的退出码。
 
 ## 4. 不要做什么
 

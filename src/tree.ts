@@ -160,6 +160,8 @@ export interface ExperimentNode extends NodeBase {
   evidenceStatus: "clean" | "poisoned";
   poisonedBy: string[];
   poisonReason: string;
+  /** 坏测量落在哪一段。不是结果的适用范围。空串表示没写。 */
+  poisonScope: string;
 }
 
 export interface BlockerNode extends NodeBase {
@@ -259,6 +261,8 @@ function treeArtifacts(value: unknown, id: string): TreeArtifact[] {
 export interface TreePoisonHit {
   id: string;
   reason: string;
+  /** 坏测量落在哪一段。不写表示没记，也不缩小这次不可信。 */
+  poisonScope?: string;
   via: string[];
 }
 
@@ -506,6 +510,7 @@ const KIND_NODE_KEYS: Record<Kind, string[]> = {
     "evidenceStatus",
     "poisonedBy",
     "poisonReason",
+    "poisonScope",
   ],
   blocker: ["type", "status", "resolvedBy", "resolved_by", "resolved-by", "conditions"],
   finding: ["confidence", "scope", "conditions", "supersedes", "assumes", "evidence", "gathers", "objects"],
@@ -618,6 +623,7 @@ function parseTreeNodeFile(text: string, file: string): AnyNode {
         evidenceStatus: evidenceStatusRaw,
         poisonedBy: yamlAsArray(data.poisonedBy),
         poisonReason: yamlAsString(data.poisonReason).trim(),
+        poisonScope: yamlAsString(data.poisonScope).trim(),
       };
     }
     case "blocker": {
@@ -810,7 +816,8 @@ export class LocalTreeGraph implements TreeGraph {
 
   private poisonOf(node: AnyNode, stack: Set<string>): TreePoisonHit | null {
     if (node.kind === "experiment" && node.evidenceStatus === "poisoned") {
-      return { id: node.id, reason: node.poisonReason, via: [] };
+      const poisonScope = node.poisonScope.trim();
+      return { id: node.id, reason: node.poisonReason, ...(poisonScope ? { poisonScope } : {}), via: [] };
     }
     if (node.kind === "finding") {
       const yielders = this.yieldedBy(node.id).sort((left, right) => left.id.localeCompare(right.id));
@@ -2116,6 +2123,7 @@ function experimentBody(ctx: RenderCtx, entry: TreeEntry, experiment: Experiment
         ? ""
         : `（来自 ${poison.id}${poison.via.length > 0 ? `，经 ${poison.via.join(" → ")}` : ""}）`;
     lines.push(`- 测量不可信${via}: ${poison.reason || "(未写原因)"}。判决仍保留。`);
+    if (poison.poisonScope) lines.push(`- 测量范围: ${poison.poisonScope}`);
   }
   lines.push("", "## 产出结论/前提", "");
   const produced = [
