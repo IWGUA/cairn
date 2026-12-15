@@ -1793,6 +1793,15 @@ function bodyOf(node: AnyNode | null): string {
 }
 
 /**
+ * 正文「## References」：每行一个已有证据指针（与 frontmatter `sources` 同序）。
+ * 没有指针就不写这一节。不编「已知 / 新」，也不把指针拷进 sources 以外的新字段。
+ */
+function referenceLines(sources: readonly string[]): string[] {
+  if (sources.length === 0) return [];
+  return ["", "## References", "", ...sources.map((source) => source)];
+}
+
+/**
  * 实验 frontmatter 里的 beads 任务 id。
  * `bead` 不是 cairn 已知字段，解析时留在 extra 里；只认 `bd-…` 形式的标量。
  * 不读 .beads/，也不调用 bd。
@@ -1821,10 +1830,7 @@ function experimentBody(ctx: RenderCtx, entry: TreeEntry, experiment: Experiment
     ...relationLines(ctx, "前提", experiment.assumes),
   ];
   lines.push(...(produced.length > 0 ? produced : ["- （无）"]));
-  if (entry.sources.length > 0) {
-    lines.push("", "## 证据", "");
-    for (const source of entry.sources) lines.push(`- ${source}`);
-  }
+  lines.push(...referenceLines(entry.sources));
   lines.push("", "## 跨边关系", "");
   const cross = [
     ...relationLines(ctx, "direction", experiment.direction),

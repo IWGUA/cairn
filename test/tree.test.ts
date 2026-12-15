@@ -450,6 +450,39 @@ describe("tree: 输出文件", () => {
     }
   });
 
+  test("实验笔记有证据指针才写 ## References，每行一个；没有就不写这一节", () => {
+    const { fixture, byCairn } = exportFixture();
+    try {
+      const section = (text: string): string[] | null => {
+        const lines = text.split("\n");
+        const start = lines.indexOf("## References");
+        if (start < 0) return null;
+        const body: string[] = [];
+        for (const line of lines.slice(start + 1)) {
+          if (line.startsWith("## ")) break;
+          if (line.trim() !== "") body.push(line);
+        }
+        return body;
+      };
+
+      const withEvidence = byCairn.get("exp-hyp-supported")!.text;
+      expect(section(withEvidence)).toEqual(["runs://supported.json"]);
+      expect(withEvidence).toContain("sources:\n  - runs://supported.json");
+      expect(withEvidence).not.toMatch(/已知|新文献|新资料/);
+      expect(frontmatterField(withEvidence, "references")).toBeNull();
+
+      const withCommit = byCairn.get("exp-refuted-early")!.text;
+      expect(section(withCommit)).toEqual(["runs://early.json"]);
+
+      const without = byCairn.get("exp-open-main")!.text;
+      expect(section(without)).toBeNull();
+      expect(without).not.toContain("## References");
+      expect(without).toContain("sources: []");
+    } finally {
+      fixture.cleanup();
+    }
+  });
+
   test("实验有 bead 字段才在正文写对应任务；没有就不加，也不写进 evidence", () => {
     const fixture = buildFixture();
     try {
