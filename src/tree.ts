@@ -1212,6 +1212,15 @@ export interface TreeFilterCounts {
   hypotheses: number;
   experiments: number;
   blockers: number;
+  /** 结论（finding）从不进树：恒为图内结论总数（设计排除，不是导出丢失）。 */
+  findings: number;
+}
+
+/** 本次导出的实验构成（仅进度视图有 recentFinished 拆分；全量视图 recentFinished 为 0）。 */
+export interface TreeExportedExperiments {
+  total: number;
+  unfinished: number;
+  recentFinished: number;
 }
 
 export interface TreePlan {
@@ -1222,8 +1231,9 @@ export interface TreePlan {
   selection: TreeSelection;
   /** 图里所有带 `plan: true` 标记的开发计划方向（不论本次是否被选中）。 */
   planDirections: TreePlanDirection[];
-  /** 进度视图下被过滤掉、未进入本计划的真实节点数；全量视图全为 0。 */
+  /** 进度视图下被过滤掉、未进入本计划的真实节点数；全量视图前四项为 0，findings 为结论总数（不进树）。 */
   filtered: TreeFilterCounts;
+  exportedExperiments: TreeExportedExperiments;
   unowned: { projectCreated: boolean; experiments: number; hypotheses: number; blockers: number };
   orphans: {
     experimentsWithoutDirection: number;
@@ -1718,8 +1728,18 @@ export function buildTreePlan(
         hypotheses: graph.hypotheses().length - includedKind("hypothesis"),
         experiments: graph.experiments().length - includedKind("experiment"),
         blockers: graph.blockers().length - includedKind("blocker"),
+        findings: graph.findings().length,
       }
-    : { directions: 0, hypotheses: 0, experiments: 0, blockers: 0 };
+    : { directions: 0, hypotheses: 0, experiments: 0, blockers: 0, findings: graph.findings().length };
+
+  const exportedExperimentEntries = ordered.filter((entry) => !entry.synthetic && entry.node?.kind === "experiment");
+  const exportedExperiments: TreeExportedExperiments = {
+    total: exportedExperimentEntries.length,
+    unfinished: exportedExperimentEntries.filter((entry) => currentExperiment(entry.node as ExperimentNode)).length,
+    recentFinished: progressOnly
+      ? exportedExperimentEntries.filter((entry) => recentFinishedIds.has(entry.node!.id)).length
+      : 0,
+  };
 
   return {
     entries: ordered,
@@ -1728,6 +1748,7 @@ export function buildTreePlan(
     selection,
     planDirections: planDirections.map(({ id, title }) => ({ id, title })),
     filtered,
+    exportedExperiments,
     unowned: {
       projectCreated: needUnowned,
       experiments: unownedExperiments,
@@ -2004,8 +2025,9 @@ export interface TreeSummary {
   scope: TreeScope;
   selection: TreeSelection;
   planDirections: TreePlanDirection[];
-  /** 进度视图下未进入本次导出的节点计数（全量视图全为 0）。 */
+  /** 进度视图下未进入本次导出的节点计数（全量视图前四项为 0；findings 为结论总数，不进树）。 */
   filtered: TreeFilterCounts;
+  exportedExperiments: TreeExportedExperiments;
   projects: TreeProjectSummary[];
   totals: {
     files: number;
@@ -2014,6 +2036,7 @@ export interface TreeSummary {
     hypotheses: number;
     experiments: number;
     blockers: number;
+    findings: number;
     constraints: number;
     methods: number;
     objectives: number;
@@ -2331,6 +2354,7 @@ export function exportTree(graph: TreeGraph, options: ExportOptions): TreeSummar
     selection: plan.selection,
     planDirections: plan.planDirections,
     filtered: plan.filtered,
+    exportedExperiments: plan.exportedExperiments,
     projects: plan.projects,
     totals: {
       files: plan.entries.length,
@@ -2339,6 +2363,7 @@ export function exportTree(graph: TreeGraph, options: ExportOptions): TreeSummar
       hypotheses: realCount("hypothesis"),
       experiments: realCount("experiment"),
       blockers: realCount("blocker"),
+      findings: plan.filtered.findings,
       constraints: plan.entries.filter((e) => e.thesisType === "constraint").length,
       methods: plan.entries.filter((e) => e.thesisType === "method").length,
       objectives: plan.entries.filter((e) => e.thesisType === "objective").length,

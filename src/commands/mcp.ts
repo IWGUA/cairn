@@ -33,7 +33,7 @@ const ROOT_PROPERTY = {
 const BEAD_PROPERTY = {
   type: "string",
   description:
-    "Optional beads issue id: bd- plus letters and digits, dots allowed (bd-a1b2, bd-a3f8.1). Stored on the experiment frontmatter only. Does not call bd, read .beads/, or write evidence.",
+    "Optional beads issue id: starts with a letter or digit, then letters, digits, dots, underscores, hyphens (bd-a1b2, bd-a3f8.1, or repo-prefixed like new_muse_1_3-bmk). Stored on the experiment frontmatter only. Does not call bd, read .beads/, or write evidence.",
 };
 
 const TOOLS: ToolDefinition[] = [

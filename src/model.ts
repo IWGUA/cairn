@@ -130,7 +130,7 @@ export interface ExperimentNode extends NodeBase {
   commit: string;
   /** 人写的重开条件；空串表示没有。不参与 check 退出码。 */
   reopen: string;
-  /** beads issue id（`bd-…`）。空串表示未记。不调用 bd，也不算 evidence。 */
+  /** beads issue id（`bd-…` 或仓库前缀式）。空串表示未记。不调用 bd，也不算 evidence。 */
   bead: string;
 }
 
@@ -173,15 +173,19 @@ export const RELATIONS_END = "<!-- /cairn:relations -->";
 
 export const ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
-/** beads issue id：`bd-` 加字母数字，点只作分段（bd-a1b2、bd-a3f8.1）。 */
-export const BEAD_ID_RE = /^bd-[A-Za-z0-9]+(?:\.[A-Za-z0-9]+)*$/;
+/**
+ * beads issue id：通用 id 字符集（字母/数字开头，其后可含字母、数字、点、下划线、连字符）。
+ * 兼容 `bd-` 式（bd-a1b2、bd-a3f8.1）与仓库前缀式（如 new_muse_1_3-bmk）；
+ * beads 以仓名为 id 前缀的仓同样可记，不再被拒收。
+ */
+export const BEAD_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
-/** 合法返回 null。空串与其它形式都拒绝。不访问 bd。 */
+/** 合法返回 null。空串与含空白/斜杠等非法字符的形式拒绝。不访问 bd。 */
 export function beadIdError(value: string): string | null {
   const id = value.trim();
   if (!id) return "bead id 不能为空";
   if (!BEAD_ID_RE.test(id)) {
-    return `bead id "${id}" 必须是 bd- 加字母数字（可含点），例如 bd-a1b2、bd-a3f8.1`;
+    return `bead id "${id}" 不合法：须以字母或数字开头，只含字母、数字、点、下划线、连字符，例如 bd-a1b2、bd-a3f8.1、new_muse_1_3-bmk`;
   }
   return null;
 }

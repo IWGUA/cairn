@@ -17,6 +17,7 @@ import type { Ctx } from "./commands/context.ts";
 import { CairnError, errorMessage } from "./errors.ts";
 import { Session } from "./session.ts";
 import { DATA_DIR, Store } from "./store.ts";
+import { maybeRefreshTreeAfterWrite } from "./tree-refresh.ts";
 import { setColorEnabled } from "./ui.ts";
 import { VERSION } from "./version.ts";
 
@@ -69,8 +70,13 @@ const FLAG_HELP: Record<string, string> = {
   method: "实验方法",
   result: "实验结果 / 不确定原因",
   commit: "提交号（也算一条证据）",
-  bead: "beads issue id（bd- 加字母数字，可含点；只记录，不调用 bd）",
-  "bead-bad": "ls 只列 bead 非空且不是 bd- 加字母数字和点的实验（不改节点，不调用 bd）",
+  bead: "beads issue id（字母/数字开头，只含字母、数字、点、下划线、连字符，如 bd-a1b2 或仓库前缀式 new_muse_1_3-bmk；只记录，不调用 bd）",
+  "bead-bad": "ls 只列 bead 非空且不符合上述字符集的实验（不改节点，不调用 bd）",
+  "hyp-remove": "edit 摘除假设引用（可重复）",
+  "dir-remove": "edit 摘除方向引用（可重复）",
+  "condition-changed": "ls 只列实验中记录条件与 config 默认任一轴不一致者（与 stats 的 conditionChanged 同口径）",
+  "min-blocked": "frontier 只显示挡住实验数 ≥ N 的未解卡点（默认 0 = 全部；挡住 0 组在文本中折叠一行）",
+  since: "frontier 只显示创建日期 ≥ 该日期（YYYY-MM-DD）的未解卡点",
   "date-bad": "ls 只列 date 不是合法公历日的节点（空日期不列，不改节点）",
   date: "日期 YYYY-MM-DD（默认今天）",
   id: "指定可读 id",
@@ -169,11 +175,15 @@ const COMMANDS: Record<string, CommandSpec> = {
     },
   },
   edit: {
-    summary: "编辑节点（不改已定案 verdict）；可追加 evidence",
-    usage: 'cairn edit <id> [--title …] [--bead bd-…] [--alias +a/−a …] [--status …] [--type …] [--conditions-append …]',
+    summary: "编辑节点（不改已定案 verdict）；可追加 evidence，可用 --hyp/--dir 事后补挂",
+    usage: 'cairn edit <id> [--title …] [--bead …] [--hyp …] [--dir …] [--alias +a/−a …] [--status …] [--type …] [--conditions-append …]',
     flags: {
       title: "value",
       bead: "value",
+      hyp: "value",
+      "hyp-remove": "value",
+      dir: "value",
+      "dir-remove": "value",
       alias: "value",
       body: "value",
       goal: "value",
@@ -251,9 +261,9 @@ const COMMANDS: Record<string, CommandSpec> = {
     flags: {},
   },
   frontier: {
-    summary: "当前前沿：立着的卡点、进行中、可重开、前提失效",
-    usage: "cairn frontier [--conditions ios=26.0]",
-    flags: { conditions: "value" },
+    summary: "当前前沿：立着的卡点、进行中、可重开、前提失效（--conditions：节点记录了该轴且值不一致时排除，未记录该轴不排除）",
+    usage: "cairn frontier [--conditions ios=26.0] [--min-blocked N] [--since YYYY-MM-DD]",
+    flags: { conditions: "value", "min-blocked": "value", since: "value" },
   },
   path: {
     summary: "起点到该节点的路线",
@@ -263,7 +273,7 @@ const COMMANDS: Record<string, CommandSpec> = {
   ls: {
     summary: "列表",
     usage:
-      "cairn ls [--kind …] [--verdict …] [--status …] [--direction …] [--bead bd-…] [--bead-bad] [--date-bad] [--sort date|id|title] [--limit N]",
+      "cairn ls [--kind …] [--verdict …] [--status …] [--direction …] [--bead …] [--bead-bad] [--condition-changed] [--date-bad] [--sort date|id|title] [--limit N]",
     flags: {
       kind: "value",
       verdict: "value",
@@ -271,6 +281,7 @@ const COMMANDS: Record<string, CommandSpec> = {
       direction: "value",
       bead: "value",
       "bead-bad": "bool",
+      "condition-changed": "bool",
       "date-bad": "bool",
       sort: "value",
       limit: "value",
@@ -283,12 +294,12 @@ const COMMANDS: Record<string, CommandSpec> = {
     flags: {},
   },
   doctor: {
-    summary: "健康检查：悬空引用、缺失证据、疑似重复；bad-date（日期不是合法公历日）与 bead-format（bead 不是 bd- 加字母数字和点）只报 warning，不自动改节点",
+    summary: "健康检查：悬空引用、缺失证据、疑似重复；bad-date（日期不是合法公历日）与 bead-format（bead 不符合 id 字符集）只报 warning，不自动改节点；证据在本项目根缺失但在已注册根存在时报 evidence-relocated（唯一候选，warning）或 evidence-ambiguous（多根同名，error）",
     usage: "cairn doctor [--fix-hints]",
     flags: { "fix-hints": "bool" },
   },
   config: {
-    summary: "读取 / 修改 .cairn/config.json（evidenceRoots、conditions、name）",
+    summary: "读取 / 修改 .cairn/config.json（evidenceRoots、conditions、name、treeAutoRefresh、treeRefreshCommand）",
     usage: "cairn config get [键] | cairn config set <键> <值>",
     flags: {},
   },
@@ -481,48 +492,73 @@ export async function main(argv: readonly string[], io: IO = defaultIO): Promise
     const session = new Session(root);
     const ctx: Ctx = { session, args, json, out: io.out, ...(stdinText !== undefined ? { stdinText } : {}) };
 
+    let code: number;
     switch (commandName) {
       case "check":
-        return cmdCheck(ctx);
+        code = cmdCheck(ctx);
+        break;
       case "log":
-        return cmdLog(ctx);
+        code = cmdLog(ctx);
+        break;
       case "verdict":
-        return cmdVerdict(ctx);
+        code = cmdVerdict(ctx);
+        break;
       case "edit":
-        return cmdEdit(ctx);
+        code = cmdEdit(ctx);
+        break;
       case "dir":
-        return cmdCreate(ctx, "direction");
+        code = cmdCreate(ctx, "direction");
+        break;
       case "hyp":
-        return cmdCreate(ctx, "hypothesis");
+        code = cmdCreate(ctx, "hypothesis");
+        break;
       case "blk":
-        return cmdCreate(ctx, "blocker");
+        code = cmdCreate(ctx, "blocker");
+        break;
       case "fnd":
-        return cmdCreate(ctx, "finding");
+        code = cmdCreate(ctx, "finding");
+        break;
       case "resolve":
-        return cmdResolve(ctx);
+        code = cmdResolve(ctx);
+        break;
       case "why":
-        return cmdWhy(ctx);
+        code = cmdWhy(ctx);
+        break;
       case "frontier":
-        return cmdFrontier(ctx);
+        code = cmdFrontier(ctx);
+        break;
       case "path":
-        return cmdPath(ctx);
+        code = cmdPath(ctx);
+        break;
       case "ls":
-        return cmdLs(ctx);
+        code = cmdLs(ctx);
+        break;
       case "stats":
-        return cmdStats(ctx);
+        code = cmdStats(ctx);
+        break;
       case "doctor":
-        return cmdDoctor(ctx);
+        code = cmdDoctor(ctx);
+        break;
       case "config":
-        return cmdConfig(ctx);
+        code = cmdConfig(ctx);
+        break;
       case "render":
-        return cmdRender(ctx);
+        code = cmdRender(ctx);
+        break;
       case "brief":
-        return cmdBrief(ctx);
+        code = cmdBrief(ctx);
+        break;
       case "import":
-        return cmdImport(ctx);
+        code = cmdImport(ctx);
+        break;
       default:
         throw new CairnError("unknown-command", `未知命令: ${commandName}`);
     }
+    // 写命令成功后按 config opt-in 刷新 cairn-tree（失败只 warn，不改退出码）。
+    if (code === 0) {
+      maybeRefreshTreeAfterWrite(commandName, root, ctx.session.store.config, io, json);
+    }
+    return code;
   } catch (error) {
     return reportError(error, json, io);
   }

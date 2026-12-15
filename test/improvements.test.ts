@@ -357,7 +357,7 @@ describe("改进 B3–B8", () => {
       }
       const hints = await runInProcess(["--root", project.root, "doctor", "--fix-hints"]);
       expect(hints.out).toContain("fix: git -C");
-      expect(hints.out).toContain("fix: cairn config set evidenceRoots.memory");
+      expect(hints.out).toContain("fix（已聚合");
       expect(hints.out).toContain("fix: cairn edit exp-health --method");
       expect(hints.out).toContain('fix: cairn log "<实验标题>" --hyp hyp-orphan --verdict open');
       expect(doctorJson.health.currentBlockingErrors).toBe(doctorJson.errors.length);
@@ -471,7 +471,7 @@ describe("改进 B3–B8", () => {
     }
   });
 
-  test("finding 的 evidence-missing 建议改路径并保留其余指针", () => {
+  test("finding 的 evidence-missing 建议追加正确路径（不删既有清单）", () => {
     const project = tempDir("cairn-missing-fnd-");
     try {
       mkdirSync(join(project.root, "docs"), { recursive: true });
@@ -487,16 +487,16 @@ describe("改进 B3–B8", () => {
       expect(missing).toHaveLength(1);
       expect(missing[0]?.details?.evidence).toBe("docs/gone.md");
       expect(missing[0]?.details?.suggestedCommand).toBe(
-        "cairn edit 'fnd-missing-ev' --evidence '<核对或修正后的路径>' --evidence 'docs/keep me.md'",
+        "cairn edit 'fnd-missing-ev' --evidence-append '<核对后的路径>'",
       );
     } finally {
       project.cleanup();
     }
   });
 
-  test("doctor --fix-hints 对项目内缺失路径给出可执行的 edit 建议", async () => {
+  test("doctor --fix-hints 对项目内缺失路径给出可执行的追加建议", async () => {
     const project = tempDir("cairn-missing-ev-");
-    const placeholder = "<核对或修正后的路径>";
+    const placeholder = "<核对后的路径>";
     try {
       const created = await runInProcess(["--root", project.root, "init", "--name", "missing-ev"]);
       expect(created.code, created.err).toBe(0);
@@ -532,7 +532,7 @@ describe("改进 B3–B8", () => {
       expect(missing?.reason).toBe("target-missing");
       const command = missing?.suggestedCommand ?? "";
       expect(command).toBe(
-        `cairn edit 'exp-missing-ev' --evidence '${placeholder}' --evidence 'docs/keep me.md' --evidence 'memory:sample.md'`,
+        `cairn edit 'exp-missing-ev' --evidence-append '${placeholder}'`,
       );
       expect(command).not.toContain("commit:");
       expect(command).not.toContain("0123456789abcdef");
@@ -544,12 +544,12 @@ describe("改进 B3–B8", () => {
 
       const plain = await runInProcess(["--root", project.root, "doctor"]);
       expect(plain.out).toContain("docs/gone.md");
-      expect(plain.out).toContain("指针名不改，只核对目标。");
+      expect(plain.out).toContain("用 --evidence-append 追加正确路径");
       const missingJson = JSON.parse(doctor.out) as {
         evidenceIssues: Array<{ evidence: string; message: string; suggestedCommand: string | null }>;
       };
       const missingMessage = missingJson.evidenceIssues.find((item) => item.evidence === "docs/gone.md");
-      expect(missingMessage?.message).toContain("指针名不改，只核对目标。");
+      expect(missingMessage?.message).toContain("用 --evidence-append 追加正确路径");
       expect(missingMessage?.suggestedCommand).toBe(command);
 
       const corrected = "docs/back.md";
@@ -563,14 +563,15 @@ describe("改进 B3–B8", () => {
       expect(text).toContain("docs/back.md");
       expect(text).toContain("docs/keep me.md");
       expect(text).toContain("memory:sample.md");
-      expect(text).not.toContain("docs/gone.md");
+      // --evidence-append 只追加：坏指针仍在（删旧指针须 --force 整体替换），其余证据不丢。
+      expect(text).toContain("docs/gone.md");
       expect(text).toContain("0123456789abcdef");
 
       const again = await runInProcess(["--root", project.root, "doctor", "--json"]);
       const againJson = JSON.parse(again.out) as {
         evidenceIssues: Array<{ evidence: string; code: string; suggestedCommand: string | null }>;
       };
-      expect(againJson.evidenceIssues.some((item) => item.evidence === "docs/gone.md")).toBe(false);
+      expect(againJson.evidenceIssues.some((item) => item.evidence === "docs/gone.md")).toBe(true);
       expect(againJson.evidenceIssues.some((item) => item.evidence === "docs/back.md")).toBe(false);
       expect(againJson.evidenceIssues.find((item) => item.evidence === "memory:sample.md")?.suggestedCommand).toBe(
         "cairn config set evidenceRoots.memory <path-to-memory-root>",

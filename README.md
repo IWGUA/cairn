@@ -57,7 +57,7 @@ cairn log "缓存键加盐实验" --verdict refute --final --bead bd-a1b2 \
 bd close bd-a1b2            # 或保留为后续任务
 ```
 
-两者数据目录互不重叠：`.beads/` 与 `.cairn/` 可以并存在同一个仓库里。`cairn log` / `cairn verdict` / `cairn edit` 的 `--bead` 只接受 `bd-` 加字母数字和点（如 `bd-a1b2`、`bd-a3f8.1`），记在实验 frontmatter 的 `bead` 上。cairn 不调用 `bd`，也不把 id 写进 evidence。
+两者数据目录互不重叠：`.beads/` 与 `.cairn/` 可以并存在同一个仓库里。`cairn log` / `cairn verdict` / `cairn edit` 的 `--bead` 接受通用 id 字符集（字母/数字开头，其后可含字母、数字、点、下划线、连字符），如 `bd-a1b2`、`bd-a3f8.1`，也接受 beads 以仓名为前缀的真实 id（如 `new_muse_1_3-bmk`），记在实验 frontmatter 的 `bead` 上。cairn 不调用 `bd`，也不把 id 写进 evidence。
 
 ### 也和 planning-with-files 一起用
 
@@ -157,16 +157,16 @@ cairn frontier                            # ♻ 原实验变为可重试
 | `cairn check <关键词…>` | 开工前查重；定案否定 → exit 3，只有可重开的否定 → exit 4 | ✅ M1 |
 | `cairn log "<标题>" [选项]` | 记一次实验，可一步到定案 | ✅ M1 |
 | `cairn verdict <实验> <判决> [选项]` | 给未定案实验定判决（已定案不可改写；支持 `--evidence-append`） | ✅ M1 |
-| `cairn edit <id> [选项]` | 编辑标题/别名/状态/类型/条件/证据（不改已定案 verdict） | ✅ |
+| `cairn edit <id> [选项]` | 编辑标题/别名/状态/类型/条件/证据（不改已定案 verdict）；`--hyp`/`--dir` 事后补挂，`--hyp-remove`/`--dir-remove` 摘除 | ✅ |
 | `cairn dir / hyp / blk / fnd "<标题>"` | 建方向 / 假设 / 卡点 / 结论 | ✅ M1 |
 | `cairn resolve <卡点> --by <节点>` | 标记卡点已解，列出可重开的实验/方向 | ✅ M1 |
 | `cairn why <节点>` | 证据链：判决从哪来、靠什么前提、挡在哪 | ✅ M1 |
-| `cairn frontier` | 立着的卡点（按挡住数量）+ 进行中 + 可重开 + 前提失效 | ✅ M1 |
+| `cairn frontier [--conditions …] [--min-blocked N] [--since YYYY-MM-DD]` | 立着的卡点（按挡住数量，0 组折叠）+ 进行中 + 可重开 + 前提失效 | ✅ M1 |
 | `cairn path <节点>` | 起点到该节点的路线 | ✅ M1 |
 | `cairn ls` | 列表（按类型 / 判决 / 状态 / 方向 / bead id 过滤） | ✅ M1 |
 | `cairn stats` | 统计、已判读覆盖率、疑似重复实验 | ✅ M2 |
-| `cairn doctor [--fix-hints]` | 健康检查：悬空引用、缺失证据、未映射 namespace、疑似重复；`--fix-hints` 只打印修复命令，不改写 `.cairn`。项目内相对路径缺失时建议 `cairn edit <id> --evidence …`，保留其余指针，占位符处核对或改正路径。`commit:sha` 不在仓库时建议 `git -C <repo> log -1 <sha>`，不自动 fetch | ✅ M2 |
-| `cairn config get/set` | 读取 / 修改 `config.json`（`evidenceRoots`、`conditions`、`name`），原子写、`~` 展开 | ✅ |
+| `cairn doctor [--fix-hints]` | 健康检查：悬空引用、缺失证据、未映射 namespace、疑似重复；证据只在已注册根能找到时报 `evidence-relocated`（唯一候选，warning）或 `evidence-ambiguous`（多根同名，error）；`--fix-hints` 只打印修复命令，不改写 `.cairn`，同 namespace 的 `config set` 聚合为一条并附预检。确无候选时建议 `cairn edit <id> --evidence-append …` 追加（不删既有证据）。`commit:sha` 不在仓库时建议 `git -C <repo> log -1 <sha>`，不自动 fetch | ✅ M2 |
+| `cairn config get/set` | 读取 / 修改 `config.json`（`evidenceRoots`、`conditions`、`name`、`treeAutoRefresh`、`treeRefreshCommand`），原子写、`~` 展开 | ✅ |
 | `cairn render [--direction D \| --blocker B] [--out file.md]` | 导出 Mermaid 子图；`--out` 写成 GUI 可直接渲染的 Markdown | ✅ M2 |
 | `cairn import <file.jsonl\|->… [--dry-run]` | 从 JSONL 回填为未判读实验；`-` 表示标准输入，可与文件混用；已有 id 跳过，坏行记错不中断 | ✅ M2 |
 | `cairn brief` | 给新会话 / agent 的 ~1KB 前沿摘要 | ✅ M3 |
@@ -175,6 +175,32 @@ cairn frontier                            # ♻ 原实验变为可重试
 所有命令支持 `--json`；`--root <项目根>` 可以放在命令前后。
 
 每个项目只读自己根目录下的 `.cairn/`。未给 `--root` 时：当前目录有 `.cairn/config.json` 就用它；否则只在 Git 仓库内向上找到最近一层含 `.git` 的目录为止。没有 `.git` 时不离开当前目录，非 Git 项目在子目录里必须带 `--root`。也不会去读祖先项目或 `$HOME` 上的 `.cairn/`。Git 仓库里若上级已有库，子目录里的 `cairn init` 会拒绝，除非 `--force`。没有 `.git` 时，子目录 `init` 不会把祖先目录的 `.cairn/` 当成当前项目。`config.roots` 不再并入其他目录；残留这个键时 `doctor` 以 exit 1 报错，删掉 `roots` 键即可。证据指针仍可按 `evidenceRoots` 检查项目外的文件是否存在，但那些文件的内容不会读进图。
+
+### 写后自动刷新树（treeAutoRefresh）
+
+`cairn` 的写命令（`log`/`edit`/`verdict`/`dir`/`hyp`/`blk`/`fnd`/`resolve`/`import`）成功后，可选地自动刷新 `cairn-tree` 默认导出，让 Obsidian 研究树永不滞后。默认关闭，项目在 `.cairn/config.json` 里 opt-in：
+
+```json
+{ "treeAutoRefresh": true, "treeRefreshCommand": "bun scripts/cairn_tree_refresh.ts" }
+```
+
+- 导出走与裸跑 `cairn-tree` 默认视图完全相同的代码路径（同 `--root`、进度视图）；
+- `treeRefreshCommand` 在项目根以 shell 执行，注入 `CAIRN_TREE_REFRESHING=1` 防递归（刷新脚本内部再调 cairn 也不二次触发）；
+- 环境变量 `CAIRN_NO_TREE_REFRESH=1` 临时关闭；
+- 刷新失败只向 stderr 打一行 warning，不改原命令的退出码；`--json` 时附属命令的 stdout 不转发，避免污染结构化输出。
+
+也可用 `cairn config set treeAutoRefresh true` / `cairn config set treeRefreshCommand <命令>` 修改。
+
+### 证据跨根定位
+
+裸相对路径证据只在本项目根下解析；未命中时，`doctor` 会在已注册的 `evidenceRoots` 里按同相对路径查找：
+
+- 唯一候选 → `evidence-relocated`（warning）：报告候选根与绝对路径，给出可直接执行的改写命令（把这条坏指针换成 `<ns>:<相对路径>`，其余证据原样保留）；
+- 多根同名 → `evidence-ambiguous`（error）：列出全部候选，不静默任选一根（跨分支同名文件内容可能已分叉）；
+- 指针写成 `<根名>/…` 斜杠形态且未命中时，消息会提示「可能想写 `<根名>:…`」冒号写法；
+- 绝对路径指针找不到时，在已注册根下按文件名有界搜索并报告候选。
+
+`log`/`import` 时对「本项目根下不存在、但在已注册根下存在」的裸路径会打一行提示建议加 ns 前缀。`evidenceRoots` 的值允许手写 `~` / `~/…`，读取与 `config set` 写时都会展开。常用命名空间示例：`memory`（`memory:笔记.md` / `memory/笔记.md`）、`log`（`log:20261215.log`，根写 `~/logs`）、`doc`（`doc:报告.md`）。
 
 ### 证据 namespace
 
@@ -326,7 +352,7 @@ cairn-tree --direction dir-cache --out /tmp/tree-one          # 单方向全量�
 cairn-tree --json                                             # 结构化摘要（selection/planDirections/filtered、每方向计数）
 ```
 
-默认落点是 `<项目根>/cairn-tree/Research Tree/`，不依赖是否跑过 `init`。进度视图下终端输出 `（当前开发进度视图）`、`开发计划方向: <id> <标题>（所在子文件夹: …）`（未标记时是一行提示，告诉你用 `cairn-tree plan` 指定）、每方向节点计数和 `进度视图过滤: 方向 X, 假设 Y, 实验 Z, 卡点 W`；全量 `--out` 下输出 `（全量视图）`、孤儿/未归属计数与 `⚠` 报警（仍 exit 0）。`--json` 摘要多出 `selection`（`plan` / `active` / `direction` / `full`）和 `planDirections`（所有带标记的方向）。`cairn-tree add` 的其余选项与 `cairn dir` 相同（`--goal/--status/--conditions/--needs/--hits/--assumes/--date/--id/--alias/--body`）：标题完全相同的方向已存在时不新建、不导出，打印已有 id 并以非零退出；方向建成但导出失败时打印「方向已建（id），树没刷新：原因」并以非零退出；已标记开发计划时，不带 `--plan` 的新方向会建好但不进默认视图，输出里给出 `cairn-tree plan <id>` 的提示。`add --json` 给出新方向 id（`directionId`）、是否开发计划（`planMarked`）、导出目录（`out`）、新方向所在子文件夹（`projectFolder`，不在视图内为 `null`）和完整导出摘要（`summary`）。若 `cairn-tree/` 根目录残留旧布局的 `.cairn-tree-manifest.json`，裸跑/`init`/`add`/`plan`/`unplan` 会在 stderr 提示一句，不自动删除旧文件。`--direction` 不带 `--out` 时拒绝执行：单方向的清单会把其他方向的生成文件当过期文件删掉。
+默认落点是 `<项目根>/cairn-tree/Research Tree/`，不依赖是否跑过 `init`。进度视图下终端输出 `（当前开发进度视图）`、`开发计划方向: <id> <标题>（所在子文件夹: …）`（未标记时是一行提示，告诉你用 `cairn-tree plan` 指定）、每方向节点计数和 `进度视图过滤: 方向 X, 假设 Y, 实验 Z, 卡点 W`，其后还有三行口径说明：`缺口（全图口径）: 无方向 … · 无假设 … · 未放置卡点 …`（分母是全图，不是本次导出）、`导出实验: T = 未收尾 U + 保留已收尾 R`、`结论 finding: N（不进树）`（结论从不进树是设计排除）。`--json` 的 `filtered` 同样含 `findings`（图内结论总数），`totals` 含 `findings` 与 `exportedExperiments`（`total/unfinished/recentFinished`）。全量 `--out` 下输出 `（全量视图）`、孤儿/未归属计数与 `⚠` 报警（仍 exit 0）。`--json` 摘要多出 `selection`（`plan` / `active` / `direction` / `full`）和 `planDirections`（所有带标记的方向）。`cairn-tree add` 的其余选项与 `cairn dir` 相同（`--goal/--status/--conditions/--needs/--hits/--assumes/--date/--id/--alias/--body`）：标题完全相同的方向已存在时不新建、不导出，打印已有 id 并以非零退出；方向建成但导出失败时打印「方向已建（id），树没刷新：原因」并以非零退出；已标记开发计划时，不带 `--plan` 的新方向会建好但不进默认视图，输出里给出 `cairn-tree plan <id>` 的提示。`add --json` 给出新方向 id（`directionId`）、是否开发计划（`planMarked`）、导出目录（`out`）、新方向所在子文件夹（`projectFolder`，不在视图内为 `null`）和完整导出摘要（`summary`）。若 `cairn-tree/` 根目录残留旧布局的 `.cairn-tree-manifest.json`，裸跑/`init`/`add`/`plan`/`unplan` 会在 stderr 提示一句，不自动删除旧文件。`--direction` 不带 `--out` 时拒绝执行：单方向的清单会把其他方向的生成文件当过期文件删掉。
 
 #### 映射表（cairn → thesis 类型与四态）
 

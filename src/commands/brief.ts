@@ -21,6 +21,11 @@ function line(text: string): string {
   return truncateDisplay(text.replace(/\s+/g, " ").trim(), 100);
 }
 
+/** 截断时与「最近定案否定」节同口径标注「，显示 M」。 */
+function sectionTitle(name: string, total: number, shown: number): string {
+  return `## ${name}（${total}${total > shown ? `，显示 ${shown}` : ""}）`;
+}
+
 export function cmdBrief(ctx: Ctx): number {
   const graph = ctx.session.graph;
   const limitRaw = getValue(ctx.args, "limit") ?? "5";
@@ -122,18 +127,18 @@ export function cmdBrief(ctx: Ctx): number {
   );
 
   out.push("");
-  out.push(`## 立着的卡点（${openBlockersAll.length}）`);
+  out.push(sectionTitle("立着的卡点", openBlockersAll.length, openBlockers.length));
   if (openBlockers.length === 0) out.push("- （无）");
   for (const blocker of openBlockers) {
     out.push(
       line(
-        `- ${blocker.id}  ${BLOCKER_TYPE_LABEL[blocker.type]} · 挡住 ${graph.blockedCount(blocker.id)} ｜ ${blocker.title}`,
+        `- ${blocker.id}  ${BLOCKER_TYPE_LABEL[blocker.type]} · 挡住 ${graph.blockedCount(blocker.id)} · ${blocker.date || "—"} ｜ ${blocker.title}`,
       ),
     );
   }
 
   out.push("");
-  out.push(`## 进行中（${inProgressAll.length}）`);
+  out.push(sectionTitle("进行中", inProgressAll.length, inProgress.length));
   if (inProgress.length === 0) out.push("- （无）");
   for (const experiment of inProgress) {
     const bead = experiment.bead ? ` · beads: ${experiment.bead}` : "";
@@ -143,7 +148,7 @@ export function cmdBrief(ctx: Ctx): number {
   }
 
   out.push("");
-  out.push(`## 可重开（${retryableAll.length}）`);
+  out.push(sectionTitle("可重开", retryableAll.length, retryable.length));
   if (retryable.length === 0) out.push("- （无）");
   for (const node of retryable) {
     const blockers = graph
@@ -154,7 +159,7 @@ export function cmdBrief(ctx: Ctx): number {
   }
 
   out.push("");
-  out.push(`## 前提失效（${staleAll.length}）`);
+  out.push(sectionTitle("前提失效", staleAll.length, stale.length));
   if (stale.length === 0) out.push("- （无）");
   for (const node of stale) {
     const premises = graph
@@ -165,7 +170,7 @@ export function cmdBrief(ctx: Ctx): number {
   }
 
   out.push("");
-  out.push(`## 最近定案否定（${recentDeadAll.length}${recentDeadAll.length > recentDeadEnds.length ? `，显示 ${recentDeadEnds.length}` : ""}）`);
+  out.push(sectionTitle("最近定案否定", recentDeadAll.length, recentDeadEnds.length));
   if (recentDeadEnds.length === 0) out.push("- （无）");
   for (const experiment of recentDeadEnds as ExperimentNode[]) {
     const conditions = experiment.conditions.length > 0 ? ` ［${experiment.conditions.join(", ")}］` : "";

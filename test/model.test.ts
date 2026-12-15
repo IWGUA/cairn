@@ -132,17 +132,18 @@ describe("model: frontmatter", () => {
 });
 
 describe("model: bead id", () => {
-  test("只接受 bd- 加字母数字，点只作分段", () => {
+  test("接受 bd- 式与仓库前缀式，只拒绝空串与非法字符", () => {
     expect(beadIdError("bd-a1b2")).toBeNull();
     expect(beadIdError("  bd-a3f8.1  ")).toBeNull();
+    expect(beadIdError("new_muse_1_3-bmk")).toBeNull();
+    expect(beadIdError("bd-")).toBeNull();
+    expect(beadIdError("BD-a1b2")).toBeNull();
     expect(beadIdError("")).toContain("空");
     expect(beadIdError("   ")).toContain("空");
-    expect(beadIdError("nope")).toContain("bd-");
-    expect(beadIdError("BD-a1b2")).toContain("bd-");
-    expect(beadIdError("bd-")).not.toBeNull();
-    expect(beadIdError("bd-a1-b2")).not.toBeNull();
-    expect(beadIdError("bd-.")).not.toBeNull();
-    expect(beadIdError("bd-a1b2.")).not.toBeNull();
+    expect(beadIdError("bad bead!")).toContain("不合法");
+    expect(beadIdError("-leading-dash")).not.toBeNull();
+    expect(beadIdError("slash/id")).not.toBeNull();
+    expect(beadIdError("a b")).not.toBeNull();
   });
 
   test("未填写的 bead 不写入 frontmatter", () => {

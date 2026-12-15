@@ -61,7 +61,7 @@ const VERSION: string = (() => {
   } catch {
     // 独立拷贝运行时没有仓库 package.json 时用内置版本。
   }
-  return "0.2.0";
+  return "0.2.1";
 })();
 
 // ---------------------------------------------------------------------------
@@ -264,7 +264,15 @@ function printTextSummary(summary: TreeSummary, io: IO): void {
         `实验 ${summary.filtered.experiments} 个, 卡点 ${summary.filtered.blockers} 个` +
         `（${summary.selection === "plan" ? "只含开发计划方向" : "只含 active 方向"}的未收尾节点，另保留每方向最近 ${RECENT_FINISHED_EXPERIMENTS} 条已收尾实验；全量用显式 --out）`,
     );
+    io.out(
+      `缺口（全图口径）: 无方向 ${summary.orphans.experimentsWithoutDirection} · 无假设 ${summary.orphans.experimentsWithoutHypothesis} · 未放置卡点 ${summary.orphans.blockersNotPlaced}`,
+    );
+    io.out(
+      `导出实验: ${summary.exportedExperiments.total} = 未收尾 ${summary.exportedExperiments.unfinished} + 保留已收尾 ${summary.exportedExperiments.recentFinished}`,
+    );
+    io.out(`结论 finding: ${summary.filtered.findings}（不进树）`);
   } else {
+    io.out(`结论 finding: ${summary.filtered.findings}（不进树）`);
     io.out(`实验无方向归属: ${summary.orphans.experimentsWithoutDirection} 个`);
     io.out(`实验未挂假设（进桶）: ${summary.orphans.experimentsWithoutHypothesis} 个`);
     io.out(`假设无方向归属: ${summary.orphans.hypothesesWithoutDirection} 个`);
@@ -396,6 +404,8 @@ function runCairnDir(
     const result = Bun.spawnSync({
       cmd: [...command, ...cliArgs],
       cwd: root,
+      // cairn-tree add 自己随后会导出；禁止子进程里的 cairn dir 再触发自动刷新钩子（防重复）。
+      env: { ...process.env, CAIRN_NO_TREE_REFRESH: "1" },
       stdout: "pipe",
       stderr: "pipe",
       ...(stdinText !== undefined ? { stdin: new Blob([stdinText]) } : {}),

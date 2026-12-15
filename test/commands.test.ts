@@ -905,14 +905,14 @@ describe("查看命令", () => {
 
       const badPath = join(root, ".cairn", "nodes", "exp-bad-bead.md");
       const before = readFileSync(badPath, "utf8");
-      writeFileSync(badPath, before.replace("verdict: open", "verdict: open\nbead: nope"));
+      writeFileSync(badPath, before.replace("verdict: open", "verdict: open\nbead: bad bead!"));
 
       const listed = await runInProcess(["--root", root, "--json", "ls", "--bead-bad"]);
       expect(listed.code, listed.err).toBe(0);
       const data = JSON.parse(listed.out) as { total: number; nodes: { id: string; bead: string }[] };
       expect(data.total).toBe(1);
       expect(data.nodes.map((node) => node.id)).toEqual(["exp-bad-bead"]);
-      expect(data.nodes[0]?.bead).toBe("nope");
+      expect(data.nodes[0]?.bead).toBe("bad bead!");
 
       const human = await runInProcess(["--root", root, "ls", "--bead-bad"]);
       expect(human.code, human.err).toBe(0);
@@ -920,7 +920,7 @@ describe("查看命令", () => {
       expect(human.out).toContain("exp-bad-bead");
       expect(human.out).not.toContain("exp-good-bead");
       expect(human.out).not.toContain("exp-empty-bead");
-      expect(readFileSync(badPath, "utf8")).toContain("bead: nope");
+      expect(readFileSync(badPath, "utf8")).toContain("bead: bad bead!");
     } finally {
       cleanup();
     }
@@ -1061,7 +1061,7 @@ describe("查看命令", () => {
 
       const badPath = join(root, ".cairn", "nodes", "exp-bad-bead.md");
       const before = readFileSync(badPath, "utf8");
-      writeFileSync(badPath, before.replace("verdict: open", "verdict: open\nbead: nope"));
+      writeFileSync(badPath, before.replace("verdict: open", "verdict: open\nbead: bad bead!"));
 
       const doctor = await runInProcess(["--root", root, "doctor", "--json"]);
       expect(doctor.code, doctor.err).toBe(0);
@@ -1070,7 +1070,7 @@ describe("查看命令", () => {
       };
       const formatWarnings = parsed.warnings.filter((item) => item.code === "bead-format");
       expect(formatWarnings.map((item) => item.id ?? item.details?.id)).toEqual(["exp-bad-bead"]);
-      expect(readFileSync(badPath, "utf8")).toContain("bead: nope");
+      expect(readFileSync(badPath, "utf8")).toContain("bead: bad bead!");
     } finally {
       cleanup();
     }
@@ -1417,7 +1417,7 @@ describe("查看命令", () => {
       const bad = await runInProcess(["--root", root, "log", "非法 bead", "--id", "exp-bad-bead"]);
       expect(bad.code, bad.err).toBe(0);
       const badPath = join(root, ".cairn", "nodes", "exp-bad-bead.md");
-      writeFileSync(badPath, readFileSync(badPath, "utf8").replace("verdict: open", "verdict: open\nbead: nope"));
+      writeFileSync(badPath, readFileSync(badPath, "utf8").replace("verdict: open", "verdict: open\nbead: bad bead!"));
 
       const result = await runInProcess(["--root", root, "render"]);
       expect(result.code, result.err).toBe(0);
@@ -1435,7 +1435,7 @@ describe("查看命令", () => {
       expect(noBead).not.toContain("bd-");
       expect(longBead).toMatch(/ · bd-a3f8\.1"\]$/);
       expect(badBead).not.toContain("bd-");
-      expect(badBead).not.toContain("nope");
+      expect(badBead).not.toContain("bad bead!");
     } finally {
       cleanup();
     }
@@ -1491,12 +1491,12 @@ describe("beads id", () => {
         "log",
         "坏 bead",
         "--bead",
-        "nope",
+        "bad bead!",
         "--hits",
         "new:不该出现的卡点",
       ]);
       expect(nope.code).toBe(1);
-      expect(nope.err).toContain("bd-");
+      expect(nope.err).toContain("不合法");
       const afterNope = Store.open(root);
       expect(afterNope.nodes.size).toBe(before);
       expect([...afterNope.nodes.values()].some((node) => node.title === "坏 bead")).toBe(false);
@@ -1539,7 +1539,7 @@ describe("beads id", () => {
       expect(updated.bead).toBe("bd-a3f8.1");
       expect(updated.evidence).toEqual([]);
 
-      const rejected = await runInProcess(["--root", root, "edit", "exp-no-bead", "--bead", "nope"]);
+      const rejected = await runInProcess(["--root", root, "edit", "exp-no-bead", "--bead", "bad bead!"]);
       expect(rejected.code).toBe(1);
       const kept = Store.open(root).nodes.get("exp-no-bead");
       if (kept?.kind !== "experiment") throw new Error("unexpected");
@@ -1573,12 +1573,12 @@ describe("beads id", () => {
         "exp-verdict-bead",
         "support",
         "--bead",
-        "nope",
+        "bad bead!",
         "--hits",
         "new:不该出现的卡点",
       ]);
       expect(nope.code).toBe(1);
-      expect(nope.err).toContain("bd-");
+      expect(nope.err).toContain("不合法");
       expect(readFileSync(created.file!, "utf8")).toBe(before);
       const afterNope = Store.open(root);
       expect(afterNope.nodes.size).toBe(beforeCount);

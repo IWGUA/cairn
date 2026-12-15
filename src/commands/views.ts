@@ -24,7 +24,7 @@ import {
   type Kind,
 } from "../model.ts";
 import { filterConditionsFromArgs, nodeMatchesConditionFilter } from "../conditions.ts";
-import { evidenceIssues, type EvidenceCheckOptions } from "../evidence.ts";
+import { evidenceCandidateRoots, evidenceIssues, type EvidenceCheckOptions } from "../evidence.ts";
 import { searchNodes, splitQueryArgs } from "../search.ts";
 import { displayWidth, padEndDisplay, truncateDisplay } from "../ui.ts";
 import {
@@ -55,6 +55,8 @@ export interface DoctorIssue extends LoadIssue {
   repo: string;
   suggestedCommand: string | null;
   suggestedCommands?: string[];
+  suggestedPointer?: string;
+  candidates?: string[];
 }
 
 function issueId(issue: LoadIssue): string {
@@ -87,6 +89,8 @@ function enrichIssue(issue: LoadIssue, projectRoot: string, openNoMethod: string
     field,
     repo: details.repo ?? projectRoot,
     suggestedCommand,
+    ...(details.suggestedPointer ? { suggestedPointer: details.suggestedPointer } : {}),
+    ...(details.candidates ? { candidates: details.candidates } : {}),
     ...(suggestedCommands ? { suggestedCommands } : {}),
   };
 }
@@ -114,7 +118,7 @@ export function collectHealth(graph: Ctx["session"]["graph"], evidenceOptions: E
     .map((experiment) => ({
       severity: "warning" as const,
       code: "bead-format",
-      message: `${experiment.id}: bead "${experiment.bead}" 不是 bd- 加字母数字（可含点），例如 bd-a1b2、bd-a3f8.1`,
+      message: `${experiment.id}: bead "${experiment.bead}" 不合法（须字母/数字开头，只含字母、数字、点、下划线、连字符），例如 bd-a1b2、bd-a3f8.1、new_muse_1_3-bmk`,
       ...(experiment.file ? { file: experiment.file } : {}),
       details: { id: experiment.id, field: "bead", reason: "bead-format" },
     }));
@@ -512,11 +516,27 @@ export function cmdFrontier(ctx: Ctx): number {
   const coverage = graph.coverage();
 
   const conditionFilter = filterConditionsFromArgs(getValues(ctx.args, "conditions"));
+  const minBlockedRaw = getValue(ctx.args, "min-blocked");
+  const minBlocked = minBlockedRaw === undefined ? 0 : Number(minBlockedRaw);
+  if (!Number.isInteger(minBlocked) || minBlocked < 0) {
+    throw new CairnError("bad-min-blocked", `--min-blocked 需要非负整数: ${minBlockedRaw}`);
+  }
+  const since = getValue(ctx.args, "since");
+  if (since !== undefined && calendarDateError(since)) {
+    throw new CairnError("bad-date", calendarDateError(since)!);
+  }
+  const lastHitDate = (blockerId: string): string | null => {
+    const hits = graph.nodesHittingBlocker(blockerId);
+    const dates = [...hits.experiments.map((item) => item.date), ...hits.directions.map((item) => item.date)].filter(Boolean).sort();
+    return dates.length > 0 ? dates[dates.length - 1]! : null;
+  };
 
   const openBlockers = graph
     .blockers()
     .filter((blocker) => graph.blockerState(blocker.id).effective !== "resolved")
-    .filter((blocker) => nodeMatchesConditionFilter(blocker.conditions, conditionFilter));
+    .filter((blocker) => nodeMatchesConditionFilter(blocker.conditions, conditionFilter))
+    .filter((blocker) => graph.blockedCount(blocker.id) >= minBlocked)
+    .filter((blocker) => since === undefined || (blocker.date || "") >= since);
   const typeRank: Record<BlockerType, number> = {
     environment: 0,
     tooling: 1,
@@ -529,6 +549,7 @@ export function cmdFrontier(ctx: Ctx): number {
     (left, right) =>
       graph.blockedCount(right.id) - graph.blockedCount(left.id) ||
       typeRank[left.type] - typeRank[right.type] ||
+      (right.date || "").localeCompare(left.date || "") ||
       left.id.localeCompare(right.id),
   );
 
@@ -585,6 +606,8 @@ export function cmdFrontier(ctx: Ctx): number {
         id: blocker.id,
         title: blocker.title,
         type: blocker.type,
+        date: blocker.date,
+        lastHitDate: lastHitDate(blocker.id),
         blockedCount: graph.blockedCount(blocker.id),
         state: graph.blockerState(blocker.id),
       })),
@@ -615,14 +638,19 @@ export function cmdFrontier(ctx: Ctx): number {
   ctx.out("");
 
   ctx.out(`🧱 立着的卡点（${openBlockers.length}）`);
+  if (conditionFilter.size > 0) {
+    ctx.out("   （--conditions：节点记录了该轴且值不一致时排除；未记录该轴的节点不排除）");
+  }
   if (openBlockers.length === 0) {
     ctx.out("   （无）");
   } else {
-    openBlockers.forEach((blocker, index) => {
+    const blocking = openBlockers.filter((blocker) => graph.blockedCount(blocker.id) > 0);
+    const idle = openBlockers.filter((blocker) => graph.blockedCount(blocker.id) === 0);
+    blocking.forEach((blocker, index) => {
       const state = graph.blockerState(blocker.id);
       const hits = graph.nodesHittingBlocker(blocker.id);
       ctx.out(
-        `  ${index + 1}. ${state.effective === "dubious" ? "⚠" : "🧱"} ${blocker.id}  ${BLOCKER_TYPE_LABEL[blocker.type]} · ${state.effective === "dubious" ? "解药失效" : "未解"} · 挡住 ${graph.blockedCount(blocker.id)}`,
+        `  ${index + 1}. ${state.effective === "dubious" ? "⚠" : "🧱"} ${blocker.id}  ${BLOCKER_TYPE_LABEL[blocker.type]} · ${state.effective === "dubious" ? "解药失效" : "未解"} · 挡住 ${graph.blockedCount(blocker.id)} · 创建于 ${blocker.date || "—"} · 最近命中 ${lastHitDate(blocker.id) ?? "—"}`,
       );
       ctx.out(`     ${blocker.title}`);
       if (state.note) ctx.out(`     ⚠ ${state.note}`);
@@ -635,6 +663,12 @@ export function cmdFrontier(ctx: Ctx): number {
       }
       if (blocked.length > 0) ctx.out(`     挡住: ${blocked.join(" · ")}`);
     });
+    if (idle.length > 0) {
+      const shownIds = idle.slice(0, 20).map((blocker) => blocker.id).join(", ");
+      ctx.out(
+        `  另有 ${idle.length} 个未解卡点当前未挡任何实验（挡住 0，折叠；--json 展开全部${idle.length > 20 ? `，此处列前 20 个` : ""}）: ${shownIds}${idle.length > 20 ? " …" : ""}`,
+      );
+    }
   }
 
   ctx.out("");
@@ -739,6 +773,8 @@ export function cmdLs(ctx: Ctx): number {
   const beadBad = hasFlag(ctx.args, "bead-bad");
   // 只列 date 不是合法公历日的节点。空串表示未填，calendarDateError 认为合法，不列。不改节点。没有匹配时列表为空，退出码仍为 0。
   const dateBad = hasFlag(ctx.args, "date-bad");
+  // 只列实验中记录值与 config 默认条件任一轴不一致者（与 stats 的 conditionChanged 同口径）。没有匹配时列表为空，退出码仍为 0。
+  const conditionChanged = hasFlag(ctx.args, "condition-changed");
   const sort = getValue(ctx.args, "sort") ?? "date";
   if (!["date", "id", "title"].includes(sort)) {
     throw new CairnError("bad-sort", `无效排序: ${sort}（可选: date / id / title）`);
@@ -769,6 +805,13 @@ export function cmdLs(ctx: Ctx): number {
   }
   if (dateBad) {
     nodes = nodes.filter((node) => calendarDateError(node.date) !== null);
+  }
+  if (conditionChanged) {
+    nodes = nodes.filter(
+      (node) =>
+        node.kind === "experiment" &&
+        graph.conditionDiffs(node.conditions).some((diff) => diff.status === "differs"),
+    );
   }
 
   if (sort === "date") {
@@ -854,6 +897,13 @@ export function cmdStats(ctx: Ctx): number {
 
   const duplicateExperimentPairs = graph.duplicateExperimentPairs();
   const duplicateBlockerPairs = graph.duplicateBlockerPairs();
+  // 与「重开」是两个口径：这里数全部实验中记录条件与 config 默认任一轴不同者（历史常态数，非待办）。
+  const conditionChangedByAxis: Record<string, number> = {};
+  for (const experiment of experiments) {
+    for (const diff of graph.conditionDiffs(experiment.conditions)) {
+      if (diff.status === "differs") conditionChangedByAxis[diff.axis] = (conditionChangedByAxis[diff.axis] ?? 0) + 1;
+    }
+  }
   const conditionChanged = experiments.filter(
     (experiment) => graph.conditionDiffs(experiment.conditions).some((diff) => diff.status === "differs"),
   ).length;
@@ -887,6 +937,7 @@ export function cmdStats(ctx: Ctx): number {
       duplicateExperimentPairs,
       duplicateBlockerPairs,
       conditionChanged,
+      conditionChangedByAxis,
       experimentsWithBead,
       badDate,
       issues: { errors, warnings },
@@ -912,7 +963,12 @@ export function cmdStats(ctx: Ctx): number {
   );
   ctx.out(`  卡点: 未解 ${blockerStates.open} · 已解 ${blockerStates.resolved} · 解药失效 ${blockerStates.dubious}`);
   ctx.out(`  结论: ${supersededFindings} 条已作废`);
-  ctx.out(`  重开: ${retryable.length} 可重试 · ${stale.length} 前提失效 · ${conditionChanged} 条件变化`);
+  ctx.out(`  重开: ${retryable.length} 可重试 · ${stale.length} 前提失效`);
+  const axisText = Object.entries(conditionChangedByAxis)
+    .sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0]))
+    .map(([axis, count]) => `${axis} ${count}`)
+    .join(" · ");
+  ctx.out(`  条件与现默认不一致（不等于可重开）: ${conditionChanged}${axisText ? `（${axisText}）` : ""}`);
   ctx.out(
     `  疑似重复实验: ${duplicateNew.length} 条新实验命中已有死路` +
       (freshExperiments > 0 ? `（新实验命中率 ${duplicateRate}%）` : "") +
@@ -939,6 +995,34 @@ export function cmdDoctor(ctx: Ctx): number {
   const enrichedWarnings = enriched.filter((item) => item.severity === "warning");
   const enrichedEvidence = enriched.filter((item) => item.code.startsWith("evidence-"));
 
+  // evidence-unmapped 按 namespace 聚合：同一句 config set 只给一次，并附现有根命中预检。
+  const unmappedByNamespace = new Map<string, DoctorIssue[]>();
+  for (const item of enriched) {
+    if (item.code !== "evidence-unmapped") continue;
+    const namespace = item.details?.namespace ?? "namespace";
+    const list = unmappedByNamespace.get(namespace) ?? [];
+    list.push(item);
+    unmappedByNamespace.set(namespace, list);
+  }
+  const relativeForPrecheck = (pointer: string, namespace: string): string => {
+    const colon = pointer.indexOf(":");
+    const rest = colon > 0 ? pointer.slice(colon + 1) : pointer;
+    const withoutNs = rest.startsWith(`${namespace}/`) ? rest.slice(namespace.length + 1) : rest;
+    const locator = /:\d+(?:-\d+)?$/.test(withoutNs) ? withoutNs.slice(0, withoutNs.lastIndexOf(":")) : withoutNs;
+    return locator;
+  };
+  const fixHintGroups = [...unmappedByNamespace.entries()].map(([namespace, items]) => {
+    const relPaths = items.map((item) => relativeForPrecheck(item.evidence, namespace)).filter(Boolean);
+    const hits = relPaths.filter((rel) => evidenceCandidateRoots(ctx.session.store.config, rel).length > 0).length;
+    return {
+      namespace,
+      count: items.length,
+      suggestedCommand: `cairn config set evidenceRoots.${namespace} <path-to-${namespace}-root>`,
+      existingRootHits: hits,
+      examples: items.slice(0, 3).map((item) => item.evidence),
+    };
+  });
+
   if (ctx.json) {
     printJson(ctx, {
       ok: exitCode === 0,
@@ -948,6 +1032,7 @@ export function cmdDoctor(ctx: Ctx): number {
       warnings: enrichedWarnings,
       issues: enriched,
       evidenceIssues: enrichedEvidence,
+      fixHintGroups,
       openNoMethod: missingMethod,
       health: {
         currentBlockingErrors: errors.length,
@@ -963,9 +1048,15 @@ export function cmdDoctor(ctx: Ctx): number {
     return exitCode;
   }
   const fixHints = hasFlag(ctx.args, "fix-hints");
+  const shownUnmappedNamespaces = new Set<string>();
   const printIssue = (issue: DoctorIssue) => {
     ctx.out(`${issue.severity === "error" ? "❌" : "⚠"} [${issue.code}] ${issue.message}`);
     if (!fixHints) return;
+    if (issue.code === "evidence-unmapped") {
+      // 聚合在末尾统一给一次，这里逐条重复同一句 config set 只会刷屏。
+      shownUnmappedNamespaces.add(issue.details?.namespace ?? "namespace");
+      return;
+    }
     if (issue.suggestedCommands && issue.suggestedCommands.length > 0) {
       for (const command of issue.suggestedCommands) ctx.out(`    fix: ${command}`);
     } else if (issue.suggestedCommand) {
@@ -974,6 +1065,14 @@ export function cmdDoctor(ctx: Ctx): number {
   };
   for (const issue of enrichedErrors) printIssue(issue);
   for (const issue of enrichedWarnings) printIssue(issue);
+  if (fixHints) {
+    for (const group of fixHintGroups) {
+      ctx.out(`    fix（已聚合 ${group.count} 条 ${group.namespace} 指针，只需执行一次）: ${group.suggestedCommand}`);
+      ctx.out(
+        `    预检 ${group.namespace}: 共 ${group.count} 条指针，现有已注册根中同相对路径命中 ${group.existingRootHits} 条（例: ${group.examples.join(", ")}）；拟配根的真实命中率须填入真实路径后复跑 doctor 确认——配根后未命中的指针会由 warning 转为 error，失败文件多已迁出，请先按候选改写。`,
+      );
+    }
+  }
   if (exitCode !== 0) ctx.out("有 error 需要修复；warning 不会阻断。");
   return exitCode;
 }

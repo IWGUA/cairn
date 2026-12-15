@@ -49,8 +49,12 @@ export interface TrailConfig {
   conditions: Record<string, string>;
   /** 显示用词覆盖，例如 { "experiment": "试验" }。 */
   vocabulary?: Record<string, string>;
-  /** evidence 前缀 → 绝对根目录，如 memory、ds_rescue。只用于证据可达性检查，不进图。 */
+  /** evidence 前缀 → 根目录，如 memory、ds_rescue。只用于证据可达性检查，不进图。 */
   evidenceRoots?: Record<string, string>;
+  /** 写命令成功后是否自动刷新 cairn-tree 默认导出。默认 false（项目 opt-in）。 */
+  treeAutoRefresh?: boolean;
+  /** 自动刷新导出后在项目根执行的 shell 命令（消费者钩子，如重写索引脚本）。 */
+  treeRefreshCommand?: string;
 }
 
 export interface LoadIssue {
@@ -66,6 +70,8 @@ export interface LoadIssue {
     namespace?: string;
     resolvedPath?: string;
     repo?: string;
+    candidates?: string[];
+    suggestedPointer?: string;
     suggestedCommand?: string;
     suggestedCommands?: string[];
   };
@@ -224,10 +230,15 @@ export function loadConfig(dataDir: string): TrailConfig {
   if (object.evidenceRoots && typeof object.evidenceRoots === "object" && !Array.isArray(object.evidenceRoots)) {
     evidenceRoots = {};
     for (const [key, value] of Object.entries(object.evidenceRoots as Record<string, unknown>)) {
-      if (typeof value === "string" && value.trim()) evidenceRoots[key] = value;
+      if (typeof value === "string" && value.trim()) evidenceRoots[key] = expandHomePath(value.trim());
     }
     if (Object.keys(evidenceRoots).length === 0) evidenceRoots = undefined;
   }
+  const treeAutoRefresh = object.treeAutoRefresh === true;
+  const treeRefreshCommand =
+    typeof object.treeRefreshCommand === "string" && object.treeRefreshCommand.trim()
+      ? object.treeRefreshCommand.trim()
+      : undefined;
 
   return {
     version: typeof object.version === "number" ? object.version : 1,
@@ -235,7 +246,16 @@ export function loadConfig(dataDir: string): TrailConfig {
     conditions,
     ...(vocabulary ? { vocabulary } : {}),
     ...(evidenceRoots ? { evidenceRoots } : {}),
+    ...(treeAutoRefresh ? { treeAutoRefresh } : {}),
+    ...(treeRefreshCommand ? { treeRefreshCommand } : {}),
   };
+}
+
+/** evidenceRoots 允许手写 `~` / `~/…`（与 `cairn config set` 写时展开一致）。 */
+export function expandHomePath(value: string): string {
+  if (value === "~") return homedir();
+  if (value.startsWith("~/")) return resolve(homedir(), value.slice(2));
+  return value;
 }
 
 function writeDurable(path: string, content: string): void {

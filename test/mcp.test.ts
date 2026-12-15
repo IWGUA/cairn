@@ -248,7 +248,7 @@ describe("mcp", () => {
           method: "tools/call",
           params: {
             name: "log",
-            arguments: { title: "坏 bead", id: "exp-mcp-bad-bead", bead: "nope", hits: "new:不该出现的卡点" },
+            arguments: { title: "坏 bead", id: "exp-mcp-bad-bead", bead: "bad bead!", hits: "new:不该出现的卡点" },
           },
         },
         {
@@ -270,7 +270,7 @@ describe("mcp", () => {
       expect(nope.isError).toBe(true);
       expect(nope.structuredContent.ok).toBe(false);
       expect(nope.structuredContent.error?.code).toBe("bad-bead");
-      expect(nope.structuredContent.error?.message).toContain("bd-");
+      expect(nope.structuredContent.error?.message).toContain("不合法");
 
       const typed = result.responses[1]!.result as {
         isError?: boolean;
@@ -305,7 +305,7 @@ describe("mcp", () => {
           method: "tools/call",
           params: {
             name: "verdict",
-            arguments: { id: "exp-261206-06", verdict: "support", bead: "nope", hits: "new:不该出现的卡点" },
+            arguments: { id: "exp-261206-06", verdict: "support", bead: "bad bead!", hits: "new:不该出现的卡点" },
           },
         },
         {
@@ -326,7 +326,7 @@ describe("mcp", () => {
       expect(nope.isError).toBe(true);
       expect(nope.structuredContent.ok).toBe(false);
       expect(nope.structuredContent.error?.code).toBe("bad-bead");
-      expect(nope.structuredContent.error?.message).toContain("bd-");
+      expect(nope.structuredContent.error?.message).toContain("不合法");
       const typed = rejected.responses[1]!.result as {
         isError?: boolean;
         structuredContent: { ok: boolean; error?: { code: string; message: string } };

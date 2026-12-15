@@ -801,7 +801,7 @@ describe("tree: 进度视图", () => {
     try {
       const full = buildTreePlan(fixture.graph);
       expect(full.scope).toBe("full");
-      expect(full.filtered).toEqual({ directions: 0, hypotheses: 0, experiments: 0, blockers: 0 });
+      expect(full.filtered).toEqual({ directions: 0, hypotheses: 0, experiments: 0, blockers: 0, findings: 5 });
 
       const progress = buildTreePlan(fixture.graph, { scope: "progress" });
       expect(progress.scope).toBe("progress");
@@ -859,6 +859,7 @@ describe("tree: 进度视图", () => {
         hypotheses: fixture.graph.hypotheses().length - progress.entries.filter((e) => !e.synthetic && e.node?.kind === "hypothesis").length,
         experiments: fixture.graph.experiments().length - progress.entries.filter((e) => !e.synthetic && e.node?.kind === "experiment").length,
         blockers: fixture.graph.blockers().length - progress.entries.filter((e) => !e.synthetic && e.node?.kind === "blocker").length,
+        findings: fixture.graph.findings().length,
       });
       expect(progress.entries.length).toBeLessThan(full.entries.length);
     } finally {
@@ -1019,7 +1020,7 @@ describe("tree: 进度视图", () => {
       const fullIds = new Set(full.entries.map((entry) => entry.cairnId));
       for (const item of [...finishedA, ...finishedB]) expect(fullIds.has(item.id)).toBe(true);
       for (const item of openKinds) expect(fullIds.has(item.id)).toBe(true);
-      expect(full.filtered).toEqual({ directions: 0, hypotheses: 0, experiments: 0, blockers: 0 });
+      expect(full.filtered).toEqual({ directions: 0, hypotheses: 0, experiments: 0, blockers: 0, findings: 0 });
       expect(full.scope).toBe("full");
     } finally {
       tmp.cleanup();
@@ -1180,7 +1181,7 @@ describe("tree: init / 默认落点 / 列表守卫", () => {
       expect(jsonRun.code).toBe(0);
       const parsed = JSON.parse(jsonRun.out) as {
         scope: string;
-        filtered: { directions: number; hypotheses: number; experiments: number; blockers: number };
+        filtered: { directions: number; hypotheses: number; experiments: number; blockers: number; findings: number };
         projects: Array<{ directionId: string | null }>;
       };
       expect(parsed.scope).toBe("progress");
@@ -1211,11 +1212,11 @@ describe("tree: init / 默认落点 / 列表守卫", () => {
       expect(jsonRun.code).toBe(0);
       const parsed = JSON.parse(jsonRun.out) as {
         scope: string;
-        filtered: { directions: number; hypotheses: number; experiments: number; blockers: number };
+        filtered: { directions: number; hypotheses: number; experiments: number; blockers: number; findings: number };
         projects: Array<{ directionId: string | null }>;
       };
       expect(parsed.scope).toBe("full");
-      expect(parsed.filtered).toEqual({ directions: 0, hypotheses: 0, experiments: 0, blockers: 0 });
+      expect(parsed.filtered).toEqual({ directions: 0, hypotheses: 0, experiments: 0, blockers: 0, findings: 5 });
       expect(parsed.projects.some((project) => project.directionId === "dir-paused")).toBe(true);
       expect(parsed.projects.some((project) => project.directionId === null)).toBe(true);
     } finally {

@@ -16,7 +16,7 @@ import {
   type FindingNode,
   type HypothesisNode,
 } from "../model.ts";
-import { findOne, nodeState, nodeView, printJson, takeBead, type Ctx } from "./context.ts";
+import { findOne, nodeState, nodeView, printJson, resolveRefs, takeBead, type Ctx } from "./context.ts";
 
 function readBody(ctx: Ctx): string | undefined {
   const flag = getValue(ctx.args, "body");
@@ -57,13 +57,28 @@ function applyListField(
 
 export function cmdEdit(ctx: Ctx): number {
   const refText = ctx.args.positionals.join(" ").trim();
-  if (!refText) throw new CairnError("usage", '用法: cairn edit <id> [--title …] [--bead bd-…] [--alias +a/−a …] [--body …] …');
+  if (!refText) throw new CairnError("usage", '用法: cairn edit <id> [--title …] [--bead …] [--hyp …] [--dir …] [--alias +a/−a …] [--body …] …');
 
   const node = findOne(ctx, refText);
   const bead = takeBead(ctx);
   if (bead !== undefined && node.kind !== "experiment") {
     throw new CairnError("bad-bead", "--bead 只用于实验节点");
   }
+  // 事后补挂：--hyp/--dir 追加（并集），--hyp-remove/--dir-remove 摘除；不支持 new:，不改变 verdict/final。
+  const hypAdd = getValues(ctx.args, "hyp");
+  const hypRemove = getValues(ctx.args, "hyp-remove");
+  const dirAdd = getValues(ctx.args, "dir");
+  const dirRemove = getValues(ctx.args, "dir-remove");
+  if ((hypAdd.length > 0 || hypRemove.length > 0) && node.kind !== "experiment") {
+    throw new CairnError("wrong-kind", `--hyp 只用于实验节点（${node.id} 是${node.kind}）`);
+  }
+  if ((dirAdd.length > 0 || dirRemove.length > 0) && node.kind !== "experiment" && node.kind !== "hypothesis") {
+    throw new CairnError("wrong-kind", `--dir 只用于实验/假设节点（${node.id} 是${node.kind}）`);
+  }
+  const hypAddIds = hypAdd.length > 0 ? resolveRefs(ctx, hypAdd, { field: "--hyp", expect: ["hypothesis"] }) : [];
+  const hypRemoveIds = hypRemove.length > 0 ? resolveRefs(ctx, hypRemove, { field: "--hyp-remove", expect: ["hypothesis"] }) : [];
+  const dirAddIds = dirAdd.length > 0 ? resolveRefs(ctx, dirAdd, { field: "--dir", expect: ["direction"] }) : [];
+  const dirRemoveIds = dirRemove.length > 0 ? resolveRefs(ctx, dirRemove, { field: "--dir-remove", expect: ["direction"] }) : [];
   if (node.kind === "experiment" && node.final && (hasValue(ctx.args, "verdict") || hasFlag(ctx.args, "final"))) {
     throw new CairnError(
       "immutable",
@@ -105,6 +120,12 @@ export function cmdEdit(ctx: Ctx): number {
     }
     case "hypothesis": {
       const hypothesis = node as HypothesisNode;
+      if (dirAddIds.length > 0 || dirRemoveIds.length > 0) {
+        hypothesis.direction = [...new Set([
+          ...hypothesis.direction.filter((id) => !dirRemoveIds.includes(id)),
+          ...dirAddIds.filter((id) => !dirRemoveIds.includes(id)),
+        ])];
+      }
       if (hasValue(ctx.args, "conditions") || hasValue(ctx.args, "conditions-append")) {
         hypothesis.conditions = applyListField(hypothesis.conditions, ctx, "conditions", force);
       }
@@ -112,6 +133,18 @@ export function cmdEdit(ctx: Ctx): number {
     }
     case "experiment": {
       const experiment = node as ExperimentNode;
+      if (hypAddIds.length > 0 || hypRemoveIds.length > 0) {
+        experiment.hypothesis = [...new Set([
+          ...experiment.hypothesis.filter((id) => !hypRemoveIds.includes(id)),
+          ...hypAddIds.filter((id) => !hypRemoveIds.includes(id)),
+        ])];
+      }
+      if (dirAddIds.length > 0 || dirRemoveIds.length > 0) {
+        experiment.direction = [...new Set([
+          ...experiment.direction.filter((id) => !dirRemoveIds.includes(id)),
+          ...dirAddIds.filter((id) => !dirRemoveIds.includes(id)),
+        ])];
+      }
       if (hasValue(ctx.args, "result")) experiment.result = getValue(ctx.args, "result") ?? "";
       if (hasValue(ctx.args, "method")) experiment.method = getValue(ctx.args, "method") ?? "";
       if (hasValue(ctx.args, "commit")) experiment.commit = getValue(ctx.args, "commit") ?? "";

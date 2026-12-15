@@ -18,7 +18,7 @@ function expandHome(value: string): string {
 function splitKey(key: string): string[] {
   const parts = key.split(".");
   if (parts.length === 0 || parts.length > 2 || parts.some((part) => !part.trim())) {
-    throw new CairnError("bad-config-key", `配置键必须是 name / conditions.<轴> / evidenceRoots.<namespace>: ${key}`);
+    throw new CairnError("bad-config-key", `配置键必须是 name / treeAutoRefresh / treeRefreshCommand / conditions.<轴> / evidenceRoots.<namespace>: ${key}`);
   }
   return parts;
 }
@@ -34,11 +34,23 @@ function getAt(object: Record<string, unknown>, parts: string[]): unknown {
 
 function setAt(object: Record<string, unknown>, parts: string[], value: string): void {
   if (parts.length === 1) {
-    if (parts[0] !== "name") {
-      throw new CairnError("bad-config-key", `只支持 set name / conditions.<轴> / evidenceRoots.<namespace>: ${parts[0]}`);
+    if (parts[0] === "name") {
+      object.name = value;
+      return;
     }
-    object.name = value;
-    return;
+    if (parts[0] === "treeAutoRefresh") {
+      const normalized = value.trim().toLowerCase();
+      if (!["true", "false", "1", "0"].includes(normalized)) {
+        throw new CairnError("bad-config-value", `treeAutoRefresh 只接受 true/false: ${value}`);
+      }
+      object.treeAutoRefresh = normalized === "true" || normalized === "1";
+      return;
+    }
+    if (parts[0] === "treeRefreshCommand") {
+      object.treeRefreshCommand = value;
+      return;
+    }
+    throw new CairnError("bad-config-key", `只支持 set name / treeAutoRefresh / treeRefreshCommand / conditions.<轴> / evidenceRoots.<namespace>: ${parts[0]}`);
   }
 
   const [group, key] = parts as [string, string];
