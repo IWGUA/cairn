@@ -125,6 +125,7 @@ export function cmdRender(ctx: Ctx): number {
   for (const node of nodes) {
     if (node.kind === "hypothesis") {
       for (const directionId of node.direction) edge(node.id, "-->", directionId, "属于");
+      for (const observationId of node.of) edge(node.id, "-.->", observationId, "解释");
     } else if (node.kind === "experiment") {
       for (const directionId of node.direction) edge(node.id, "-.->", directionId, "属于");
       for (const hypothesisId of node.hypothesis) edge(node.id, "-->", hypothesisId, "检验");

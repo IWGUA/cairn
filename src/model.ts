@@ -110,6 +110,11 @@ export interface DirectionNode extends NodeBase {
 export interface HypothesisNode extends NodeBase {
   kind: "hypothesis";
   direction: string[];
+  /**
+   * 这条假设要解释的观察（实验或方向）。
+   * 同一个观察下的多条假设是同级竞争解释，不是 `--from` 的时间接续。
+   */
+  of: string[];
   conditions: string[];
 }
 
@@ -269,7 +274,7 @@ export function newDirection(id = "", title = ""): DirectionNode {
 }
 
 export function newHypothesis(id = "", title = ""): HypothesisNode {
-  return { ...base("hypothesis", id, title), kind: "hypothesis", direction: [], conditions: [] };
+  return { ...base("hypothesis", id, title), kind: "hypothesis", direction: [], of: [], conditions: [] };
 }
 
 export function newExperiment(id = "", title = ""): ExperimentNode {
@@ -410,7 +415,9 @@ export function validateNode(node: AnyNode): string[] {
     }
   } else if (node.kind === "hypothesis") {
     errors.push(...conditionListErrors(node.conditions));
-    if (node.id && node.direction.includes(node.id)) errors.push("假设不能引用自己");
+    if (node.id && (node.direction.includes(node.id) || node.of.includes(node.id))) {
+      errors.push("假设不能引用自己");
+    }
   } else if (node.kind === "blocker") {
     errors.push(...conditionListErrors(node.conditions));
     if (node.id && node.resolvedBy.includes(node.id)) errors.push("卡点不能由自己解掉");
@@ -597,7 +604,7 @@ function pick(data: Record<string, YamlValue>, ...keys: string[]): YamlValue | u
 const COMMON_KEYS = ["id", "kind", "title", "aliases", "alias", "date"];
 const KIND_KEYS: Record<Kind, string[]> = {
   direction: ["goal", "status", "needs", "hits", "assumes", "conditions"],
-  hypothesis: ["direction", "conditions"],
+  hypothesis: ["direction", "of", "conditions"],
   experiment: [
     "direction",
     "hypothesis",
@@ -692,6 +699,7 @@ export function parseNode(text: string, file?: string): ParseOutcome {
         ...common,
         kind: "hypothesis",
         direction: asArray(data.direction),
+        of: asArray(data.of),
         conditions: asArray(data.conditions),
         extra,
       };
@@ -774,7 +782,10 @@ function relationGroups(node: AnyNode): RelationGroup[] {
         { label: "依赖前提", ids: node.assumes },
       ];
     case "hypothesis":
-      return [{ label: "属于方向", ids: node.direction }];
+      return [
+        { label: "属于方向", ids: node.direction },
+        { label: "解释观察", ids: node.of },
+      ];
     case "experiment":
       return [
         { label: "属于方向", ids: node.direction },
@@ -892,6 +903,7 @@ export function serializeNode(node: AnyNode, options: SerializeOptions = {}): st
       break;
     case "hypothesis":
       emitList(lines, "direction", node.direction);
+      emitList(lines, "of", node.of);
       emitList(lines, "conditions", node.conditions);
       break;
     case "experiment":

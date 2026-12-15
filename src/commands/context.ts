@@ -147,6 +147,8 @@ export interface ResolveRefsOptions {
   field: string;
   expect: Kind[];
   create?: Kind;
+  /** 新建节点落盘前调用，用来给 new: 假设挂上 of。 */
+  onCreate?: (node: AnyNode) => void;
 }
 
 /** 解析引用；`new:<标题>` 按 create 指定的类型新建。先校验完所有旧引用，再落新节点。 */
@@ -176,11 +178,30 @@ export function resolveRefs(ctx: Ctx, rawValues: readonly string[], options: Res
     }
     const node = blankNode(options.create!, plan.title);
     if (node.kind === "finding") node.confidence = "medium";
+    options.onCreate?.(node);
     ctx.session.store.create(node);
     ids.push(node.id);
   }
 
   return [...new Set(ids)];
+}
+
+/** 实验不能既检验一条假设、又被这条假设当成要解释的观察。 */
+export function assertExplanationLink(
+  graph: Graph,
+  hypothesisId: string,
+  observationIds: readonly string[],
+): void {
+  if (!hypothesisId) return;
+  for (const observationId of observationIds) {
+    const observation = graph.node(observationId);
+    if (observation?.kind === "experiment" && observation.hypothesis.includes(hypothesisId)) {
+      throw new CairnError(
+        "explains-cycle",
+        `实验 ${observation.id} 正在检验假设 ${hypothesisId}，不能同时又是它要解释的观察`,
+      );
+    }
+  }
 }
 
 /** 供命令输出使用：把 signals 变成中文原因。 */

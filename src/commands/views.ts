@@ -35,7 +35,7 @@ import {
   reopenReasons,
   type Ctx,
 } from "./context.ts";
-import type { ReopenSignals } from "../graph.ts";
+import type { Graph, ObservationRead, ReopenSignals } from "../graph.ts";
 import type { LoadIssue } from "../store.ts";
 import { previousRevision, type FieldChange, type PreviousRevision } from "./previous.ts";
 
@@ -189,8 +189,54 @@ function classify(ctx: Ctx, node: AnyNode): { role: Role; deadEnd: boolean; reop
       signals,
     };
   }
+  if (node.kind === "hypothesis" && node.of.length > 0 && graph.hypothesisStatus(node.id) === "refuted") {
+    const refutations = graph
+      .experimentsForHypothesis(node.id)
+      .filter((experiment) => experiment.final && experiment.verdict === "refute");
+    const reopenable = refutations.some((experiment) => graph.hasReopenSignal(experiment));
+    return { deadEnd: true, reopenable, role: reopenable ? "retryable" : "dead", signals };
+  }
   if (node.kind === "blocker") return { deadEnd: false, reopenable: false, role: "blocker", signals };
   return { deadEnd: false, reopenable: false, role: "related", signals };
+}
+
+function observationIds(graph: Graph, node: AnyNode): string[] {
+  const ids: string[] = [];
+  if (node.kind === "hypothesis") ids.push(...node.of);
+  if (node.kind === "experiment") {
+    for (const hypothesisId of node.hypothesis) {
+      const hypothesis = graph.node(hypothesisId);
+      if (hypothesis?.kind === "hypothesis") ids.push(...hypothesis.of);
+    }
+  }
+  if ((node.kind === "experiment" || node.kind === "direction") && graph.alternativesOf(node.id).length > 0) {
+    ids.push(node.id);
+  }
+  return [...new Set(ids)];
+}
+
+function alternativeReads(graph: Graph, node: AnyNode): ObservationRead[] {
+  return observationIds(graph, node)
+    .map((id) => graph.observationRead(id))
+    .filter((read): read is ObservationRead => read !== null);
+}
+
+function alternativeLines(graph: Graph, node: AnyNode): string[] {
+  const lines: string[] = [];
+  for (const read of alternativeReads(graph, node)) {
+    lines.push(`   同一观察 ${read.observationId} 的解释:`);
+    for (const alternative of read.alternatives) {
+      lines.push(`     - ${alternative.id}  ${alternative.title} · ${HYPOTHESIS_STATUS_LABEL[alternative.status]}`);
+    }
+    if (read.winnerId) {
+      lines.push(`   当前读法: ${read.winnerId}。其余解释已证伪。这条解释别再试，整件事没有被判死。`);
+    } else if (read.exhausted) {
+      lines.push("   这些解释都已证伪。观察还开着，不是整条路已死。");
+    } else {
+      lines.push("   还有解释未收束。不要因为其中一支定案否定就把整件事判死。");
+    }
+  }
+  return lines;
 }
 
 const ROLE_ORDER: Record<Role, number> = { dead: 0, retryable: 1, blocker: 2, blocked: 3, related: 4 };
@@ -256,6 +302,7 @@ function checkItemLines(ctx: Ctx, item: CheckItem): string[] {
   }
 
   for (const reason of reopenReasons(graph, node)) lines.push(`   ${reason}`);
+  lines.push(...alternativeLines(graph, node));
   return lines;
 }
 
@@ -332,6 +379,9 @@ export function cmdCheck(ctx: Ctx): number {
         field: item.field,
         signals: item.signals,
         ...(item.node.kind === "experiment" && item.node.bead ? { bead: item.node.bead } : {}),
+        ...(alternativeReads(graph, item.node).length > 0
+          ? { alternatives: alternativeReads(graph, item.node) }
+          : {}),
       })),
       summary,
       exitCode,
@@ -442,6 +492,7 @@ export function cmdWhy(ctx: Ctx): number {
     pushRefSection(lines, "依赖前提", graph, node.assumes);
     pushRefSection(lines, "撞到卡点", graph, node.hits);
     pushRefSection(lines, "产出结论", graph, node.yields);
+    lines.push(...alternativeLines(graph, node));
   } else if (node.kind === "finding") {
     lines.push(`   置信度: ${node.confidence}`);
     if (node.conditions.length > 0) lines.push(`   条件: ${node.conditions.join(" · ")}`);
@@ -471,7 +522,9 @@ export function cmdWhy(ctx: Ctx): number {
   } else if (node.kind === "hypothesis") {
     lines.push(`   派生状态: ${HYPOTHESIS_STATUS_LABEL[graph.hypothesisStatus(node.id)]}`);
     pushRefSection(lines, "属于方向", graph, node.direction);
+    pushRefSection(lines, "解释观察", graph, node.of);
     pushRefSection(lines, "检验实验", graph, graph.experimentsForHypothesis(node.id).map((experiment) => experiment.id));
+    lines.push(...alternativeLines(graph, node));
   } else if (node.kind === "direction") {
     if (node.goal) lines.push(`   目标: ${node.goal}`);
     lines.push(`   状态: ${DIRECTION_STATUS_LABEL[node.status]}`);
@@ -479,6 +532,7 @@ export function cmdWhy(ctx: Ctx): number {
     pushRefSection(lines, "依赖前提", graph, node.assumes);
     pushRefSection(lines, "撞到卡点", graph, node.hits);
     pushRefSection(lines, "方向内实验", graph, graph.experimentsForDirection(node.id).map((experiment) => experiment.id));
+    lines.push(...alternativeLines(graph, node));
   }
 
   const reasons = graph.reopenSignals(node);

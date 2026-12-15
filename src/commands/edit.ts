@@ -16,7 +16,16 @@ import {
   type FindingNode,
   type HypothesisNode,
 } from "../model.ts";
-import { findOne, nodeState, nodeView, printJson, resolveRefs, takeBead, type Ctx } from "./context.ts";
+import {
+  assertExplanationLink,
+  findOne,
+  nodeState,
+  nodeView,
+  printJson,
+  resolveRefs,
+  takeBead,
+  type Ctx,
+} from "./context.ts";
 
 function readBody(ctx: Ctx): string | undefined {
   const flag = getValue(ctx.args, "body");
@@ -69,16 +78,24 @@ export function cmdEdit(ctx: Ctx): number {
   const hypRemove = getValues(ctx.args, "hyp-remove");
   const dirAdd = getValues(ctx.args, "dir");
   const dirRemove = getValues(ctx.args, "dir-remove");
+  const ofAdd = getValues(ctx.args, "of");
+  const ofRemove = getValues(ctx.args, "of-remove");
   if ((hypAdd.length > 0 || hypRemove.length > 0) && node.kind !== "experiment") {
     throw new CairnError("wrong-kind", `--hyp 只用于实验节点（${node.id} 是${node.kind}）`);
   }
   if ((dirAdd.length > 0 || dirRemove.length > 0) && node.kind !== "experiment" && node.kind !== "hypothesis") {
     throw new CairnError("wrong-kind", `--dir 只用于实验/假设节点（${node.id} 是${node.kind}）`);
   }
+  if ((ofAdd.length > 0 || ofRemove.length > 0) && node.kind !== "hypothesis") {
+    throw new CairnError("wrong-kind", `--of 只用于假设节点（${node.id} 是${node.kind}）`);
+  }
   const hypAddIds = hypAdd.length > 0 ? resolveRefs(ctx, hypAdd, { field: "--hyp", expect: ["hypothesis"] }) : [];
   const hypRemoveIds = hypRemove.length > 0 ? resolveRefs(ctx, hypRemove, { field: "--hyp-remove", expect: ["hypothesis"] }) : [];
   const dirAddIds = dirAdd.length > 0 ? resolveRefs(ctx, dirAdd, { field: "--dir", expect: ["direction"] }) : [];
   const dirRemoveIds = dirRemove.length > 0 ? resolveRefs(ctx, dirRemove, { field: "--dir-remove", expect: ["direction"] }) : [];
+  const ofAddIds = ofAdd.length > 0 ? resolveRefs(ctx, ofAdd, { field: "--of", expect: ["experiment", "direction"] }) : [];
+  const ofRemoveIds =
+    ofRemove.length > 0 ? resolveRefs(ctx, ofRemove, { field: "--of-remove", expect: ["experiment", "direction"] }) : [];
   if (node.kind === "experiment" && node.final && (hasValue(ctx.args, "verdict") || hasFlag(ctx.args, "final"))) {
     throw new CairnError(
       "immutable",
@@ -125,6 +142,15 @@ export function cmdEdit(ctx: Ctx): number {
           ...hypothesis.direction.filter((id) => !dirRemoveIds.includes(id)),
           ...dirAddIds.filter((id) => !dirRemoveIds.includes(id)),
         ])];
+      }
+      if (ofAddIds.length > 0 || ofRemoveIds.length > 0) {
+        hypothesis.of = [
+          ...new Set([
+            ...hypothesis.of.filter((id) => !ofRemoveIds.includes(id)),
+            ...ofAddIds.filter((id) => !ofRemoveIds.includes(id)),
+          ]),
+        ];
+        assertExplanationLink(ctx.session.graph, hypothesis.id, hypothesis.of);
       }
       if (hasValue(ctx.args, "conditions") || hasValue(ctx.args, "conditions-append")) {
         hypothesis.conditions = applyListField(hypothesis.conditions, ctx, "conditions", force);

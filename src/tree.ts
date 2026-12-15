@@ -120,6 +120,8 @@ export interface DirectionNode extends NodeBase {
 export interface HypothesisNode extends NodeBase {
   kind: "hypothesis";
   direction: string[];
+  /** 要解释的观察（实验或方向）。空数组表示没有。 */
+  of: string[];
   conditions: string[];
 }
 
@@ -376,7 +378,7 @@ function yamlPick(data: Record<string, YamlValue>, ...keys: string[]): YamlValue
 const COMMON_NODE_KEYS = ["id", "kind", "title", "aliases", "alias", "date"];
 const KIND_NODE_KEYS: Record<Kind, string[]> = {
   direction: ["goal", "status", "needs", "hits", "assumes", "conditions"],
-  hypothesis: ["direction", "conditions"],
+  hypothesis: ["direction", "of", "conditions"],
   experiment: [
     "direction",
     "hypothesis",
@@ -458,6 +460,7 @@ function parseTreeNodeFile(text: string, file: string): AnyNode {
         ...common,
         kind: "hypothesis",
         direction: yamlAsArray(data.direction),
+        of: yamlAsArray(data.of),
         conditions: yamlAsArray(data.conditions),
       };
     case "experiment": {
@@ -523,7 +526,7 @@ function treeRefLists(node: AnyNode): string[][] {
     case "direction":
       return [node.needs, node.hits, node.assumes];
     case "hypothesis":
-      return [node.direction];
+      return [node.direction, node.of];
     case "experiment":
       return [node.direction, node.hypothesis, node.from, node.hits, node.yields, node.assumes];
     case "blocker":
@@ -1967,7 +1970,10 @@ function entryBody(ctx: RenderCtx, entry: TreeEntry): string[] {
         ...experiments.map((experiment) => `- ${refText(ctx, experiment.id)}`),
       );
     }
-    const cross = relationLines(ctx, "direction", node.direction);
+    const cross = [
+      ...relationLines(ctx, "direction", node.direction),
+      ...relationLines(ctx, "解释", node.of),
+    ];
     if (cross.length > 0) lines.push("", "## 跨边关系", "", ...cross);
   } else if (entry.thesisType === "experiment" && node?.kind === "experiment") {
     lines.push(...experimentBody(ctx, entry, node));

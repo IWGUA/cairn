@@ -74,6 +74,8 @@ const FLAG_HELP: Record<string, string> = {
   "bead-bad": "ls 只列 bead 非空且不符合上述字符集的实验（不改节点，不调用 bd）",
   "hyp-remove": "edit 摘除假设引用（可重复）",
   "dir-remove": "edit 摘除方向引用（可重复）",
+  of: "假设要解释的观察（实验或方向，可重复）。同级竞争解释，不是 --from 接续",
+  "of-remove": "edit 摘除假设的观察引用（可重复）",
   "condition-changed": "ls 只列实验中记录条件与 config 默认任一轴不一致者（与 stats 的 conditionChanged 同口径）",
   "min-blocked": "frontier 只显示挡住实验数 ≥ N 的未解卡点（默认 0 = 全部；挡住 0 组在文本中折叠一行）",
   since: "frontier 只显示创建日期 ≥ 该日期（YYYY-MM-DD）的未解卡点",
@@ -127,7 +129,8 @@ const COMMANDS: Record<string, CommandSpec> = {
   },
   log: {
     summary: "记录一次实验，可一步到定案",
-    usage: 'cairn log "<标题>" [--verdict …] [--final] [--reopen "<一句>"] [--bead bd-…] [--hits …] [--yields …] …',
+    usage:
+      'cairn log "<标题>" [--verdict …] [--final] [--reopen "<一句>"] [--of <观察>] [--hyp new:<解释>] [--bead bd-…] [--hits …] [--yields …] …',
     flags: {
       verdict: "value",
       final: "bool",
@@ -136,6 +139,7 @@ const COMMANDS: Record<string, CommandSpec> = {
       dir: "value",
       hyp: "value",
       from: "value",
+      of: "value",
       hits: "value",
       yields: "value",
       assumes: "value",
@@ -176,7 +180,8 @@ const COMMANDS: Record<string, CommandSpec> = {
   },
   edit: {
     summary: "编辑节点（不改已定案 verdict）；可追加 evidence，可用 --hyp/--dir 事后补挂",
-    usage: 'cairn edit <id> [--title …] [--bead …] [--hyp …] [--dir …] [--alias +a/−a …] [--status …] [--type …] [--conditions-append …]',
+    usage:
+      'cairn edit <id> [--title …] [--bead …] [--hyp …] [--dir …] [--of …] [--of-remove …] [--alias +a/−a …] [--status …] [--type …] [--conditions-append …]',
     flags: {
       title: "value",
       bead: "value",
@@ -184,6 +189,8 @@ const COMMANDS: Record<string, CommandSpec> = {
       "hyp-remove": "value",
       dir: "value",
       "dir-remove": "value",
+      of: "value",
+      "of-remove": "value",
       alias: "value",
       body: "value",
       goal: "value",
@@ -217,8 +224,16 @@ const COMMANDS: Record<string, CommandSpec> = {
   },
   hyp: {
     summary: "新建假设",
-    usage: 'cairn hyp "<标题>" [--dir …] [--conditions …]',
-    flags: { dir: "value", conditions: "value", date: "value", id: "value", alias: "value", body: "value" },
+    usage: 'cairn hyp "<标题>" [--dir …] [--of <观察>] [--conditions …]',
+    flags: {
+      dir: "value",
+      of: "value",
+      conditions: "value",
+      date: "value",
+      id: "value",
+      alias: "value",
+      body: "value",
+    },
   },
   blk: {
     summary: "新建卡点",

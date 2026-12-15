@@ -63,6 +63,11 @@ const TOOLS: ToolDefinition[] = [
         final: { type: "boolean" },
         dir: STRING_OR_ARRAY,
         hyp: STRING_OR_ARRAY,
+        of: {
+          ...STRING_OR_ARRAY,
+          description:
+            "Observation this new hypothesis explains (experiment or direction). Use with hyp new:<title>. Sibling explanations, not a --from continuation.",
+        },
         from: STRING_OR_ARRAY,
         hits: STRING_OR_ARRAY,
         yields: STRING_OR_ARRAY,
@@ -236,7 +241,7 @@ function toolArgs(name: string, input: Record<string, unknown>, root: string): s
       args.push("log", String(input.title ?? ""));
       addString(args, "--verdict", input.verdict);
       addBoolean(args, "--final", input.final);
-      for (const flag of ["dir", "hyp", "from", "hits", "yields", "assumes", "conditions", "evidence", "alias"]) {
+      for (const flag of ["dir", "hyp", "of", "from", "hits", "yields", "assumes", "conditions", "evidence", "alias"]) {
         addList(args, `--${flag}`, input[flag]);
       }
       for (const flag of ["method", "result", "commit", "date", "id", "body", "reopen"]) {

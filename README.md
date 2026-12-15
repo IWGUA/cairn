@@ -154,11 +154,11 @@ cairn frontier                            # ♻ 原实验变为可重试
 | 命令 | 作用 | 状态 |
 |---|---|---|
 | `cairn init` | 建库 `.cairn/`（`config.json` + `nodes/`） | ✅ M1 |
-| `cairn check <关键词…>` | 开工前查重；定案否定 → exit 3，只有可重开的否定 → exit 4 | ✅ M1 |
-| `cairn log "<标题>" [选项]` | 记一次实验，可一步到定案 | ✅ M1 |
+| `cairn check <关键词…>` | 开工前查重；定案否定 → exit 3，只有可重开的否定 → exit 4。命中竞争解释时列出同一观察下的其他支，不把整件事判死 | ✅ M1 |
+| `cairn log "<标题>" [选项]` | 记一次实验，可一步到定案。`--of <观察> --hyp new:<解释>` 把一支竞争解释和检验它的实验一次写完 | ✅ M1 |
 | `cairn verdict <实验> <判决> [选项]` | 给未定案实验定判决（已定案不可改写；支持 `--evidence-append`） | ✅ M1 |
 | `cairn edit <id> [选项]` | 编辑标题/别名/状态/类型/条件/证据（不改已定案 verdict）；`--hyp`/`--dir` 事后补挂，`--hyp-remove`/`--dir-remove` 摘除 | ✅ |
-| `cairn dir / hyp / blk / fnd "<标题>"` | 建方向 / 假设 / 卡点 / 结论 | ✅ M1 |
+| `cairn dir / hyp / blk / fnd "<标题>"` | 建方向 / 假设 / 卡点 / 结论。`hyp --of <观察>` 声明这条假设在解释哪个实验或方向 | ✅ M1 |
 | `cairn resolve <卡点> --by <节点>` | 标记卡点已解，列出可重开的实验/方向 | ✅ M1 |
 | `cairn why <节点>` | 证据链：判决从哪来、靠什么前提、挡在哪 | ✅ M1 |
 | `cairn frontier [--conditions …] [--min-blocked N] [--since YYYY-MM-DD]` | 立着的卡点（按挡住数量，0 组折叠）+ 进行中 + 可重开 + 前提失效 | ✅ M1 |
@@ -222,6 +222,24 @@ cairn doctor --fix-hints
 - **blocked** = 没走完：必须用 `--hits` 指向卡点，卡点解掉即可重试；
 - **inconclusive** = 中性：必须写原因（`--result`），否则下次还会当成没做过。
 
+### 竞争解释
+
+同一个观察下的几个互斥解释是同级假设，不是 `--from` 接出来的下一次。观察是一条实验或一个方向。假设用 `of` 指回去。每支的生死仍由检验它的实验派生，不靠人改标签。
+
+```bash
+cairn log "准确率从 91.2 掉到 84.7" --id exp-drop --dir dir-drop
+cairn log "把 shuffle seed 加回去" \
+  --of exp-drop --hyp "new:dataloader 改了顺序" \
+  --verdict refute --final \
+  --conditions runner=small --evidence runs://seed
+```
+
+`--of` 配 `--hyp new:<标题>` 会新建假设并挂上观察；没写 `--dir` 时方向跟观察走。已有假设必须已经解释这个观察，否则拒绝，避免把不相干的假设悄悄并进来。检验一条假设的实验不能又被这条假设当成观察。
+
+`check` 命中已证伪的那一支仍是 exit 3（这支别再试）。输出同时给出同一观察下其他支的派生状态：恰好一支已支持、其余都已证伪时写出当前读法。只命中观察本身、而观察没有定案否定时，退出码不变。
+
+cairn-tree 不把 `of` 当成树的父子。单亲树仍然按方向挂假设。这条边写在假设节点的「跨边关系」里。
+
 ### 日期
 
 新建和 `import` 拒绝不存在的公历日，例如 `2026-13-01`、`2026-02-30`。闰年 `2024-02-29` 接受。
@@ -254,9 +272,9 @@ cairn doctor --fix-hints
 
 最小用法：只记 **实验 + 卡点 + 结论** 也能跑；方向 / 假设可选。
 
-### 9 类边
+### 10 类边
 
-`属于`(exp/hyp→dir) · `检验`(exp→hyp) · `接续`(exp→exp) · `撞到`(exp/dir→blk) · `产出`(exp→fnd) ·
+`属于`(exp/hyp→dir) · `检验`(exp→hyp) · `接续`(exp→exp) · `解释`(hyp→exp/dir) · `撞到`(exp/dir→blk) · `产出`(exp→fnd) ·
 `依赖前提`(→fnd) · `推翻`(fnd→fnd) · `解掉`(exp/fnd→blk) · `需要`(dir→fnd)
 
 ### 文件格式

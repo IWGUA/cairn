@@ -24,10 +24,33 @@ import {
   type AnyNode,
   type BlockerNode,
   type ExperimentNode,
+  type HypothesisNode,
   type Kind,
 } from "../model.ts";
 import { Store, todayIso } from "../store.ts";
-import { findOne, nodeState, nodeView, printJson, resolveRefs, takeBead, type Ctx } from "./context.ts";
+import {
+  assertExplanationLink,
+  findOne,
+  nodeState,
+  nodeView,
+  printJson,
+  resolveRefs,
+  takeBead,
+  type Ctx,
+} from "./context.ts";
+
+/** 新解释没有自己的方向时，跟实验的方向走；实验也没有，就跟观察走。 */
+function explanationDirections(ctx: Ctx, explicit: readonly string[], observationIds: readonly string[]): string[] {
+  if (explicit.length > 0) return [...explicit];
+  const ids: string[] = [];
+  for (const observationId of observationIds) {
+    const observation = ctx.session.graph.node(observationId);
+    if (!observation) continue;
+    if (observation.kind === "direction") ids.push(observation.id);
+    if (observation.kind === "experiment") ids.push(...observation.direction);
+  }
+  return [...new Set(ids)];
+}
 
 function titleArg(ctx: Ctx, command: string): string {
   const title = ctx.args.positionals.join(" ").trim();
@@ -98,6 +121,27 @@ function warningsForNode(ctx: Ctx, node: AnyNode): string[] {
       const hypothesis = graph.node(hypothesisId);
       if (hypothesis?.kind === "hypothesis") {
         warnings.push(`假设 ${hypothesis.id}: ${HYPOTHESIS_STATUS_LABEL[graph.hypothesisStatus(hypothesis.id)]}`);
+      }
+    }
+    const seen = new Set<string>();
+    for (const hypothesisId of node.hypothesis) {
+      const hypothesis = graph.node(hypothesisId);
+      if (hypothesis?.kind !== "hypothesis") continue;
+      for (const observationId of hypothesis.of) {
+        if (seen.has(observationId)) continue;
+        seen.add(observationId);
+        const read = graph.observationRead(observationId);
+        if (!read) continue;
+        const branches = read.alternatives
+          .map((item) => `${item.id} ${HYPOTHESIS_STATUS_LABEL[item.status]}`)
+          .join(" · ");
+        if (read.winnerId) {
+          warnings.push(`观察 ${observationId} 的当前读法: ${read.winnerId}（${branches}）`);
+        } else if (read.exhausted) {
+          warnings.push(`观察 ${observationId} 的解释都已证伪，观察本身还开着（${branches}）`);
+        } else {
+          warnings.push(`观察 ${observationId} 还有未收束的解释（${branches}）`);
+        }
       }
     }
     for (const blockerId of node.hits) {
@@ -201,9 +245,44 @@ export function cmdLog(ctx: Ctx): number {
     field: "--dir",
     expect: ["direction"],
   });
-  node.hypothesis = resolveRefs(ctx, getValues(ctx.args, "hyp"), {
+  const ofIds = resolveRefs(ctx, getValues(ctx.args, "of"), {
+    field: "--of",
+    expect: ["experiment", "direction"],
+  });
+  const hypRaw = getValues(ctx.args, "hyp");
+  if (ofIds.length > 0 && hypRaw.every((value) => value.trim() === "")) {
+    throw new CairnError("usage", "--of 需要至少一个 --hyp（已有假设，或 new:<解释标题>）");
+  }
+  for (const raw of hypRaw) {
+    const value = raw.trim();
+    if (!value || value.startsWith("new:")) continue;
+    const hypothesis = findOne(ctx, value, ["hypothesis"]) as HypothesisNode;
+    for (const observationId of ofIds) {
+      if (!hypothesis.of.includes(observationId)) {
+        throw new CairnError(
+          "not-alternative",
+          `假设 ${hypothesis.id} 没有解释 ${observationId}。` +
+            `用 cairn edit ${hypothesis.id} --of ${observationId} 补上，或 --hyp new:<标题> 新建一支`,
+        );
+      }
+      assertExplanationLink(ctx.session.graph, hypothesis.id, [observationId]);
+    }
+  }
+  node.hypothesis = resolveRefs(ctx, hypRaw, {
     field: "--hyp",
     expect: ["hypothesis"],
+    ...(ofIds.length > 0
+      ? {
+          create: "hypothesis" as const,
+          onCreate(created: AnyNode) {
+            if (created.kind !== "hypothesis") return;
+            created.of = [...ofIds];
+            if (created.direction.length === 0) {
+              created.direction = explanationDirections(ctx, node.direction, ofIds);
+            }
+          },
+        }
+      : {}),
   });
   node.from = resolveRefs(ctx, getValues(ctx.args, "from"), {
     field: "--from",
@@ -401,6 +480,14 @@ export function cmdCreate(ctx: Ctx, kind: Kind): number {
         field: "--dir",
         expect: ["direction"],
       });
+      node.of = resolveRefs(ctx, getValues(ctx.args, "of"), {
+        field: "--of",
+        expect: ["experiment", "direction"],
+      });
+      if (node.direction.length === 0 && node.of.length > 0) {
+        node.direction = explanationDirections(ctx, node.direction, node.of);
+      }
+      assertExplanationLink(ctx.session.graph, node.id, node.of);
       node.conditions = getValues(ctx.args, "conditions");
       break;
     }

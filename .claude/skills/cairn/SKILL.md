@@ -74,6 +74,8 @@ CAIRN="/path/to/cairn/.claude/skills/cairn/scripts/cairn"
 ```bash
 cairn check "关键词" --json
 cairn log "<标题>" --verdict refute --final --conditions runner=small --evidence runs://...
+# 同一观察下的互斥解释：不是 --from。命中已证伪的那一支仍是 exit 3，输出会列出其他支；不要把整件事当成已死。
+cairn log "<实验>" --of <观察> --hyp "new:<解释>" --verdict refute --final --conditions runner=small --evidence runs://...
 cairn resolve "<卡点>" --by <节点>
 cairn frontier --conditions ios=26.0
 cairn edit <id> --alias +别名 --evidence-append path:line
@@ -110,6 +112,7 @@ cairn-tree --direction <方向> --out <目录>         # 单方向全量导出�
 - `add` 遇到标题完全相同的方向已存在 → 不新建、不导出，报已有 id，非零退出；方向建成但导出失败 → 打印「方向已建（id），树没刷新：原因」，非零退出。
 - `cairn-tree/` 根下 `.obsidian/` 等非生成文件不碰；插件中文界面首次默认节点文件夹叫「研究樹」，需手动改成 `Research Tree`。
 - 生成文件带 `<!-- GENERATED ... -->`，除人工 `next` 外重新生成会被覆盖；改状态/记录实验仍用 cairn 命令，别在 Obsidian 里改。
+- 假设的 `of`（要解释的观察）不是树的父子。单亲树仍按方向挂假设，`of` 只出现在假设节点的「跨边关系」里。
 
 ## 4. 不要做什么
 

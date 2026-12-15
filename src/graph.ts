@@ -39,6 +39,22 @@ export interface StalePremise {
   supersededBy: string[];
 }
 
+export interface AlternativeRead {
+  id: string;
+  title: string;
+  status: HypothesisStatus;
+}
+
+/** 同一观察下竞争解释的派生读法。不落盘。 */
+export interface ObservationRead {
+  observationId: string;
+  alternatives: AlternativeRead[];
+  /** 恰好一支已支持、其余都已证伪。否则为 null。 */
+  winnerId: string | null;
+  /** 每一支都已证伪。观察本身仍开着。 */
+  exhausted: boolean;
+}
+
 export interface ResolvedBlockerInfo {
   id: string;
   title: string;
@@ -91,7 +107,10 @@ function refFields(node: AnyNode): RefField[] {
         { field: "assumes", values: node.assumes, expect: ["finding"] },
       ];
     case "hypothesis":
-      return [{ field: "direction", values: node.direction, expect: ["direction"] }];
+      return [
+        { field: "direction", values: node.direction, expect: ["direction"] },
+        { field: "of", values: node.of, expect: ["experiment", "direction"] },
+      ];
     case "experiment":
       return [
         { field: "direction", values: node.direction, expect: ["direction"] },
@@ -124,6 +143,7 @@ export class Graph {
     this.issues = store.issues.map((issue) => ({ ...issue }));
     this.buildIndexes();
     this.canonicalizeRefs();
+    this.flagExplanationCycles();
     this.buildSuperseded();
   }
 
@@ -186,6 +206,23 @@ export class Graph {
     if (candidates.size === 1) return { status: "unique", id: [...candidates][0]! };
     if (candidates.size > 1) return { status: "ambiguous", ids: [...candidates] };
     return { status: "missing" };
+  }
+
+  /** 观察和检验不能是同一个实验：那会把「要解释的现象」和「对解释的检验」缠成环。 */
+  private flagExplanationCycles(): void {
+    for (const hypothesis of this.hypotheses()) {
+      for (const observationId of hypothesis.of) {
+        const observation = this.nodes.get(observationId);
+        if (observation?.kind !== "experiment") continue;
+        if (!observation.hypothesis.includes(hypothesis.id)) continue;
+        this.issues.push({
+          severity: "error",
+          code: "explains-cycle",
+          message: `${hypothesis.id}.of 指向 ${observation.id}，但该实验正在检验这条假设。观察和检验不能是同一个实验`,
+          ...(hypothesis.file ? { file: hypothesis.file } : {}),
+        });
+      }
+    }
   }
 
   private buildSuperseded(): void {
@@ -254,6 +291,36 @@ export class Graph {
 
   supersededBy(id: string): string[] {
     return [...(this.supersededIndex.get(id) ?? [])];
+  }
+
+  /** 把这个观察当成要解释的对象的假设，按 id 排序。 */
+  alternativesOf(observationId: string): HypothesisNode[] {
+    return this.hypotheses()
+      .filter((hypothesis) => hypothesis.of.includes(observationId))
+      .sort((left, right) => left.id.localeCompare(right.id));
+  }
+
+  /**
+   * 同一观察下各解释的派生状态。
+   * winner 只在「恰好一支已支持、其余都已证伪」时出现。
+   * exhausted 是这些解释都已证伪，观察本身并不因此被判死。
+   */
+  observationRead(observationId: string): ObservationRead | null {
+    const alternatives = this.alternativesOf(observationId).map((hypothesis) => ({
+      id: hypothesis.id,
+      title: hypothesis.title,
+      status: this.hypothesisStatus(hypothesis.id),
+    }));
+    if (alternatives.length === 0) return null;
+    const supported = alternatives.filter((item) => item.status === "supported");
+    const refuted = alternatives.filter((item) => item.status === "refuted");
+    return {
+      observationId,
+      alternatives,
+      winnerId:
+        supported.length === 1 && refuted.length === alternatives.length - 1 ? supported[0]!.id : null,
+      exhausted: refuted.length === alternatives.length,
+    };
   }
 
   hypothesisStatus(id: string): HypothesisStatus {
