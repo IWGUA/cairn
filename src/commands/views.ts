@@ -791,6 +791,8 @@ export function cmdStats(ctx: Ctx): number {
   const conditionChanged = experiments.filter(
     (experiment) => graph.conditionDiffs(experiment.conditions).some((diff) => diff.status === "differs"),
   ).length;
+  // 只数实验 frontmatter 的 bead 字段非空。不读 .beads/，不调用 bd，也不列出 id。读入时已经 trim。
+  const experimentsWithBead = experiments.filter((experiment) => experiment.bead !== "").length;
 
   const health = collectHealth(graph, {
     projectRoot: ctx.session.store.root,
@@ -817,6 +819,7 @@ export function cmdStats(ctx: Ctx): number {
       duplicateExperimentPairs,
       duplicateBlockerPairs,
       conditionChanged,
+      experimentsWithBead,
       issues: { errors, warnings },
       health: {
         currentBlockingErrors: errors,
@@ -830,6 +833,7 @@ export function cmdStats(ctx: Ctx): number {
   ctx.out(
     `  方向 ${kindCounts.direction} · 假设 ${kindCounts.hypothesis} · 实验 ${kindCounts.experiment} · 卡点 ${kindCounts.blocker} · 结论 ${kindCounts.finding}`,
   );
+  ctx.out(`  记了 beads id: ${experimentsWithBead}`);
   ctx.out(
     `  实验判决: ${VERDICTS.map((verdict) => `${VERDICT_LABEL[verdict]} ${verdictCounts[verdict]}`).join(" · ")}`,
   );
