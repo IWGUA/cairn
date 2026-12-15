@@ -141,7 +141,9 @@ export interface ExperimentNode extends NodeBase {
   uses: string[];
   /**
    * 这次实验实际跑过的记录。不是证据，也不是判决：
-   * 产物仍在 evidence，跑没跑完记在这里。空数组不写入文件。
+   * 产物仍在 evidence，跑没跑完记在这里。
+   * 某一条可以另写「数字不算」的原因，那也不是测量不可信。
+   * 空数组不写入文件。
    */
   runs: RunRecord[];
   /**
@@ -234,11 +236,13 @@ export type RunStatus = (typeof RUN_STATUSES)[number];
 /**
  * 挂在实验上的一次跑。一行一条，日志只留指针。
  * where 是在哪跑的标签（runner、机器名）；空串表示没写。
+ * invalidReason 是「这一次的数字不算」。空串表示没这么说。不是判决，也不是测量不可信。
  */
 export interface RunRecord {
   status: RunStatus;
   where: string;
   pointer: string;
+  invalidReason: string;
 }
 
 /**
@@ -259,7 +263,11 @@ export function isRunStatusValue(value: string): value is RunStatus {
 /**
  * 把一行跑的记录拆开。格式 `状态@在哪|指针`：
  * 在哪可省（`状态|指针`），指针可省（`状态@在哪`）。
+ * 这一次的数字不算时，原因紧挨在状态后面：`状态#原因@在哪|指针`。
+ * 原因在第一个 `@` 或 `|` 之前结束，所以原因里面不能写这两个符号。
  * 状态必填。合法返回记录，否则返回给用户看的原因。
+ *
+ * 树的解析在 src/tree.ts，不 import 这里。改格式时两处一起改。
  */
 export function runRecordError(value: string): string | null {
   return parseRunRecord(value).error;
@@ -268,13 +276,30 @@ export function runRecordError(value: string): string | null {
 export function parseRunRecord(value: string): { record: RunRecord | null; error: string | null } {
   const text = value.trim();
   if (!text) return { record: null, error: "跑的记录不能为空" };
+  if (/[\n\r]/.test(text)) return { record: null, error: `跑的记录 "${text}" 不能跨行` };
   const at = text.indexOf("@");
   const bar = text.indexOf("|");
-  const statusText = (at >= 0 ? text.slice(0, at) : bar >= 0 ? text.slice(0, bar) : text).trim();
+  const hash = text.indexOf("#");
+  const cut = at < 0 ? bar : bar < 0 ? at : Math.min(at, bar);
+  const hashIsReason = hash >= 0 && (cut < 0 || hash < cut);
+  let statusText: string;
+  let invalidReason = "";
+  if (hashIsReason) {
+    statusText = text.slice(0, hash).trim();
+    invalidReason = text.slice(hash + 1, cut < 0 ? text.length : cut).trim();
+  } else {
+    statusText = (cut < 0 ? text : text.slice(0, cut)).trim();
+  }
   if (!isRunStatusValue(statusText)) {
     return {
       record: null,
       error: `跑的记录 "${text}" 状态不对：须以 ${RUN_STATUSES_TEXT} 开头，例如 completed@runner|runs://id`,
+    };
+  }
+  if (hashIsReason && !invalidReason) {
+    return {
+      record: null,
+      error: `跑的记录 "${text}" 写了不算，但没写原因。格式是 状态#原因@在哪|指针，例如 completed#分母用错了@runner|runs://id`,
     };
   }
   let where = "";
@@ -285,20 +310,19 @@ export function parseRunRecord(value: string): { record: RunRecord | null; error
   } else if (bar >= 0) {
     pointer = text.slice(bar + 1).trim();
   }
-  if (/[\n\r]/.test(where) || /[\n\r]/.test(pointer)) {
-    return { record: null, error: `跑的记录 "${text}" 不能跨行` };
-  }
-  return { record: { status: statusText, where, pointer }, error: null };
+  return { record: { status: statusText, where, pointer, invalidReason }, error: null };
 }
 
-/** 写回一行。空的「在哪」和空指针都省掉，读回来仍是同一条。 */
+/** 写回一行。空的「在哪」、空指针、空原因都省掉，读回来仍是同一条。 */
 export function formatRunRecord(record: RunRecord): string {
   const where = record.where.trim();
   const pointer = record.pointer.trim();
-  if (where && pointer) return `${record.status}@${where}|${pointer}`;
-  if (where) return `${record.status}@${where}`;
-  if (pointer) return `${record.status}|${pointer}`;
-  return record.status;
+  const reason = (record.invalidReason ?? "").trim();
+  const head = reason ? `${record.status}#${reason}` : record.status;
+  if (where && pointer) return `${head}@${where}|${pointer}`;
+  if (where) return `${head}@${where}`;
+  if (pointer) return `${head}|${pointer}`;
+  return head;
 }
 
 /**
@@ -330,7 +354,12 @@ export function sameArtifactRecord(left: ArtifactRecord, right: ArtifactRecord):
 }
 
 export function sameRunRecord(left: RunRecord, right: RunRecord): boolean {
-  return left.status === right.status && left.where.trim() === right.where.trim() && left.pointer.trim() === right.pointer.trim();
+  return (
+    left.status === right.status &&
+    left.where.trim() === right.where.trim() &&
+    left.pointer.trim() === right.pointer.trim() &&
+    (left.invalidReason ?? "").trim() === (right.invalidReason ?? "").trim()
+  );
 }
 
 export function isEvidenceStatusValue(value: unknown): value is EvidenceStatus {

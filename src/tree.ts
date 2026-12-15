@@ -195,6 +195,8 @@ export interface TreeRun {
   status: string;
   where: string;
   pointer: string;
+  /** 这一次跑的数字不算。空串表示没这么说。不是判决，也不是测量不可信。 */
+  invalidReason: string;
 }
 
 /** 与 cairn 的 ArtifactRecord 同形。树不另存状态，只在正文里写一行。 */
@@ -205,14 +207,39 @@ export interface TreeArtifact {
 
 const TREE_RUN_STATUSES = ["running", "completed", "failed", "canceled"] as const;
 
-/** 与 src/model.ts parseRunRecord 同口径。读不回来的行丢掉。 */
-function parseTreeRun(value: string): TreeRun | null {
+/**
+ * 与 src/model.ts parseRunRecord 同口径。树不 import model，改格式时两处一起改。
+ * 读不回来就让整份节点失败，不把坏行丢掉。
+ */
+function parseTreeRun(value: string): { run: TreeRun | null; error: string | null } {
   const text = value.trim();
-  if (!text) return null;
+  if (!text) return { run: null, error: "跑的记录不能为空" };
+  if (/[\n\r]/.test(text)) return { run: null, error: `跑的记录 "${text}" 不能跨行` };
   const at = text.indexOf("@");
   const bar = text.indexOf("|");
-  const status = (at >= 0 ? text.slice(0, at) : bar >= 0 ? text.slice(0, bar) : text).trim();
-  if (!(TREE_RUN_STATUSES as readonly string[]).includes(status)) return null;
+  const hash = text.indexOf("#");
+  const cut = at < 0 ? bar : bar < 0 ? at : Math.min(at, bar);
+  const hashIsReason = hash >= 0 && (cut < 0 || hash < cut);
+  let status: string;
+  let invalidReason = "";
+  if (hashIsReason) {
+    status = text.slice(0, hash).trim();
+    invalidReason = text.slice(hash + 1, cut < 0 ? text.length : cut).trim();
+  } else {
+    status = (cut < 0 ? text : text.slice(0, cut)).trim();
+  }
+  if (!(TREE_RUN_STATUSES as readonly string[]).includes(status)) {
+    return {
+      run: null,
+      error: `跑的记录 "${text}" 状态不对：须以 ${TREE_RUN_STATUSES.join(" / ")} 开头，例如 completed@runner|runs://id`,
+    };
+  }
+  if (hashIsReason && !invalidReason) {
+    return {
+      run: null,
+      error: `跑的记录 "${text}" 写了不算，但没写原因。格式是 状态#原因@在哪|指针，例如 completed#分母用错了@runner|runs://id`,
+    };
+  }
   let where = "";
   let pointer = "";
   if (at >= 0 && (bar < 0 || at < bar)) {
@@ -221,18 +248,14 @@ function parseTreeRun(value: string): TreeRun | null {
   } else if (bar >= 0) {
     pointer = text.slice(bar + 1).trim();
   }
-  return { status, where, pointer };
+  return { run: { status, where, pointer, invalidReason }, error: null };
 }
 
 function treeRuns(value: unknown, id: string): TreeRun[] {
   return yamlAsArray(value).map((item) => {
-    const run = parseTreeRun(item);
-    if (!run) {
-      throw new Error(
-        `${id}: 跑的记录 "${item}" 状态不对：须以 ${TREE_RUN_STATUSES.join(" / ")} 开头，例如 completed@runner|runs://id`,
-      );
-    }
-    return run;
+    const parsed = parseTreeRun(item);
+    if (!parsed.run) throw new Error(`${id}: ${parsed.error ?? "跑的记录不合法"}`);
+    return parsed.run;
   });
 }
 
@@ -2104,7 +2127,8 @@ function experimentBody(ctx: RenderCtx, entry: TreeEntry, experiment: Experiment
     for (const run of experiment.runs) {
       const where = run.where ? `@${run.where}` : "";
       const pointer = run.pointer ? ` ${run.pointer}` : "";
-      lines.push(`  - ${run.status}${where}${pointer}`);
+      const invalid = run.invalidReason.trim() ? `（不算: ${run.invalidReason.trim()}）` : "";
+      lines.push(`  - ${run.status}${where}${pointer}${invalid}`);
     }
   }
   if (experiment.artifacts.length > 0) {

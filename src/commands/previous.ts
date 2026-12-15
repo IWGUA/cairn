@@ -112,7 +112,12 @@ function fieldValue(node: AnyNode, field: string): unknown {
 function isRunRecord(value: unknown): value is RunRecord {
   if (!value || typeof value !== "object") return false;
   const record = value as RunRecord;
-  return typeof record.status === "string" && typeof record.where === "string" && typeof record.pointer === "string";
+  return (
+    typeof record.status === "string" &&
+    typeof record.where === "string" &&
+    typeof record.pointer === "string" &&
+    typeof record.invalidReason === "string"
+  );
 }
 
 function isArtifactRecord(value: unknown): value is ArtifactRecord {

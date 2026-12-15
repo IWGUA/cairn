@@ -89,7 +89,7 @@ cairn log "关闭 sourcemap 能否缩短构建" \
 - 这次用了谁的结果，用 `--uses <实验或结论>`。这不是 `--assumes`：用过不是前提，对方作废也不让这次重开，也不改 `check` 的退出码。用过不能绕回自己；已经写进文件的环，`doctor` 报 `uses-cycle`。事后用 `edit --uses` 追加、`--uses-remove` 摘除。
 - 一条结论收了哪几次实验，用 `fnd --gathers <实验>`。这不是 `--yields`：汇总不是产出，也不改 `check` 的退出码。绕回自己的汇总会被拒绝；已经写进文件的环，`doctor` 报 `gathers-cycle`。事后用 `edit --gathers` 追加、`--gathers-remove` 摘除。
 - 一条结论还有哪次实验提出的反对意见没回答，用 `fnd --objects <实验>` 或 `edit --objects <实验>`。这不是 `--supersedes`：异议不把结论作废，也不改 `check` 的退出码。绕回自己的异议会被拒绝；已经写进文件的环，`doctor` 报 `objects-cycle`。事后用 `edit --objects` 追加、`--objects-remove` 摘除。
-- 这次实际跑过哪几次，用 `--ran 状态@在哪|指针`。状态是 `running` / `completed` / `failed` / `canceled`。这不是 `--evidence`：只记跑过没有，不改判决，也不改 `check` 的退出码。cairn 不启动进程。事后用 `edit --ran` 追加、`--ran-remove` 按同一行摘除。没有指针时 `doctor` 报 `run-no-pointer`。
+- 这次实际跑过哪几次，用 `--ran 状态@在哪|指针`。状态是 `running` / `completed` / `failed` / `canceled`。这一次的数字不算，写成 `状态#原因@在哪|指针`：只说这一条，不把整次实验标成测量不可信，也不改判决，不改 `check` 的退出码。原因里不能写 `@` 或 `|`。写了 `#` 却没写原因，写入时拒绝。cairn 不启动进程。事后用 `edit --ran` 追加、`--ran-remove` 按同一行摘除。没有指针时 `doctor` 报 `run-no-pointer`。
 - 这次产出了哪些文件，用 `--artifact 产物|指针`。这不是 `--evidence`，也不是 `--ran`：只记文件在哪，不改判决，也不改 `check` 的退出码。事后用 `edit --artifact` 追加、`--artifact-remove` 按同一行摘除。缺产物名或指针的行写不进去；手写的坏行会让整份节点读不进来。
 - 什么情况算这次做完，用 `--exit "<一句>"`，写进 `exitCriteria`。这不是判决，也不改 `check` 的退出码；搜到这句话只是正文命中。事后用 `edit --exit` 改，`--exit ""` 去掉。已定案也能改。不进 `verdict`。
 - 这次结果或这条结论在哪一段成立，用 `--scope "<一句>"`，写进 `scope`。这不是 `conditions`（轴=值），也不改 `check` 的退出码；没写不等于到处成立。搜到这句话只是正文命中，命中该节点时会带上这句。实验用 `log --scope`，结论用 `fnd --scope`。事后用 `edit --scope` 改，`--scope ""` 去掉。已定案也能改。不进 `verdict`。

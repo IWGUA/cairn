@@ -397,6 +397,14 @@ function replicationJson(graph: Ctx["session"]["graph"], node: AnyNode): Record<
   return extra;
 }
 
+/** 命中时只把「这一次的数字不算」写出来。没有这句话就不提跑的记录。 */
+function voidedRunLines(node: AnyNode): string[] {
+  if (node.kind !== "experiment") return [];
+  return node.runs
+    .filter((run) => run.invalidReason.trim())
+    .map((run) => `   这次跑的数字不算: ${formatRunRecord(run)}`);
+}
+
 function checkItemLines(ctx: Ctx, item: CheckItem): string[] {
   const graph = ctx.session.graph;
   const node = item.node;
@@ -412,6 +420,7 @@ function checkItemLines(ctx: Ctx, item: CheckItem): string[] {
   if (scope) lines.push(`   范围: ${scope}`);
   const poisonScope = item.signals.poisonedEvidence?.poisonScope?.trim() ?? "";
   if (poisonScope) lines.push(`   测量范围: ${poisonScope}`);
+  lines.push(...voidedRunLines(node));
   lines.push(...replicationLines(graph, node));
   lines.push(...usageLines(graph, node));
   lines.push(...objectionLines(graph, node));
@@ -530,6 +539,13 @@ export function cmdCheck(ctx: Ctx): number {
         ...(item.signals.poisonedEvidence?.poisonScope
           ? { poisonScope: item.signals.poisonedEvidence.poisonScope }
           : {}),
+        ...(item.node.kind === "experiment" && item.node.runs.some((run) => run.invalidReason.trim())
+          ? {
+              voidedRuns: item.node.runs
+                .filter((run) => run.invalidReason.trim())
+                .map((run) => formatRunRecord(run)),
+            }
+          : {}),
         ...replicationJson(graph, item.node),
         ...usageJson(graph, item.node),
         ...objectionJson(graph, item.node),
@@ -635,7 +651,10 @@ export function cmdWhy(ctx: Ctx): number {
     if (node.conditions.length > 0) lines.push(`   条件: ${node.conditions.join(" · ")}`);
     if (node.runs.length > 0) {
       lines.push("   跑过:");
-      for (const run of node.runs) lines.push(`     - ${formatRunRecord(run)}`);
+      for (const run of node.runs) {
+        const note = run.invalidReason.trim() ? "（数字不算，不是判决）" : "";
+        lines.push(`     - ${formatRunRecord(run)}${note}`);
+      }
     }
     if (node.artifacts.length > 0) {
       lines.push("   产物:");
