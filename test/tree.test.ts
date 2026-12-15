@@ -450,6 +450,33 @@ describe("tree: 输出文件", () => {
     }
   });
 
+  test("方向根笔记正文有一行 Scope，其它类型没有", () => {
+    const { fixture, byCairn } = exportFixture();
+    try {
+      const scopeLine = "- Scope: 本帧只含这一方向；卡点不是目标的父；结论不进树。";
+
+      for (const id of ["dir-main", "dir-paused", "dir-dead", "dir-done", "dir-dup"]) {
+        const text = byCairn.get(id)!.text;
+        const paper = text.indexOf("\n## Paper paragraph\n");
+        const head = paper < 0 ? text : text.slice(0, paper);
+        expect(frontmatterField(text, "type")).toBe("motivation");
+        expect(head.split(scopeLine)).toHaveLength(2);
+        expect(head).toContain("本帧只含这一方向");
+        expect(head).toContain("卡点不是目标的父");
+        expect(head).toContain("结论不进树");
+      }
+
+      for (const { text } of byCairn.values()) {
+        const type = frontmatterField(text, "type");
+        const id = frontmatterField(text, "cairn_id") ?? "";
+        if (type === "motivation" && !id.startsWith("synthetic:")) continue;
+        expect(text).not.toContain(scopeLine);
+      }
+    } finally {
+      fixture.cleanup();
+    }
+  });
+
   test("实验笔记有证据指针才写 ## References，每行一个；没有就不写这一节", () => {
     const { fixture, byCairn } = exportFixture();
     try {
