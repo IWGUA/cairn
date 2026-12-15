@@ -1109,6 +1109,54 @@ describe("查看命令", () => {
     }
   });
 
+  test("frontier 进行中实验日期不是合法公历日时行末标日期无效，合法日和空日期不加，不改节点", async () => {
+    const { root, cleanup } = tempDir();
+    try {
+      const init = await runInProcess(["--root", root, "init", "--name", "frontier-date"]);
+      expect(init.code, init.err).toBe(0);
+      const leap = await runInProcess([
+        "--root",
+        root,
+        "log",
+        "闰日合法",
+        "--id",
+        "exp-leap",
+        "--date",
+        "2024-02-29",
+      ]);
+      expect(leap.code, leap.err).toBe(0);
+      const empty = await runInProcess(["--root", root, "log", "空日期", "--id", "exp-empty-date"]);
+      expect(empty.code, empty.err).toBe(0);
+      const bad = await runInProcess(["--root", root, "log", "占位", "--id", "exp-bad-date"]);
+      expect(bad.code, bad.err).toBe(0);
+
+      const emptyPath = join(root, ".cairn", "nodes", "exp-empty-date.md");
+      const emptyBefore = readFileSync(emptyPath, "utf8");
+      writeFileSync(emptyPath, emptyBefore.replace(/^date: .*\n/m, ""));
+
+      const badPath = join(root, ".cairn", "nodes", "exp-bad-date.md");
+      const before = readFileSync(badPath, "utf8");
+      writeFileSync(badPath, before.replace(/^date: .*\n/m, "date: 2026-02-30\n"));
+
+      const human = await runInProcess(["--root", root, "frontier"]);
+      expect(human.code, human.err).toBe(0);
+      const badLine = human.out.split("\n").find((text) => text.includes("exp-bad-date"));
+      const leapLine = human.out.split("\n").find((text) => text.includes("exp-leap"));
+      const emptyLine = human.out.split("\n").find((text) => text.includes("exp-empty-date"));
+      expect(badLine).toBeDefined();
+      expect(leapLine).toBeDefined();
+      expect(emptyLine).toBeDefined();
+      expect(badLine!.trimEnd().endsWith("日期无效")).toBe(true);
+      expect(leapLine).not.toContain("日期无效");
+      expect(emptyLine).not.toContain("日期无效");
+      expect(human.out.match(/日期无效/g)?.length).toBe(1);
+      expect(readFileSync(badPath, "utf8")).toContain("date: 2026-02-30");
+      expect(readFileSync(emptyPath, "utf8")).not.toMatch(/^date:/m);
+    } finally {
+      cleanup();
+    }
+  });
+
   test("brief 进行中实验有 bead 才带 id，没有则不显示", async () => {
     const { root, cleanup } = tempDir();
     try {
