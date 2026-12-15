@@ -73,6 +73,43 @@ describe("log --date", () => {
     }
   });
 
+  test("2100-02-29 is rejected and creates no node", async () => {
+    const project = tempDir("cairn-date-century-");
+    try {
+      Store.init(project.root);
+      const result = await runInProcess([
+        "--root",
+        project.root,
+        "log",
+        "整百年非闰日",
+        "--date",
+        "2100-02-29",
+      ]);
+      expect(result.code).toBe(1);
+      expect(result.err).toContain("日须落在该月");
+      expect(result.err).toContain("2100-02-29");
+      expect(Store.open(project.root).nodes.size).toBe(0);
+      expect(readdirSync(join(project.root, ".cairn", "nodes"))).toEqual([]);
+    } finally {
+      project.cleanup();
+    }
+  });
+
+  test("2000-02-29 is accepted", async () => {
+    const project = tempDir("cairn-date-400-");
+    try {
+      Store.init(project.root);
+      const result = await runInProcess(["--root", project.root, "log", "四百年闰日", "--date", "2000-02-29", "--json"]);
+      expect(result.code, result.err + result.out).toBe(0);
+      const summary = JSON.parse(result.out) as { node: { id: string; date: string } };
+      expect(summary.node.date).toBe("2000-02-29");
+      expect(summary.node.id).toMatch(/^exp-000229-/);
+      expect(Store.open(project.root).nodes.size).toBe(1);
+    } finally {
+      project.cleanup();
+    }
+  });
+
   test("2026-02-29 with a new blocker creates neither node", async () => {
     const project = tempDir("cairn-date-day-");
     try {
