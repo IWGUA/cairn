@@ -35,6 +35,9 @@
  * 唯一例外是 setPlanMarker()：只在方向节点 frontmatter 增删一行 `plan: true`（开发计划标记）。
  * 独立实现：只依赖 Node/Bun 内置模块与 `.cairn/nodes/*.md` 节点文件格式契约，
  * 不 import cairn 的 Session / Store / Graph / model（读图、派生状态都在本文件内）。
+ * 唯一例外是证据指针解析：正文 References 的「（缺失）」判断复用 evidence.ts 的
+ * resolveEvidencePointer，并用 store.ts 的 loadConfig 只读一次 `.cairn/config.json`
+ * 的 evidenceRoots，与 doctor 同一套指针解析；不实例化 Store，不借它读图。
  */
 
 import { randomUUID } from "node:crypto";
@@ -54,6 +57,9 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+
+import { resolveEvidencePointer } from "./evidence.ts";
+import { loadConfig, type TrailConfig } from "./store.ts";
 
 // ---------------------------------------------------------------------------
 // 独立错误与本地节点契约（不依赖 cairn 的 Session / Store / Graph / model）
@@ -1773,8 +1779,10 @@ interface RenderCtx {
   graph: TreeGraph;
   date: string;
   basenameById: Map<string, string>;
-  /** 项目根。正文 References 只用它判断相对路径是否存在。 */
+  /** 项目根。正文 References 用它配合 config 做指针解析（与 doctor 同一套）。 */
   projectRoot: string;
+  /** 只读一次的 `.cairn/config.json` 解析结果，供 References 判断 evidenceRoots 映射。 */
+  config: TrailConfig;
 }
 
 function refText(ctx: RenderCtx, id: string): string {
@@ -1798,48 +1806,25 @@ function bodyOf(node: AnyNode | null): string {
  * 正文「## References」：每行一个已有证据指针（与 frontmatter `sources` 同序）。
  * 没有指针就不写这一节。不编「已知 / 新」，也不把指针拷进 sources 以外的新字段。
  *
- * 相对项目根的普通路径，文件不存在时在这一行末尾加「（缺失）」。
- * runs://、commit:、namespace:、绝对路径不判断。行号（path:12、path:12-30）先去掉再看文件。
+ * 缺失判断与 doctor 共用 resolveEvidencePointer（读传入的 config 里的 evidenceRoots）：
+ * uri / commit、未配置的 namespace、绝对路径不判断；显式配置的外部根与项目内路径
+ * 文件不存在时在行尾加「（缺失）」。行号（path:12、path:12-30）由解析器去掉再看文件。
  * 标记只出现在正文；frontmatter 的 sources 仍是原始指针。
- * 不读 evidenceRoots：首段命中外部根的相对路径仍按项目根查，可能误标。
  */
-const REFERENCE_URI_RE = /^[a-z][a-z0-9+.-]*:\/\//i;
-const REFERENCE_NAMESPACE_RE = /^[A-Za-z][A-Za-z0-9+._-]*$/;
-const REFERENCE_LOCATOR_RE = /^(\d+(?:-\d+)?)$/;
-
-/** 去掉末尾合法行号（:12 或 :12-30）。非法行号留在路径里，不当作文件名的一部分剥掉。 */
-function stripReferenceLocator(value: string): string {
-  const match = /:(\d+(?:-\d+)?)$/.exec(value);
-  if (!match) return value;
-  const startText = match[1]!.split("-", 1)[0]!;
-  const endText = match[1]!.includes("-") ? match[1]!.slice(match[1]!.indexOf("-") + 1) : startText;
-  const start = Number(startText);
-  const end = Number(endText);
-  if (!Number.isInteger(start) || !Number.isInteger(end) || start < 1 || end < start) return value;
-  return value.slice(0, match.index);
-}
-
-function referenceDisplay(projectRoot: string, source: string): string {
-  const raw = source.trim();
-  if (REFERENCE_URI_RE.test(raw) || raw.startsWith("commit:")) return source;
-
-  const colon = raw.indexOf(":");
-  const suffix = colon > 0 ? raw.slice(colon + 1) : "";
-  const bareLocator = colon > 0 && REFERENCE_LOCATOR_RE.test(suffix) && !/[\\/]/.test(suffix);
-  if (colon > 0 && !bareLocator) {
-    const namespace = raw.slice(0, colon);
-    const rest = raw.slice(colon + 1);
-    if (REFERENCE_NAMESPACE_RE.test(namespace) && rest && !isAbsolute(rest)) return source;
+function referenceDisplay(projectRoot: string, config: TrailConfig, source: string): string {
+  const resolved = resolveEvidencePointer(projectRoot, config, source.trim());
+  if (resolved.kind === "uri" || resolved.kind === "commit") return source;
+  if (resolved.scope === "unmapped" || resolved.scope === "absolute-external") return source;
+  if (resolved.scope === "project" || resolved.scope === "configured-external") {
+    if (resolved.path && existsSync(resolved.path)) return source;
+    return `${source}（缺失）`;
   }
-
-  const path = stripReferenceLocator(raw);
-  if (!path || isAbsolute(path)) return source;
-  return existsSync(resolve(projectRoot, path)) ? source : `${source}（缺失）`;
+  return source;
 }
 
-function referenceLines(projectRoot: string, sources: readonly string[]): string[] {
+function referenceLines(projectRoot: string, config: TrailConfig, sources: readonly string[]): string[] {
   if (sources.length === 0) return [];
-  return ["", "## References", "", ...sources.map((source) => referenceDisplay(projectRoot, source))];
+  return ["", "## References", "", ...sources.map((source) => referenceDisplay(projectRoot, config, source))];
 }
 
 /**
@@ -1871,7 +1856,7 @@ function experimentBody(ctx: RenderCtx, entry: TreeEntry, experiment: Experiment
     ...relationLines(ctx, "前提", experiment.assumes),
   ];
   lines.push(...(produced.length > 0 ? produced : ["- （无）"]));
-  lines.push(...referenceLines(ctx.projectRoot, entry.sources));
+  lines.push(...referenceLines(ctx.projectRoot, ctx.config, entry.sources));
   lines.push("", "## 跨边关系", "");
   const cross = [
     ...relationLines(ctx, "direction", experiment.direction),
@@ -2185,6 +2170,15 @@ export function exportTree(graph: TreeGraph, options: ExportOptions): TreeSummar
       ? { includeDirectionIds: options.includeDirectionIds }
       : {}),
   });
+  // References 的指针解析要吃 evidenceRoots：只读一次 config，坏 JSON 时回退无映射，
+  // 不让整次导出失败（loadTreeGraph 也只查 config.json 存在、不解析它）。
+  let treeConfig: TrailConfig;
+  try {
+    treeConfig = loadConfig(dataDir);
+  } catch {
+    treeConfig = { version: 1, conditions: {} };
+  }
+
   const basenameById = new Map(plan.entries.map((entry) => [entry.cairnId, entry.basename]));
 
   const manifestPath = join(outDir, MANIFEST_NAME);
@@ -2246,7 +2240,7 @@ export function exportTree(graph: TreeGraph, options: ExportOptions): TreeSummar
     if (effective.preserved) preservedNext++;
     contents.set(
       entry.relPath,
-      renderEntry(entry, { graph, date, basenameById, projectRoot }, effective.next),
+      renderEntry(entry, { graph, date, basenameById, projectRoot, config: treeConfig }, effective.next),
     );
   }
   for (const entry of plan.entries) {

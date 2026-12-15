@@ -208,7 +208,7 @@ export function writeConfigObject(dataDir: string, object: Record<string, unknow
   writeFileAtomic(join(dataDir, "config.json"), `${JSON.stringify(object, null, 2)}\n`);
 }
 
-function loadConfig(dataDir: string): TrailConfig {
+export function loadConfig(dataDir: string): TrailConfig {
   const object = readConfigObject(dataDir);
   const conditions: Record<string, string> = {};
   if (object.conditions && typeof object.conditions === "object" && !Array.isArray(object.conditions)) {
