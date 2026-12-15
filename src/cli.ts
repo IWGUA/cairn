@@ -71,6 +71,7 @@ const FLAG_HELP: Record<string, string> = {
   commit: "提交号（也算一条证据）",
   bead: "beads issue id（bd- 加字母数字，可含点；只记录，不调用 bd）",
   "bead-bad": "ls 只列 bead 非空且不是 bd- 加字母数字和点的实验（不改节点，不调用 bd）",
+  "date-bad": "ls 只列 date 不是合法公历日的节点（空日期不列，不改节点）",
   date: "日期 YYYY-MM-DD（默认今天）",
   id: "指定可读 id",
   alias: "别名（可重复）",
@@ -262,7 +263,7 @@ const COMMANDS: Record<string, CommandSpec> = {
   ls: {
     summary: "列表",
     usage:
-      "cairn ls [--kind …] [--verdict …] [--status …] [--direction …] [--bead bd-…] [--bead-bad] [--sort date|id|title] [--limit N]",
+      "cairn ls [--kind …] [--verdict …] [--status …] [--direction …] [--bead bd-…] [--bead-bad] [--date-bad] [--sort date|id|title] [--limit N]",
     flags: {
       kind: "value",
       verdict: "value",
@@ -270,6 +271,7 @@ const COMMANDS: Record<string, CommandSpec> = {
       direction: "value",
       bead: "value",
       "bead-bad": "bool",
+      "date-bad": "bool",
       sort: "value",
       limit: "value",
     },

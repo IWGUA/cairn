@@ -881,6 +881,56 @@ describe("查看命令", () => {
     }
   });
 
+  test("ls --date-bad 只列出 date 不是合法公历日的节点，空日期不列，退出码 0", async () => {
+    const { root, cleanup } = tempDir();
+    try {
+      const init = await runInProcess(["--root", root, "init", "--name", "ls-date-bad"]);
+      expect(init.code, init.err).toBe(0);
+      const leap = await runInProcess([
+        "--root",
+        root,
+        "log",
+        "闰年合法",
+        "--id",
+        "exp-leap",
+        "--date",
+        "2024-02-29",
+      ]);
+      expect(leap.code, leap.err).toBe(0);
+      const empty = await runInProcess(["--root", root, "log", "空日期", "--id", "exp-empty-date"]);
+      expect(empty.code, empty.err).toBe(0);
+      const bad = await runInProcess(["--root", root, "log", "占位", "--id", "exp-bad-date"]);
+      expect(bad.code, bad.err).toBe(0);
+
+      const emptyPath = join(root, ".cairn", "nodes", "exp-empty-date.md");
+      const emptyBefore = readFileSync(emptyPath, "utf8");
+      writeFileSync(emptyPath, emptyBefore.replace(/^date: .*\n/m, ""));
+
+      const badPath = join(root, ".cairn", "nodes", "exp-bad-date.md");
+      const before = readFileSync(badPath, "utf8");
+      writeFileSync(badPath, before.replace(/^date: .*\n/m, "date: 2026-02-30\n"));
+
+      const listed = await runInProcess(["--root", root, "--json", "ls", "--date-bad"]);
+      expect(listed.code, listed.err).toBe(0);
+      const data = JSON.parse(listed.out) as { total: number; nodes: { id: string; date: string }[] };
+      expect(data.total).toBe(1);
+      expect(data.nodes.map((node) => node.id)).toEqual(["exp-bad-date"]);
+      expect(data.nodes[0]?.date).toBe("2026-02-30");
+
+      const human = await runInProcess(["--root", root, "ls", "--date-bad"]);
+      expect(human.code, human.err).toBe(0);
+      expect(human.out).toContain("共 1 个节点");
+      expect(human.out).toContain("exp-bad-date");
+      expect(human.out).toContain("2026-02-30");
+      expect(human.out).not.toContain("exp-leap");
+      expect(human.out).not.toContain("exp-empty-date");
+      expect(readFileSync(badPath, "utf8")).toContain("date: 2026-02-30");
+      expect(readFileSync(emptyPath, "utf8")).not.toMatch(/^date:/m);
+    } finally {
+      cleanup();
+    }
+  });
+
   test("stats 与 doctor 的常规输出", async () => {
     const fixture = copyFixture();
     try {

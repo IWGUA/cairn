@@ -733,6 +733,8 @@ export function cmdLs(ctx: Ctx): number {
   const beadFilter = hasValue(ctx.args, "bead") ? (getValue(ctx.args, "bead") ?? "").trim() : null;
   // 只列 bead 非空、且不是 bd- 加字母数字和点的实验。不改节点，不调用 bd。没有匹配时列表为空，退出码仍为 0。
   const beadBad = hasFlag(ctx.args, "bead-bad");
+  // 只列 date 不是合法公历日的节点。空串表示未填，calendarDateError 认为合法，不列。不改节点。没有匹配时列表为空，退出码仍为 0。
+  const dateBad = hasFlag(ctx.args, "date-bad");
   const sort = getValue(ctx.args, "sort") ?? "date";
   if (!["date", "id", "title"].includes(sort)) {
     throw new CairnError("bad-sort", `无效排序: ${sort}（可选: date / id / title）`);
@@ -760,6 +762,9 @@ export function cmdLs(ctx: Ctx): number {
   }
   if (beadBad) {
     nodes = nodes.filter((node) => node.kind === "experiment" && node.bead !== "" && !BEAD_ID_RE.test(node.bead));
+  }
+  if (dateBad) {
+    nodes = nodes.filter((node) => calendarDateError(node.date) !== null);
   }
 
   if (sort === "date") {
