@@ -563,6 +563,45 @@ describe("查看命令", () => {
     }
   });
 
+  test("path 路线上的实验有 bead 才带 id，没有则那一行不含 bd-", async () => {
+    const { root, cleanup } = tempDir();
+    try {
+      const init = await runInProcess(["--root", root, "init", "--name", "path-bead"]);
+      expect(init.code, init.err).toBe(0);
+      const start = await runInProcess([
+        "--root",
+        root,
+        "log",
+        "路线起点，没有 bead",
+        "--id",
+        "exp-no-bead",
+      ]);
+      expect(start.code, start.err).toBe(0);
+      const next = await runInProcess([
+        "--root",
+        root,
+        "log",
+        "接着走的实验",
+        "--id",
+        "exp-with-bead",
+        "--bead",
+        "bd-a1b2",
+        "--from",
+        "exp-no-bead",
+      ]);
+      expect(next.code, next.err).toBe(0);
+
+      const result = await runInProcess(["--root", root, "path", "exp-with-bead"]);
+      expect(result.code, result.err).toBe(0);
+      expect(result.out).toContain("exp-with-bead  beads: bd-a1b2");
+      const noBeadLine = result.out.split("\n").find((text) => text.includes("exp-no-bead"));
+      expect(noBeadLine).toBeDefined();
+      expect(noBeadLine).not.toContain("bd-");
+    } finally {
+      cleanup();
+    }
+  });
+
   test("ls 过滤与 JSON", async () => {
     const fixture = copyFixture();
     try {
