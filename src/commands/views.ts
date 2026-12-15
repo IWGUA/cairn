@@ -36,7 +36,7 @@ import {
 } from "./context.ts";
 import type { ReopenSignals } from "../graph.ts";
 import type { LoadIssue } from "../store.ts";
-import { previousRevision, type PreviousRevision } from "./previous.ts";
+import { previousRevision, type FieldChange, type PreviousRevision } from "./previous.ts";
 
 export interface HealthReport {
   issues: LoadIssue[];
@@ -372,8 +372,22 @@ function pushRefSection(lines: string[], label: string, graph: Ctx["session"]["g
   for (const id of ids) lines.push(`     - ${refSummary(graph, id)}`);
 }
 
+function formatListSide(label: string, items: readonly string[]): string {
+  if (items.length === 0) return "";
+  return `${label} ${items.join(" · ")}`;
+}
+
+function formatFieldChange(field: string, change: FieldChange | undefined): string {
+  if (!change) return field;
+  if ("from" in change) return `${field}: ${change.from} -> ${change.to}`;
+  const parts = [formatListSide("+", change.added), formatListSide("-", change.removed)].filter(Boolean);
+  if (parts.length === 0) return field;
+  return `${field}: ${parts.join(" ")}`;
+}
+
 function previousLines(previous: PreviousRevision): string[] {
-  return [`   相对提交 ${previous.commit.slice(0, 7)} 改了: ${previous.changed.join("、")}`];
+  const shown = previous.changed.map((field) => formatFieldChange(field, previous.values?.[field]));
+  return [`   相对提交 ${previous.commit.slice(0, 7)} 改了: ${shown.join("、")}`];
 }
 
 export function cmdWhy(ctx: Ctx): number {

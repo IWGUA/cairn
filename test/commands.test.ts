@@ -402,7 +402,11 @@ describe("查看命令", () => {
       const result = await runInProcess(["--root", root, "why", id, "--json"]);
       expect(result.code, result.err).toBe(0);
       return JSON.parse(result.out) as {
-        previous: { commit: string; changed: string[] } | null;
+        previous: {
+          commit: string;
+          changed: string[];
+          values: Record<string, { from?: string; to?: string; added?: string[]; removed?: string[] }>;
+        } | null;
       };
     };
 
@@ -441,8 +445,10 @@ describe("查看命令", () => {
       expect(dirty.previous?.commit).toMatch(/^[0-9a-f]{40}$/);
 
       const dirtyHuman = await runInProcess(["--root", root, "why", "exp-prev"]);
-      expect(dirtyHuman.out).toContain(`相对提交 ${dirty.previous?.commit.slice(0, 7)} 改了: title`);
-      expect(dirtyHuman.out).not.toContain("原标题");
+      expect(dirtyHuman.out).toContain(
+        `相对提交 ${dirty.previous?.commit.slice(0, 7)} 改了: title: 原标题 -> 新标题`,
+      );
+      expect(dirty.previous?.values.title).toEqual({ from: "原标题", to: "新标题" });
 
       expect(git(["add", "-A"]).exitCode).toBe(0);
       expect(git(["commit", "-m", "rename"]).exitCode).toBe(0);
@@ -474,7 +480,12 @@ describe("查看命令", () => {
 
       const aliased = await runInProcess(["--root", root, "edit", "exp-prev", "--alias", "+新别名"]);
       expect(aliased.code, aliased.err).toBe(0);
-      expect((await why("exp-prev")).previous?.changed).toEqual(["aliases"]);
+      const aliasDiff = await why("exp-prev");
+      expect(aliasDiff.previous?.changed).toEqual(["aliases"]);
+      expect(aliasDiff.previous?.values.aliases).toEqual({ added: ["新别名"], removed: [] });
+      const aliasHuman = await runInProcess(["--root", root, "why", "exp-prev"]);
+      expect(aliasHuman.out).toContain("aliases: + 新别名");
+      expect(aliasHuman.out).not.toContain("旧别名");
 
       const evidenced = await runInProcess([
         "--root",
@@ -485,7 +496,121 @@ describe("查看命令", () => {
         "runs://new.json",
       ]);
       expect(evidenced.code, evidenced.err).toBe(0);
-      expect((await why("exp-prev")).previous?.changed).toEqual(["aliases", "evidence"]);
+      const evidenceDiff = await why("exp-prev");
+      expect(evidenceDiff.previous?.changed).toEqual(["aliases", "evidence"]);
+      expect(evidenceDiff.previous?.values.evidence).toEqual({ added: ["runs://new.json"], removed: [] });
+      const evidenceHuman = await runInProcess(["--root", root, "why", "exp-prev"]);
+      const evidenceLine = evidenceHuman.out.split("\n").find((line) => line.includes("改了:"));
+      expect(evidenceLine).toContain("evidence: + runs://new.json");
+      expect(evidenceLine).not.toContain("runs://old.json");
+    } finally {
+      cleanup();
+    }
+  });
+
+  test.skipIf(!Bun.which("git"))("why 短字段写出旧值到新值，正文只写字段名", async () => {
+    const { root, cleanup } = tempDir("cairn-why-values-");
+    const git = (args: string[]) =>
+      Bun.spawnSync({
+        cmd: [
+          "git",
+          "-c",
+          "user.email=test@example.com",
+          "-c",
+          "user.name=Cairn Test",
+          "-c",
+          "commit.gpgsign=false",
+          ...args,
+        ],
+        cwd: root,
+        env: { ...process.env, GIT_CONFIG_NOSYSTEM: "1" },
+        stdout: "pipe",
+        stderr: "pipe",
+      });
+    const sentence = "这次只改了正文里的一句说明";
+
+    try {
+      expect(git(["init", "-b", "main"]).exitCode).toBe(0);
+      expect((await runInProcess(["--root", root, "init"])).code).toBe(0);
+      const created = await runInProcess([
+        "--root",
+        root,
+        "log",
+        "值变化实验",
+        "--id",
+        "exp-values",
+        "--date",
+        "2026-12-15",
+        "--verdict",
+        "open",
+        "--method",
+        "旧方法说明不该出现在差异行",
+      ]);
+      expect(created.code, created.err).toBe(0);
+      expect(git(["add", "-A"]).exitCode).toBe(0);
+      expect(git(["commit", "-m", "add open experiment"]).exitCode).toBe(0);
+
+      const judged = await runInProcess(["--root", root, "verdict", "exp-values", "refute"]);
+      expect(judged.code, judged.err).toBe(0);
+      const rewritten = await runInProcess([
+        "--root",
+        root,
+        "edit",
+        "exp-values",
+        "--body",
+        sentence,
+        "--method",
+        "新方法说明同样不该出现",
+      ]);
+      expect(rewritten.code, rewritten.err).toBe(0);
+
+      const human = await runInProcess(["--root", root, "why", "exp-values"]);
+      expect(human.code, human.err).toBe(0);
+      const diffLine = human.out.split("\n").find((line) => line.includes("改了:"));
+      expect(diffLine).toContain("verdict: open -> refute");
+      expect(diffLine).toContain("body");
+      expect(diffLine).toContain("method");
+      expect(diffLine).not.toContain(sentence);
+      expect(diffLine).not.toContain("旧方法说明不该出现在差异行");
+      expect(diffLine).not.toContain("新方法说明同样不该出现");
+      expect(human.out).not.toContain(sentence);
+      expect(human.out).not.toContain("旧方法说明不该出现在差异行");
+
+      const json = await runInProcess(["--root", root, "why", "exp-values", "--json"]);
+      const previous = (
+        JSON.parse(json.out) as {
+          previous: { changed: string[]; values: Record<string, { from?: string; to?: string }> } | null;
+        }
+      ).previous;
+      expect(previous?.changed).toEqual(["body", "method", "verdict"]);
+      expect(previous?.values.verdict).toEqual({ from: "open", to: "refute" });
+      expect(previous?.values.body).toBeUndefined();
+      expect(previous?.values.method).toBeUndefined();
+
+      expect(git(["add", "-A"]).exitCode).toBe(0);
+      expect(git(["commit", "-m", "record refute"]).exitCode).toBe(0);
+      const clean = await runInProcess(["--root", root, "why", "exp-values", "--json"]);
+      expect(clean.code, clean.err).toBe(0);
+      expect((JSON.parse(clean.out) as { previous: unknown }).previous).not.toBeNull();
+
+      const other = await runInProcess([
+        "--root",
+        root,
+        "log",
+        "另一个实验",
+        "--id",
+        "exp-other-values",
+        "--date",
+        "2026-12-15",
+      ]);
+      expect(other.code, other.err).toBe(0);
+      expect(git(["add", "-A"]).exitCode).toBe(0);
+      expect(git(["commit", "-m", "unrelated"]).exitCode).toBe(0);
+      const quiet = await runInProcess(["--root", root, "why", "exp-values", "--json"]);
+      expect(quiet.code, quiet.err).toBe(0);
+      expect((JSON.parse(quiet.out) as { previous: unknown }).previous).toBeNull();
+      const quietHuman = await runInProcess(["--root", root, "why", "exp-values"]);
+      expect(quietHuman.code, quietHuman.err).toBe(0);
     } finally {
       cleanup();
     }
