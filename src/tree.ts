@@ -1902,6 +1902,7 @@ function entryBody(ctx: RenderCtx, entry: TreeEntry): string[] {
     lines.push(
       `- 关联假设 ${graph.hypotheses().filter((h) => h.direction.includes(node.id)).length} 个 · 关联实验 ${graph.experimentsForDirection(node.id).length} 个`,
     );
+    lines.push("- Scope: 本帧只含这一方向；卡点不是目标的父；结论不进树。");
     const cross = [
       ...relationLines(ctx, "needs", node.needs),
       ...relationLines(ctx, "hits", node.hits),
