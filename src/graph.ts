@@ -142,6 +142,7 @@ function refFields(node: AnyNode): RefField[] {
       return [
         { field: "supersedes", values: node.supersedes, expect: ["finding"] },
         { field: "assumes", values: node.assumes, expect: ["finding"] },
+        { field: "gathers", values: node.gathers, expect: ["experiment"] },
       ];
   }
 }
@@ -162,6 +163,7 @@ export class Graph {
     this.canonicalizeRefs();
     this.flagExplanationCycles();
     this.flagComparisonCycles();
+    this.flagGatherCycles();
     this.buildSuperseded();
   }
 
@@ -272,6 +274,57 @@ export class Graph {
     }
   }
 
+  /**
+   * 汇总不能绕回自己。结论收实验，实验的 yields 又产出结论；隔着这几跳指回来仍是环。
+   * 汇总不是产出，也不改判决，但互相指没有信息。
+   */
+  private flagGatherCycles(): void {
+    const findings = this.findings();
+    const findingIndex = new Map(findings.map((finding) => [finding.id, finding]));
+    const state = new Map<string, number>();
+    const stack: string[] = [];
+    const onStack = new Set<string>();
+    const reported = new Set<string>();
+
+    const visit = (id: string): void => {
+      state.set(id, 1);
+      stack.push(id);
+      onStack.add(id);
+      const node = this.nodes.get(id);
+      const nextIds: string[] = [];
+      if (node?.kind === "finding") nextIds.push(...node.gathers);
+      else if (node?.kind === "experiment") nextIds.push(...node.yields);
+      for (const nextId of [...new Set(nextIds)]) {
+        if (!this.nodes.has(nextId)) continue;
+        const mark = state.get(nextId) ?? 0;
+        if (mark === 0) visit(nextId);
+        else if (onStack.has(nextId)) {
+          const start = stack.indexOf(nextId);
+          const cycle = stack.slice(start);
+          const key = [...cycle].sort().join(",");
+          if (reported.has(key)) continue;
+          reported.add(key);
+          const owner = cycle.map((item) => findingIndex.get(item)).find((item) => item !== undefined);
+          const anchor = owner ?? findings[0];
+          if (!anchor) continue;
+          this.issues.push({
+            severity: "error",
+            code: "gathers-cycle",
+            message: `汇总绕回了自己: ${[...cycle, cycle[0]!].join(" → ")}。汇总不是产出，也不能成环`,
+            ...(anchor.file ? { file: anchor.file } : {}),
+          });
+        }
+      }
+      stack.pop();
+      onStack.delete(id);
+      state.set(id, 2);
+    };
+
+    for (const finding of findings) {
+      if ((state.get(finding.id) ?? 0) === 0) visit(finding.id);
+    }
+  }
+
   /** 观察和检验不能是同一个实验：那会把「要解释的现象」和「对解释的检验」缠成环。 */
   private flagExplanationCycles(): void {
     for (const hypothesis of this.hypotheses()) {
@@ -355,6 +408,13 @@ export class Graph {
 
   supersededBy(id: string): string[] {
     return [...(this.supersededIndex.get(id) ?? [])];
+  }
+
+  /** 把这次实验收进汇总的结论，按 id 排序。汇总不是产出。 */
+  gatheredBy(experimentId: string): FindingNode[] {
+    return this.findings()
+      .filter((finding) => finding.gathers.includes(experimentId))
+      .sort((left, right) => left.id.localeCompare(right.id));
   }
 
   /** 把这次实验当成对照的实验，按 id 排序。对照不是子节点。 */
@@ -888,6 +948,9 @@ export class Graph {
       } else if (node.kind === "finding") {
         if (node.supersedes.includes(node.id)) {
           issues.push(issue(node, "error", "self-supersede", `${node.id}: 结论推翻自己`));
+        }
+        if (node.gathers.includes(node.id)) {
+          issues.push(issue(node, "error", "self-gather", `${node.id}: 结论汇总自己`));
         }
       }
     }

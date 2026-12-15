@@ -161,6 +161,11 @@ export interface FindingNode extends NodeBase {
   supersedes: string[];
   assumes: string[];
   evidence: string[];
+  /**
+   * 这条结论收进来的实验。
+   * 不是产出：实验的 yields 说「这次产出了它」，gathers 说「它把这几次收成一条」。
+   */
+  gathers: string[];
 }
 
 export type AnyNode = DirectionNode | HypothesisNode | ExperimentNode | BlockerNode | FindingNode;
@@ -338,6 +343,7 @@ export function newFinding(id = "", title = ""): FindingNode {
     supersedes: [],
     assumes: [],
     evidence: [],
+    gathers: [],
   };
 }
 
@@ -417,6 +423,7 @@ export function validateFinding(node: FindingNode): string[] {
   const errors = conditionListErrors(node.conditions);
   if (node.id && node.supersedes.includes(node.id)) errors.push("结论不能推翻自己");
   if (node.id && node.assumes.includes(node.id)) errors.push("结论不能依赖自己");
+  if (node.id && node.gathers.includes(node.id)) errors.push("结论不能汇总自己");
   return errors;
 }
 
@@ -658,7 +665,7 @@ const KIND_KEYS: Record<Kind, string[]> = {
     "poisonReason",
   ],
   blocker: ["type", "status", "resolvedBy", "resolved_by", "resolved-by", "conditions"],
-  finding: ["confidence", "conditions", "supersedes", "assumes", "evidence"],
+  finding: ["confidence", "conditions", "supersedes", "assumes", "evidence", "gathers"],
 };
 
 const KNOWN_KEYS = Object.fromEntries(
@@ -798,6 +805,7 @@ export function parseNode(text: string, file?: string): ParseOutcome {
         supersedes: asArray(data.supersedes),
         assumes: asArray(data.assumes),
         evidence: asArray(data.evidence),
+        gathers: asArray(data.gathers),
         extra,
       };
       break;
@@ -846,6 +854,7 @@ function relationGroups(node: AnyNode): RelationGroup[] {
       return [
         { label: "推翻", ids: node.supersedes },
         { label: "依赖前提", ids: node.assumes },
+        { label: "汇总", ids: node.gathers },
       ];
   }
 }
@@ -986,6 +995,7 @@ export function serializeNode(node: AnyNode, options: SerializeOptions = {}): st
       emitList(lines, "supersedes", node.supersedes);
       emitList(lines, "assumes", node.assumes);
       emitList(lines, "evidence", node.evidence);
+      emitList(lines, "gathers", node.gathers);
       break;
   }
 

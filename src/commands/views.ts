@@ -499,6 +499,7 @@ export function cmdWhy(ctx: Ctx): number {
     pushRefSection(lines, "依赖前提", graph, node.assumes);
     pushRefSection(lines, "撞到卡点", graph, node.hits);
     pushRefSection(lines, "产出结论", graph, node.yields);
+    pushRefSection(lines, "被这些结论汇总", graph, graph.gatheredBy(node.id).map((finding) => finding.id));
     lines.push(...alternativeLines(graph, node));
   } else if (node.kind === "finding") {
     lines.push(`   置信度: ${node.confidence}`);
@@ -514,6 +515,7 @@ export function cmdWhy(ctx: Ctx): number {
     }
     pushRefSection(lines, "推翻", graph, node.supersedes);
     pushRefSection(lines, "依赖前提", graph, node.assumes);
+    pushRefSection(lines, "汇总实验", graph, node.gathers);
     pushRefSection(lines, "由实验产出", graph, graph.yieldedBy(node.id).map((experiment) => experiment.id));
     pushRefSection(lines, "被这些节点依赖", graph, graph.usersOfPremise(node.id).map((user) => user.id));
   } else if (node.kind === "blocker") {

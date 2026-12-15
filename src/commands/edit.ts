@@ -19,6 +19,7 @@ import {
 import {
   assertComparisonLink,
   assertExplanationLink,
+  assertGatherLink,
   findOne,
   nodeState,
   nodeView,
@@ -83,6 +84,8 @@ export function cmdEdit(ctx: Ctx): number {
   const ofRemove = getValues(ctx.args, "of-remove");
   const againstAdd = getValues(ctx.args, "against");
   const againstRemove = getValues(ctx.args, "against-remove");
+  const gathersAdd = getValues(ctx.args, "gathers");
+  const gathersRemove = getValues(ctx.args, "gathers-remove");
   const poisonBy = getValues(ctx.args, "poison-by");
   const poisonReason = hasValue(ctx.args, "poison-reason") ? (getValue(ctx.args, "poison-reason") ?? "").trim() : undefined;
   const poisonClear = hasFlag(ctx.args, "poison-clear");
@@ -106,6 +109,9 @@ export function cmdEdit(ctx: Ctx): number {
   if ((againstAdd.length > 0 || againstRemove.length > 0) && node.kind !== "experiment") {
     throw new CairnError("wrong-kind", `--against 只用于实验节点（${node.id} 是${node.kind}）`);
   }
+  if ((gathersAdd.length > 0 || gathersRemove.length > 0) && node.kind !== "finding") {
+    throw new CairnError("wrong-kind", `--gathers 只用于结论节点（${node.id} 是${node.kind}）`);
+  }
   const hypAddIds = hypAdd.length > 0 ? resolveRefs(ctx, hypAdd, { field: "--hyp", expect: ["hypothesis"] }) : [];
   const hypRemoveIds = hypRemove.length > 0 ? resolveRefs(ctx, hypRemove, { field: "--hyp-remove", expect: ["hypothesis"] }) : [];
   const dirAddIds = dirAdd.length > 0 ? resolveRefs(ctx, dirAdd, { field: "--dir", expect: ["direction"] }) : [];
@@ -118,6 +124,12 @@ export function cmdEdit(ctx: Ctx): number {
   const againstRemoveIds =
     againstRemove.length > 0
       ? resolveRefs(ctx, againstRemove, { field: "--against-remove", expect: ["experiment"] })
+      : [];
+  const gathersAddIds =
+    gathersAdd.length > 0 ? resolveRefs(ctx, gathersAdd, { field: "--gathers", expect: ["experiment"] }) : [];
+  const gathersRemoveIds =
+    gathersRemove.length > 0
+      ? resolveRefs(ctx, gathersRemove, { field: "--gathers-remove", expect: ["experiment"] })
       : [];
   if (node.kind === "experiment" && node.final && (hasValue(ctx.args, "verdict") || hasFlag(ctx.args, "final"))) {
     throw new CairnError(
@@ -243,6 +255,15 @@ export function cmdEdit(ctx: Ctx): number {
     }
     case "finding": {
       const finding = node as FindingNode;
+      if (gathersAddIds.length > 0 || gathersRemoveIds.length > 0) {
+        finding.gathers = [
+          ...new Set([
+            ...finding.gathers.filter((id) => !gathersRemoveIds.includes(id)),
+            ...gathersAddIds.filter((id) => !gathersRemoveIds.includes(id)),
+          ]),
+        ];
+        assertGatherLink(ctx.session.graph, finding.id, finding.gathers);
+      }
       if (hasValue(ctx.args, "conditions") || hasValue(ctx.args, "conditions-append")) {
         finding.conditions = applyListField(finding.conditions, ctx, "conditions", force);
       }

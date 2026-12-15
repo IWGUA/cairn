@@ -64,6 +64,8 @@ const FLAG_HELP: Record<string, string> = {
   from: "接续的实验（可重复）",
   against: "这次比的是哪次实验（可重复）。不是 --from：对照不是父节点",
   "against-remove": "edit 摘除对照实验（可重复）",
+  gathers: "这条结论收进来的实验（可重复）。不是 --yields：汇总不是产出，不改判决",
+  "gathers-remove": "edit 摘除汇总的实验（可重复）",
   hits: "撞到的卡点（可重复；new:<标题> 新建）",
   yields: "产出的结论（可重复；new:<标题> 新建）",
   assumes: "依赖的前提结论（可重复）",
@@ -187,7 +189,7 @@ const COMMANDS: Record<string, CommandSpec> = {
   edit: {
     summary: "编辑节点（不改已定案 verdict）；可追加 evidence，可用 --hyp/--dir 事后补挂，可标测量不可信",
     usage:
-      'cairn edit <id> [--title …] [--bead …] [--hyp …] [--dir …] [--of …] [--of-remove …] [--against …] [--against-remove …] [--poison-by …] [--poison-reason …] [--poison-clear] [--alias +a/−a …] [--status …] [--type …] [--conditions-append …]',
+      'cairn edit <id> [--title …] [--bead …] [--hyp …] [--dir …] [--of …] [--of-remove …] [--against …] [--against-remove …] [--gathers …] [--gathers-remove …] [--poison-by …] [--poison-reason …] [--poison-clear] [--alias +a/−a …] [--status …] [--type …] [--conditions-append …]',
     flags: {
       title: "value",
       bead: "value",
@@ -199,6 +201,8 @@ const COMMANDS: Record<string, CommandSpec> = {
       "of-remove": "value",
       against: "value",
       "against-remove": "value",
+      gathers: "value",
+      "gathers-remove": "value",
       "poison-by": "value",
       "poison-reason": "value",
       "poison-clear": "bool",
@@ -262,7 +266,8 @@ const COMMANDS: Record<string, CommandSpec> = {
   },
   fnd: {
     summary: "新建结论",
-    usage: 'cairn fnd "<标题>" [--confidence high] [--conditions …] [--evidence …] [--supersedes …]',
+    usage:
+      'cairn fnd "<标题>" [--confidence high] [--conditions …] [--evidence …] [--supersedes …] [--gathers <实验>]',
     flags: {
       confidence: "value",
       conditions: "value",
@@ -270,6 +275,7 @@ const COMMANDS: Record<string, CommandSpec> = {
       commit: "value",
       supersedes: "value",
       assumes: "value",
+      gathers: "value",
       date: "value",
       id: "value",
       alias: "value",

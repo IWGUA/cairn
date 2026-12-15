@@ -163,6 +163,8 @@ export interface FindingNode extends NodeBase {
   supersedes: string[];
   assumes: string[];
   evidence: string[];
+  /** 这条结论收进来的实验。不是产出，也不是树的父子。空数组表示没有。 */
+  gathers: string[];
 }
 
 export type AnyNode = DirectionNode | HypothesisNode | ExperimentNode | BlockerNode | FindingNode;
@@ -414,7 +416,7 @@ const KIND_NODE_KEYS: Record<Kind, string[]> = {
     "poisonReason",
   ],
   blocker: ["type", "status", "resolvedBy", "resolved_by", "resolved-by", "conditions"],
-  finding: ["confidence", "conditions", "supersedes", "assumes", "evidence"],
+  finding: ["confidence", "conditions", "supersedes", "assumes", "evidence", "gathers"],
 };
 
 function parseTreeNodeFile(text: string, file: string): AnyNode {
@@ -534,6 +536,7 @@ function parseTreeNodeFile(text: string, file: string): AnyNode {
         supersedes: yamlAsArray(data.supersedes),
         assumes: yamlAsArray(data.assumes),
         evidence: yamlAsArray(data.evidence),
+        gathers: yamlAsArray(data.gathers),
       };
   }
 }
@@ -568,7 +571,7 @@ function treeRefLists(node: AnyNode): string[][] {
     case "blocker":
       return [node.resolvedBy];
     case "finding":
-      return [node.supersedes, node.assumes];
+      return [node.supersedes, node.assumes, node.gathers];
   }
 }
 
@@ -1906,6 +1909,13 @@ function refText(ctx: RenderCtx, id: string): string {
   return `\`${id}\` ${title}${basename ? ` [[${basename}]]` : ""}`;
 }
 
+function gatheredBy(graph: TreeGraph, experimentId: string): FindingNode[] {
+  return graph
+    .findings()
+    .filter((finding) => finding.gathers.includes(experimentId))
+    .sort((left, right) => left.id.localeCompare(right.id));
+}
+
 function relationLines(ctx: RenderCtx, label: string, ids: readonly string[]): string[] {
   if (ids.length === 0) return [];
   return ids.map((id) => `- ${label}: ${refText(ctx, id)}`);
@@ -1987,6 +1997,7 @@ function experimentBody(ctx: RenderCtx, entry: TreeEntry, experiment: Experiment
     ...relationLines(ctx, "from", experiment.from),
     ...relationLines(ctx, "对照", experiment.against),
     ...relationLines(ctx, "hits", experiment.hits),
+    ...relationLines(ctx, "被汇总", gatheredBy(ctx.graph, experiment.id).map((finding) => finding.id)),
   ];
   lines.push(...(cross.length > 0 ? cross : ["- （无）"]));
   return lines;

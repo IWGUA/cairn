@@ -31,6 +31,7 @@ import { Store, todayIso } from "../store.ts";
 import {
   assertComparisonLink,
   assertExplanationLink,
+  assertGatherLink,
   findOne,
   nodeState,
   nodeView,
@@ -530,6 +531,11 @@ export function cmdCreate(ctx: Ctx, kind: Kind): number {
         field: "--assumes",
         expect: ["finding"],
       });
+      node.gathers = resolveRefs(ctx, getValues(ctx.args, "gathers"), {
+        field: "--gathers",
+        expect: ["experiment"],
+      });
+      assertGatherLink(ctx.session.graph, node.id, node.gathers);
       break;
     }
   }

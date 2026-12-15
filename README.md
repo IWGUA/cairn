@@ -254,6 +254,18 @@ cairn log "k=128 对照 k=64" --id exp-k128 --against exp-k64 \
 
 cairn-tree 不把 `against` 当成树的父子。这条边写在实验节点的「跨边关系」里。
 
+### 汇总
+
+一条结论收了哪几次实验，用 `gathers` 指那些实验。这不是 `yields`：产出是实验说「这次得出了它」，汇总是结论说「我把这几次收成一条」。判决、假设状态和重开信号都不看它。
+
+```bash
+cairn fnd "k 越大覆盖越好" --id fnd-k --gathers exp-k64 --gathers exp-k128 --evidence runs://k
+```
+
+`edit --gathers` 追加，`--gathers-remove` 摘除。结论不能收进自己产出它的那次实验，隔着几跳绕回来也不行；已经写进文件的环，`doctor` 报 `gathers-cycle`。`check` 仍按各次实验自己的判决给退出码，不因为被收进某条结论就改 3 或 4。
+
+cairn-tree 的结论不进树。实验节点的「跨边关系」里写一行「被汇总」，不改变父子。
+
 ### 测量不可信
 
 定案否定说的是「这个想法，在这次测量下，不成立」。测量本身不可信是另一件事：脚本、快照或分母坏了，这次数字不能拿来判生死。判决不改。`check` 仍用 3 和 4：这次测量不再把路判死，所以从 3 变成 4。
@@ -297,14 +309,14 @@ cairn edit exp-seed --poison-by fnd-bad-metric --poison-reason "脚本把合法�
 | `hypothesis` 假设 | 一条可证伪的断言 | `direction` | **派生**：open / supported / refuted / mixed |
 | `experiment` 实验 | 一次具体尝试 | `hypothesis` `direction` `from` `against` `method` `conditions` `result` `verdict` `final` `hits` `yields` `assumes` `evidence` `commit` `reopen`；不可信时才写 `evidenceStatus: poisoned` `poisonedBy` `poisonReason` | 见“判决” |
 | `blocker` 卡点 | 规范化的障碍（同一堵墙只有一个） | `type` `status` `resolvedBy` | open / resolved |
-| `finding` 结论 | 已立住的一条知识 | `confidence` `conditions` `supersedes` `assumes` `evidence` | 被 `supersedes` 指向即“已作废” |
+| `finding` 结论 | 已立住的一条知识 | `confidence` `conditions` `supersedes` `assumes` `evidence` `gathers` | 被 `supersedes` 指向即“已作废” |
 
 最小用法：只记 **实验 + 卡点 + 结论** 也能跑；方向 / 假设可选。
 
-### 12 类边
+### 13 类边
 
 `属于`(exp/hyp→dir) · `检验`(exp→hyp) · `接续`(exp→exp) · `对照`(exp→exp) · `解释`(hyp→exp/dir) · `撞到`(exp/dir→blk) · `产出`(exp→fnd) ·
-`依赖前提`(→fnd) · `推翻`(fnd→fnd) · `解掉`(exp/fnd→blk) · `需要`(dir→fnd) · `测量问题`(exp→fnd)
+`依赖前提`(→fnd) · `推翻`(fnd→fnd) · `解掉`(exp/fnd→blk) · `需要`(dir→fnd) · `测量问题`(exp→fnd) · `汇总`(fnd→exp)
 
 ### 文件格式
 

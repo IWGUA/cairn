@@ -80,6 +80,8 @@ cairn log "<实验>" --of <观察> --hyp "new:<解释>" --verdict refute --final
 cairn edit <实验> --poison-by <结论> --poison-reason "<为什么这次测量不算>"
 # 对照不是接续。--against 只记比的是哪次，不改 check 的退出码。
 cairn log "<这次>" --against <对照实验> --verdict support --final --conditions k=128 --evidence runs://...
+# 汇总不是产出。--gathers 只记这条结论收了哪几次，不改 check 的退出码。
+cairn fnd "<结论>" --gathers <实验> --gathers <另一次> --evidence runs://...
 cairn resolve "<卡点>" --by <节点>
 cairn frontier --conditions ios=26.0
 cairn edit <id> --alias +别名 --evidence-append path:line
@@ -118,6 +120,7 @@ cairn-tree --direction <方向> --out <目录>         # 单方向全量导出�
 - 生成文件带 `<!-- GENERATED ... -->`，除人工 `next` 外重新生成会被覆盖；改状态/记录实验仍用 cairn 命令，别在 Obsidian 里改。
 - 假设的 `of`（要解释的观察）不是树的父子。单亲树仍按方向挂假设，`of` 只出现在假设节点的「跨边关系」里。
 - 实验的 `against`（对照的是哪次实验）也不是树的父子。它只出现在实验节点的「跨边关系」里。
+- 结论的 `gathers`（收了哪几次实验）也不是树的父子。结论不进树；实验节点的「跨边关系」里写一行「被汇总」。
 
 ## 4. 不要做什么
 

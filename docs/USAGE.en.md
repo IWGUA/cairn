@@ -84,6 +84,7 @@ cairn log "Disable sourcemaps to shorten build" \
 - `inconclusive`: `--result` must state why (sample size, noise, bug, environment, …);
 - **Final experiments are immutable**; overturn with a new experiment (`--from`) or finding (`--supersedes`), not `verdict` again.
 - `--against <experiment>` records which run this one is compared with. It is not `--from`: the baseline is not a parent, and it does not change `check`'s exit code. A comparison that loops back is rejected; a loop already in the files is `compares-cycle` from `doctor`. Add one later with `edit --against`, drop it with `--against-remove`.
+- `fnd --gathers <experiment>` records which runs a finding collects. It is not `--yields`: gathering is not a yield, and it does not change `check`'s exit code. A gather that loops back through a yield is rejected; a loop already in the files is `gathers-cycle` from `doctor`. Add one later with `edit --gathers`, drop it with `--gathers-remove`.
 - New nodes and `import` reject impossible Gregorian dates such as `2026-13-01` and `2026-02-30`; leap day `2024-02-29` is accepted. A bad date already in a file is reported by `doctor` as `bad-date` and is not rewritten.
 
 Verdict on an existing open experiment:
