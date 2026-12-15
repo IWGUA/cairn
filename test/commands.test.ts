@@ -717,6 +717,56 @@ describe("查看命令", () => {
     }
   });
 
+  test("brief 进行中实验有 bead 才带 id，没有则不显示", async () => {
+    const { root, cleanup } = tempDir();
+    try {
+      const init = await runInProcess(["--root", root, "init", "--name", "brief-bead"]);
+      expect(init.code, init.err).toBe(0);
+      const withBead = await runInProcess([
+        "--root",
+        root,
+        "log",
+        "带 bead 的进行中实验",
+        "--id",
+        "exp-with-bead",
+        "--bead",
+        "bd-a1b2",
+      ]);
+      expect(withBead.code, withBead.err).toBe(0);
+      const withoutBead = await runInProcess([
+        "--root",
+        root,
+        "log",
+        "没有 bead 的进行中实验",
+        "--id",
+        "exp-no-bead",
+      ]);
+      expect(withoutBead.code, withoutBead.err).toBe(0);
+
+      const human = await runInProcess(["--root", root, "brief"]);
+      expect(human.code, human.err).toBe(0);
+      expect(human.out).toContain("exp-with-bead · beads: bd-a1b2");
+      expect(human.out).toContain("exp-no-bead");
+      const noBeadLine = human.out.split("\n").find((text) => text.includes("exp-no-bead"));
+      expect(noBeadLine).toBeDefined();
+      expect(noBeadLine).not.toContain("bd-");
+
+      const json = await runInProcess(["--root", root, "--json", "brief"]);
+      expect(json.code, json.err).toBe(0);
+      const data = JSON.parse(json.out) as {
+        inProgress: { id: string; bead?: string }[];
+      };
+      const tagged = data.inProgress.find((item) => item.id === "exp-with-bead");
+      const plain = data.inProgress.find((item) => item.id === "exp-no-bead");
+      expect(tagged?.bead).toBe("bd-a1b2");
+      expect(plain).toBeDefined();
+      expect(plain && "bead" in plain).toBe(false);
+      expect(JSON.stringify(plain)).not.toContain("bd-");
+    } finally {
+      cleanup();
+    }
+  });
+
   test("render 输出 Mermaid 子图", async () => {
     const fixture = copyFixture();
     try {

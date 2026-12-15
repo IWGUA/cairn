@@ -92,6 +92,7 @@ export function cmdBrief(ctx: Ctx): number {
       id: experiment.id,
       title: experiment.title,
       verdict: experiment.verdict,
+      ...(experiment.bead ? { bead: experiment.bead } : {}),
     })),
     retryable: retryable.map((node) => ({ id: node.id, kind: node.kind, title: node.title })),
     stale: stale.map((node) => ({
@@ -135,7 +136,10 @@ export function cmdBrief(ctx: Ctx): number {
   out.push(`## 进行中（${inProgressAll.length}）`);
   if (inProgress.length === 0) out.push("- （无）");
   for (const experiment of inProgress) {
-    out.push(line(`- ${experiment.id}${experiment.verdict === "untriaged" ? "（未判读）" : ""} ｜ ${experiment.title}`));
+    const bead = experiment.bead ? ` · beads: ${experiment.bead}` : "";
+    out.push(
+      line(`- ${experiment.id}${experiment.verdict === "untriaged" ? "（未判读）" : ""}${bead} ｜ ${experiment.title}`),
+    );
   }
 
   out.push("");
