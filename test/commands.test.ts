@@ -637,6 +637,7 @@ describe("查看命令", () => {
       expect(stats.out).toContain("87.5%");
       expect(stats.out).toContain("疑似重复实验: 1 条");
       expect(stats.out).toContain("1 可重试");
+      expect(stats.out).toContain("记了 beads id: 0");
 
       const doctor = await runInProcess(["--root", fixture.root, "doctor"]);
       expect(doctor.code).toBe(0);
@@ -1076,6 +1077,40 @@ describe("beads id", () => {
       expect(direction.code).toBe(1);
       expect(direction.err).toContain("实验");
       expect(readFileSync(directionNode!.file!, "utf8")).toBe(directionBefore);
+    } finally {
+      cleanup();
+    }
+  });
+
+  test("stats 只数记了 bead 的实验，JSON 是数字，文本不列出 id", async () => {
+    const { root, cleanup } = tempDir();
+    try {
+      const init = await runInProcess(["--root", root, "init", "--name", "stats-bead"]);
+      expect(init.code, init.err).toBe(0);
+      const tagged = await runInProcess([
+        "--root",
+        root,
+        "log",
+        "带 bead 的实验",
+        "--id",
+        "exp-with-bead",
+        "--bead",
+        "bd-a1b2",
+      ]);
+      expect(tagged.code, tagged.err).toBe(0);
+      const plain = await runInProcess(["--root", root, "log", "没有 bead 的实验", "--id", "exp-no-bead"]);
+      expect(plain.code, plain.err).toBe(0);
+
+      const json = await runInProcess(["--root", root, "--json", "stats"]);
+      expect(json.code, json.err).toBe(0);
+      const data = JSON.parse(json.out) as { experimentsWithBead: number };
+      expect(data.experimentsWithBead).toBe(1);
+      expect(json.out).not.toContain("bd-a1b2");
+
+      const human = await runInProcess(["--root", root, "stats"]);
+      expect(human.code, human.err).toBe(0);
+      expect(human.out).toContain("记了 beads id: 1");
+      expect(human.out).not.toContain("bd-a1b2");
     } finally {
       cleanup();
     }
