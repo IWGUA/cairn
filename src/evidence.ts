@@ -281,6 +281,26 @@ function shellQuote(value: string): string {
   return `'${value.replace(/'/g, `'\\''`)}'`;
 }
 
+const MISSING_EVIDENCE_PLACEHOLDER = "<核对或修正后的路径>";
+
+/**
+ * 缺失证据只给建议命令，不写 .cairn。
+ * 列出节点实际保存的 evidence，把缺失项换成占位符，供用户核对路径或改指针。
+ * 不用 evidencePointers：它会把 experiment.commit 派生成 commit:sha，照抄会把 commit 重复写进 evidence。
+ */
+function missingEvidenceCommand(node: AnyNode, pointer: string): string {
+  const stored = node.kind === "experiment" || node.kind === "finding" ? node.evidence : [];
+  let replaced = false;
+  const next = stored.map((item) => {
+    if (item !== pointer) return item;
+    replaced = true;
+    return MISSING_EVIDENCE_PLACEHOLDER;
+  });
+  if (!replaced) next.push(MISSING_EVIDENCE_PLACEHOLDER);
+  const flags = next.map((item) => `--evidence ${shellQuote(item)}`).join(" ");
+  return `cairn edit ${shellQuote(node.id)} ${flags}`;
+}
+
 function repoForPath(path: string, fallbackRoot: string): string {
   return gitTopLevel(path) ?? gitTopLevel(fallbackRoot) ?? fallbackRoot;
 }
@@ -383,6 +403,7 @@ export function evidenceIssues(nodes: Iterable<AnyNode>, options: EvidenceCheckO
         issue(node, "error", "evidence-missing", pointer, "target-missing", "目标不存在", {
           resolvedPath: resolved.path,
           repo: repoForPath(resolved.path ?? projectRoot, projectRoot),
+          suggestedCommand: missingEvidenceCommand(node, pointer),
         }),
       );
       continue;

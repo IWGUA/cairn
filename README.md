@@ -153,7 +153,7 @@ cairn frontier                            # ♻ 原实验变为可重试
 | `cairn path <节点>` | 起点到该节点的路线 | ✅ M1 |
 | `cairn ls` | 列表（按类型 / 判决 / 状态 / 方向过滤） | ✅ M1 |
 | `cairn stats` | 统计、已判读覆盖率、疑似重复实验 | ✅ M2 |
-| `cairn doctor [--fix-hints]` | 健康检查：悬空引用、缺失证据、未映射 namespace、疑似重复；`--fix-hints` 只打印修复命令 | ✅ M2 |
+| `cairn doctor [--fix-hints]` | 健康检查：悬空引用、缺失证据、未映射 namespace、疑似重复；`--fix-hints` 只打印修复命令，不改写 `.cairn`。项目内相对路径缺失时建议 `cairn edit <id> --evidence …`，保留其余指针，占位符处核对或改正路径 | ✅ M2 |
 | `cairn config get/set` | 读取 / 修改 `config.json`（`evidenceRoots`、`conditions`、`name`），原子写、`~` 展开 | ✅ |
 | `cairn render [--direction D \| --blocker B] [--out file.md]` | 导出 Mermaid 子图；`--out` 写成 GUI 可直接渲染的 Markdown | ✅ M2 |
 | `cairn import <file.jsonl>… [--dry-run]` | 从 JSONL 回填为未判读实验；已有 id 跳过，坏行记错不中断 | ✅ M2 |
