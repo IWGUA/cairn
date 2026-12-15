@@ -30,6 +30,12 @@ const ROOT_PROPERTY = {
   description: "Must resolve to the project root pinned when this MCP server started. Other projects are rejected.",
 };
 
+const BEAD_PROPERTY = {
+  type: "string",
+  description:
+    "Optional beads issue id: bd- plus letters and digits, dots allowed (bd-a1b2, bd-a3f8.1). Stored on the experiment frontmatter only. Does not call bd, read .beads/, or write evidence.",
+};
+
 const TOOLS: ToolDefinition[] = [
   {
     name: "check",
@@ -75,11 +81,7 @@ const TOOLS: ToolDefinition[] = [
           description:
             "One sentence naming when a final refute may be retried. Only valid with verdict refute and final. Does not change check's exit code.",
         },
-        bead: {
-          type: "string",
-          description:
-            "Optional beads issue id: bd- plus letters and digits, dots allowed (bd-a1b2, bd-a3f8.1). Stored on the experiment frontmatter only. Does not call bd, read .beads/, or write evidence.",
-        },
+        bead: BEAD_PROPERTY,
         root: ROOT_PROPERTY,
       },
     },
@@ -109,6 +111,7 @@ const TOOLS: ToolDefinition[] = [
           description:
             "One sentence naming when a final refute may be retried. Only valid with verdict refute and final. Does not change check's exit code.",
         },
+        bead: BEAD_PROPERTY,
         force: { type: "boolean" },
         root: ROOT_PROPERTY,
       },
@@ -184,6 +187,13 @@ function addBoolean(args: string[], flag: string, value: unknown): void {
   if (value === true) args.push(flag);
 }
 
+/** 合法 bead 才传给 CLI。非法值由 beadRejection 提前拒绝，不会走到这里。 */
+function addBead(args: string[], input: Record<string, unknown>): void {
+  if (typeof input.bead === "string" && beadIdError(input.bead) === null) {
+    args.push("--bead", input.bead.trim());
+  }
+}
+
 function canonicalRoot(path: string): string {
   const absolute = resolve(path);
   const project = basename(absolute) === DATA_DIR ? dirname(absolute) : absolute;
@@ -232,9 +242,7 @@ function toolArgs(name: string, input: Record<string, unknown>, root: string): s
       for (const flag of ["method", "result", "commit", "date", "id", "body", "reopen"]) {
         addString(args, `--${flag}`, input[flag]);
       }
-      if (typeof input.bead === "string" && beadIdError(input.bead) === null) {
-        args.push("--bead", input.bead.trim());
-      }
+      addBead(args, input);
       break;
     }
     case "verdict": {
@@ -244,6 +252,7 @@ function toolArgs(name: string, input: Record<string, unknown>, root: string): s
         addList(args, `--${flag}`, input[flag]);
       }
       for (const flag of ["method", "result", "commit", "body", "reopen"]) addString(args, `--${flag}`, input[flag]);
+      addBead(args, input);
       addBoolean(args, "--force", input.force);
       break;
     }
@@ -285,13 +294,10 @@ function runCli(args: string[], cwd: string): { code: number; stdout: string; st
   };
 }
 
-/** log 的 bead 与 CLI `--bead` 同一规则。verdict 的 CLI 还不能写 bead，传了就拒绝，不调用命令。 */
+/** log 与 verdict 的 bead 与 CLI `--bead` 同一规则。非法 id 拒绝且不调用命令。其它工具忽略该字段。 */
 function beadRejection(name: string, input: Record<string, unknown>): string | null {
   if (!Object.hasOwn(input, "bead")) return null;
-  if (name === "verdict") {
-    return "cairn verdict 还不接受 bead。请在 log 时传入，或用 cairn edit <id> --bead。";
-  }
-  if (name !== "log") return null;
+  if (name !== "log" && name !== "verdict") return null;
   const value = input.bead;
   if (typeof value !== "string") return "bead id 必须是字符串";
   return beadIdError(value);

@@ -144,10 +144,11 @@ const COMMANDS: Record<string, CommandSpec> = {
   },
   verdict: {
     summary: "给已开实验定判决",
-    usage: "cairn verdict <实验> <判决> [--final] [--reopen \"<一句>\"] [--hits …] [--conditions …] [--evidence …]",
+    usage: "cairn verdict <实验> <判决> [--final] [--reopen \"<一句>\"] [--bead bd-…] [--hits …] [--conditions …] [--evidence …]",
     flags: {
       final: "bool",
       reopen: "value",
+      bead: "value",
       hits: "value",
       yields: "value",
       assumes: "value",

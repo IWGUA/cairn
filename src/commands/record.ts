@@ -245,13 +245,18 @@ export function cmdLog(ctx: Ctx): number {
 export function cmdVerdict(ctx: Ctx): number {
   const positionals = ctx.args.positionals;
   if (positionals.length < 2) {
-    throw new CairnError("usage", "用法: cairn verdict <实验> <判决> [--final] [--reopen \"<一句>\"] [--hits …] [--yields …] …");
+    throw new CairnError(
+      "usage",
+      "用法: cairn verdict <实验> <判决> [--final] [--reopen \"<一句>\"] [--bead bd-…] [--hits …] [--yields …] …",
+    );
   }
   const verdictRaw = positionals.at(-1)!;
   const refText = positionals.slice(0, -1).join(" ");
   if (!isVerdictValue(verdictRaw)) {
     throw new CairnError("bad-verdict", `无效判决: ${verdictRaw}（可选: ${VERDICTS.join(" / ")}）`);
   }
+  // 非法 id 在解析引用、新建卡点之前拒绝，避免改到实验或留下孤儿节点。
+  const bead = takeBead(ctx);
 
   const experiment = findOne(ctx, refText, ["experiment"]) as ExperimentNode;
   if (experiment.final) {
@@ -278,6 +283,7 @@ export function cmdVerdict(ctx: Ctx): number {
   const reopen = reopenArg(ctx);
   assertReopenAllowed(reopen, draft.verdict, draft.final);
   if (reopen !== undefined) draft.reopen = reopen;
+  if (bead !== undefined) draft.bead = bead;
 
   const mergeField = (current: readonly string[], name: "conditions" | "evidence" | "hits" | "yields" | "assumes") => {
     const merged = mergeStringList(current, {
@@ -315,6 +321,7 @@ export function cmdVerdict(ctx: Ctx): number {
   experiment.method = draft.method;
   experiment.commit = draft.commit;
   experiment.reopen = draft.reopen;
+  experiment.bead = draft.bead;
   experiment.body = draft.body;
   experiment.conditions = draft.conditions;
   experiment.evidence = draft.evidence;

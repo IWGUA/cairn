@@ -76,7 +76,7 @@ describe("mcp", () => {
       expect(tools.tools.find((tool) => tool.name === "log")?.inputSchema?.properties).toHaveProperty("reopen");
       expect(tools.tools.find((tool) => tool.name === "log")?.inputSchema?.properties).toHaveProperty("bead");
       expect(tools.tools.find((tool) => tool.name === "verdict")?.inputSchema?.properties).toHaveProperty("reopen");
-      expect(tools.tools.find((tool) => tool.name === "verdict")?.inputSchema?.properties).not.toHaveProperty("bead");
+      expect(tools.tools.find((tool) => tool.name === "verdict")?.inputSchema?.properties).toHaveProperty("bead");
       const brief = result.responses[2]!.result as { structuredContent: { command: string; graph: { nodes: number } } };
       expect(brief.structuredContent.command).toBe("brief");
       expect(brief.structuredContent.graph.nodes).toBe(49);
@@ -292,37 +292,87 @@ describe("mcp", () => {
     }
   });
 
-  test("verdict 传了 bead 就拒绝，实验不改", async () => {
+  test("verdict 的 bead 写入实验 frontmatter；非法 id 不改实验", async () => {
     const fixture = copyFixture();
     const file = join(fixture.root, ".cairn/nodes/exp-261206-06.md");
     try {
       const before = readFileSync(file, "utf8");
-      const result = await runMcpAsync(fixture.root, [
+      const beforeCount = Store.open(fixture.root).nodes.size;
+      const rejected = await runMcpAsync(fixture.root, [
         {
           jsonrpc: "2.0",
           id: 1,
           method: "tools/call",
           params: {
             name: "verdict",
-            arguments: { id: "exp-261206-06", verdict: "support", final: true, bead: "bd-a1b2" },
+            arguments: { id: "exp-261206-06", verdict: "support", bead: "nope", hits: "new:不该出现的卡点" },
+          },
+        },
+        {
+          jsonrpc: "2.0",
+          id: 2,
+          method: "tools/call",
+          params: {
+            name: "verdict",
+            arguments: { id: "exp-261206-06", verdict: "support", bead: 1 },
           },
         },
       ]);
-      expect(result.code, result.stderr).toBe(0);
-      const rejected = result.responses[0]!.result as {
+      expect(rejected.code, rejected.stderr).toBe(0);
+      const nope = rejected.responses[0]!.result as {
         isError?: boolean;
         structuredContent: { ok: boolean; error?: { code: string; message: string } };
       };
-      expect(rejected.isError).toBe(true);
-      expect(rejected.structuredContent.ok).toBe(false);
-      expect(rejected.structuredContent.error?.code).toBe("bad-bead");
-      expect(rejected.structuredContent.error?.message).toContain("verdict");
+      expect(nope.isError).toBe(true);
+      expect(nope.structuredContent.ok).toBe(false);
+      expect(nope.structuredContent.error?.code).toBe("bad-bead");
+      expect(nope.structuredContent.error?.message).toContain("bd-");
+      const typed = rejected.responses[1]!.result as {
+        isError?: boolean;
+        structuredContent: { ok: boolean; error?: { code: string; message: string } };
+      };
+      expect(typed.isError).toBe(true);
+      expect(typed.structuredContent.error?.code).toBe("bad-bead");
       expect(readFileSync(file, "utf8")).toBe(before);
+      const untouched = Store.open(fixture.root);
+      expect(untouched.nodes.size).toBe(beforeCount);
+      const stillOpen = untouched.nodes.get("exp-261206-06");
+      if (stillOpen?.kind !== "experiment") throw new Error("unexpected");
+      expect(stillOpen.verdict).toBe("open");
+      expect(stillOpen.bead).toBe("");
+      expect([...untouched.nodes.values()].some((node) => node.title === "不该出现的卡点")).toBe(false);
+
+      const accepted = await runMcpAsync(fixture.root, [
+        {
+          jsonrpc: "2.0",
+          id: 1,
+          method: "tools/call",
+          params: {
+            name: "verdict",
+            arguments: { id: "exp-261206-06", verdict: "support", bead: "bd-a1b2" },
+          },
+        },
+      ]);
+      expect(accepted.code, accepted.stderr).toBe(0);
+      const logged = accepted.responses[0]!.result as {
+        isError?: boolean;
+        structuredContent: { command: string; node: { bead: string; evidence: string[]; verdict: string } };
+      };
+      expect(logged.isError).toBeUndefined();
+      expect(logged.structuredContent.command).toBe("verdict");
+      expect(logged.structuredContent.node.bead).toBe("bd-a1b2");
+      expect(logged.structuredContent.node.verdict).toBe("support");
+      expect(logged.structuredContent.node.evidence).not.toContain("bd-a1b2");
+
       const node = Store.open(fixture.root).nodes.get("exp-261206-06");
-      expect(node?.kind).toBe("experiment");
       if (node?.kind !== "experiment") throw new Error("unexpected");
-      expect(node.verdict).toBe("open");
-      expect(node.bead).toBe("");
+      expect(node.bead).toBe("bd-a1b2");
+      expect(node.verdict).toBe("support");
+      expect(node.evidence).not.toContain("bd-a1b2");
+      expect(node.extra.bead).toBeUndefined();
+      const text = readFileSync(node.file!, "utf8");
+      expect(text).toContain("\nbead: bd-a1b2\n");
+      expect(text.split("\nbead:")[0]).not.toContain("bd-a1b2");
     } finally {
       fixture.cleanup();
     }

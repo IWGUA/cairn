@@ -812,4 +812,77 @@ describe("beads id", () => {
       cleanup();
     }
   });
+
+  test("verdict --bead 写在未定案实验上；非法 id 不改文件，非实验拒绝", async () => {
+    const { root, cleanup } = copyFixture();
+    try {
+      const opened = await runInProcess(["--root", root, "log", "待判 bead", "--id", "exp-verdict-bead"]);
+      expect(opened.code, opened.err).toBe(0);
+      const created = Store.open(root).nodes.get("exp-verdict-bead");
+      if (created?.kind !== "experiment") throw new Error("unexpected");
+      const before = readFileSync(created.file!, "utf8");
+      const beforeCount = Store.open(root).nodes.size;
+
+      const nope = await runInProcess([
+        "--root",
+        root,
+        "verdict",
+        "exp-verdict-bead",
+        "support",
+        "--bead",
+        "nope",
+        "--hits",
+        "new:不该出现的卡点",
+      ]);
+      expect(nope.code).toBe(1);
+      expect(nope.err).toContain("bd-");
+      expect(readFileSync(created.file!, "utf8")).toBe(before);
+      const afterNope = Store.open(root);
+      expect(afterNope.nodes.size).toBe(beforeCount);
+      expect([...afterNope.nodes.values()].some((node) => node.title === "不该出现的卡点")).toBe(false);
+      const kept = afterNope.nodes.get("exp-verdict-bead");
+      if (kept?.kind !== "experiment") throw new Error("unexpected");
+      expect(kept.verdict).toBe("open");
+      expect(kept.bead).toBe("");
+
+      const accepted = await runInProcess([
+        "--root",
+        root,
+        "verdict",
+        "exp-verdict-bead",
+        "support",
+        "--bead",
+        "bd-a1b2",
+        "--evidence",
+        "runs://verdict-bead",
+      ]);
+      expect(accepted.code, accepted.err).toBe(0);
+      const updated = Store.open(root).nodes.get("exp-verdict-bead");
+      if (updated?.kind !== "experiment") throw new Error("unexpected");
+      expect(updated.verdict).toBe("support");
+      expect(updated.bead).toBe("bd-a1b2");
+      expect(updated.evidence).toEqual(["runs://verdict-bead"]);
+      expect(updated.extra.bead).toBeUndefined();
+      const text = readFileSync(updated.file!, "utf8");
+      expect(text).toContain("\nbead: bd-a1b2\n");
+      expect(text.split("\nbead:")[0]).not.toContain("bd-a1b2");
+
+      const keptAgain = await runInProcess(["--root", root, "verdict", "exp-verdict-bead", "open"]);
+      expect(keptAgain.code, keptAgain.err).toBe(0);
+      const still = Store.open(root).nodes.get("exp-verdict-bead");
+      if (still?.kind !== "experiment") throw new Error("unexpected");
+      expect(still.verdict).toBe("open");
+      expect(still.bead).toBe("bd-a1b2");
+
+      const directionNode = Store.open(root).nodes.get("dir-cache");
+      expect(directionNode?.kind).toBe("direction");
+      const directionBefore = readFileSync(directionNode!.file!, "utf8");
+      const direction = await runInProcess(["--root", root, "verdict", "dir-cache", "support", "--bead", "bd-a1b2"]);
+      expect(direction.code).toBe(1);
+      expect(direction.err).toContain("实验");
+      expect(readFileSync(directionNode!.file!, "utf8")).toBe(directionBefore);
+    } finally {
+      cleanup();
+    }
+  });
 });
