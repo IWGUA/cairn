@@ -49,7 +49,7 @@
 </head>
 <body>
   <main>
-    <p class="meta">按 2026-12-14 的代码整理</p>
+    <p class="meta">按 2026-12-15 的代码整理</p>
     <h1>cairn 现在能做什么</h1>
     <p class="lead">cairn 是探索路线图 CLI。它把一个研究项目里走过的方向、假设、实验、卡点和结论记成 Markdown 图，开工前回答三件事：这条路走过吗，当时为什么死、证据在哪，那个结论现在还成立吗。</p>
 
@@ -132,6 +132,20 @@
     <section>
       <p>五类节点：方向、假设、实验、卡点、结论。最小用法只记实验、卡点、结论也能跑。</p>
       <p>九类边：属于、检验、接续、撞到、产出、依赖前提、推翻、解掉、需要。节点文件末尾的关系块由 cairn 自动写成相对 Markdown 链接，方便 Obsidian、GitHub、Gitea、VS Code 看见边。</p>
+    </section>
+
+    <h2>cairn-tree</h2>
+    <section>
+      <p><code>cairn-tree</code> 是给人看的单亲树，不是第二张正本。它把 <code>.cairn/</code> 投影成 Obsidian 插件 Research Notes Tree（id <code>thesis-tree</code>）能读的 Markdown 文件夹。图本身仍只在 cairn 里。</p>
+      <p>默认目录是 <code>&lt;项目根&gt;/cairn-tree/Research Tree/</code>，只看开发计划或 active 方向里未收尾的节点。方向上有 <code>plan: true</code> 时只导出这些开发计划方向；没有标记时导出全部 active 方向。已收尾的节点不进这个视图。显式 <code>--out</code> 改为全量导出，并且该目录直接当作生成目录。</p>
+      <p>投影只读 <code>.cairn/</code>。写 <code>.cairn/</code> 只有 <code>add</code> 和 <code>plan</code> / <code>unplan</code>。<code>add</code> 经本机 <code>cairn dir</code> 新建一个方向；<code>plan</code> / <code>unplan</code>（含 <code>add --plan</code>）只在方向 frontmatter 增删一行 <code>plan: true</code>，然后刷新树。</p>
+      <ul>
+        <li><code>cairn-tree init</code> 把当前开发进度写入默认目录，并打印 Obsidian 打开步骤。它不写 <code>.obsidian/</code>，也不装插件。和裸跑走同一条导出路径。</li>
+        <li><code>cairn-tree</code> 裸跑：把当前开发进度重生成到默认目录。</li>
+        <li><code>cairn-tree add</code> 新建方向并刷新当前进度树。标题相同的方向已存在则拒绝。</li>
+        <li><code>cairn-tree plan</code> 把方向标成开发计划并刷新。<code>cairn-tree unplan</code> 取消标记并刷新。</li>
+        <li><code>--out</code> 指定生成目录时导出全量。<code>--direction</code> 只导出一个方向的全量，必须同时给出显式 <code>--out</code>，否则拒绝执行。</li>
+      </ul>
     </section>
 
     <h2>这台机器上怎么跑</h2>
