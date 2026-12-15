@@ -3,6 +3,7 @@
 import { getValue, getValues, hasFlag, hasValue } from "../args.ts";
 import { CairnError } from "../errors.ts";
 import {
+  BEAD_ID_RE,
   BLOCKER_TYPE_LABEL,
   DIRECTION_STATUS_LABEL,
   evidencePointers,
@@ -105,9 +106,20 @@ export function collectHealth(graph: Ctx["session"]["graph"], evidenceOptions: E
             message: `${openNoMethod.length} 个 open/blocked 实验缺 method: ${openNoMethod.slice(0, 20).join(", ")}${openNoMethod.length > 20 ? " …" : ""}`,
           },
         ];
+  // 只报格式，不改节点、不读 .beads/、不调用 bd。空串表示没记，不报。
+  const beadWarnings: LoadIssue[] = graph
+    .experiments()
+    .filter((experiment) => experiment.bead !== "" && !BEAD_ID_RE.test(experiment.bead))
+    .map((experiment) => ({
+      severity: "warning" as const,
+      code: "bead-format",
+      message: `${experiment.id}: bead "${experiment.bead}" 不是 bd- 加字母数字（可含点），例如 bd-a1b2、bd-a3f8.1`,
+      ...(experiment.file ? { file: experiment.file } : {}),
+      details: { id: experiment.id, field: "bead", reason: "bead-format" },
+    }));
 
   const seen = new Set<string>();
-  const issues = [...graph.issues, ...graph.invariantIssues(), ...evidence, ...methodWarnings]
+  const issues = [...graph.issues, ...graph.invariantIssues(), ...evidence, ...methodWarnings, ...beadWarnings]
     .filter((item) => {
       const key = `${item.code}\u0000${item.message}`;
       if (seen.has(key)) return false;
