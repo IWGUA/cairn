@@ -61,6 +61,7 @@ const LIST_FIELDS = [
   "hypothesis",
   "from",
   "against",
+  "inspiredBy",
   "yields",
   "evidence",
   "resolvedBy",

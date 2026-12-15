@@ -131,6 +131,7 @@ export function cmdRender(ctx: Ctx): number {
       for (const hypothesisId of node.hypothesis) edge(node.id, "-->", hypothesisId, "检验");
       for (const fromId of node.from) edge(fromId, "-->", node.id, "接续");
       for (const baselineId of node.against) edge(node.id, "-.->", baselineId, "对照");
+      for (const sourceId of node.inspiredBy) edge(node.id, "-.->", sourceId, "来源");
       for (const blockerId of node.hits) edge(node.id, "-->", blockerId, "撞到");
       for (const findingId of node.yields) edge(node.id, "-->", findingId, "产出");
       for (const findingId of node.assumes) edge(node.id, "-.->", findingId, "前提");

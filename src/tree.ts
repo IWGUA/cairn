@@ -132,6 +132,8 @@ export interface ExperimentNode extends NodeBase {
   from: string[];
   /** 对照的实验。不是父子。空数组表示没有。 */
   against: string[];
+  /** 看见谁才做的这次。不是父子。空数组表示没有。 */
+  inspiredBy: string[];
   method: string;
   conditions: string[];
   result: string;
@@ -401,6 +403,7 @@ const KIND_NODE_KEYS: Record<Kind, string[]> = {
     "hypothesis",
     "from",
     "against",
+    "inspiredBy",
     "method",
     "conditions",
     "result",
@@ -498,6 +501,7 @@ function parseTreeNodeFile(text: string, file: string): AnyNode {
         hypothesis: yamlAsArray(data.hypothesis),
         from: yamlAsArray(data.from),
         against: yamlAsArray(data.against),
+        inspiredBy: yamlAsArray(data.inspiredBy),
         method: yamlAsString(data.method),
         conditions: yamlAsArray(data.conditions),
         result: yamlAsString(data.result),
@@ -563,6 +567,7 @@ function treeRefLists(node: AnyNode): string[][] {
         node.hypothesis,
         node.from,
         node.against,
+        node.inspiredBy,
         node.hits,
         node.yields,
         node.assumes,
@@ -1996,6 +2001,7 @@ function experimentBody(ctx: RenderCtx, entry: TreeEntry, experiment: Experiment
     ...relationLines(ctx, "hypothesis", experiment.hypothesis),
     ...relationLines(ctx, "from", experiment.from),
     ...relationLines(ctx, "对照", experiment.against),
+    ...relationLines(ctx, "来源", experiment.inspiredBy),
     ...relationLines(ctx, "hits", experiment.hits),
     ...relationLines(ctx, "被汇总", gatheredBy(ctx.graph, experiment.id).map((finding) => finding.id)),
   ];

@@ -20,6 +20,7 @@ import {
   assertComparisonLink,
   assertExplanationLink,
   assertGatherLink,
+  assertInspirationLink,
   findOne,
   nodeState,
   nodeView,
@@ -84,6 +85,8 @@ export function cmdEdit(ctx: Ctx): number {
   const ofRemove = getValues(ctx.args, "of-remove");
   const againstAdd = getValues(ctx.args, "against");
   const againstRemove = getValues(ctx.args, "against-remove");
+  const inspiredAdd = getValues(ctx.args, "inspired-by");
+  const inspiredRemove = getValues(ctx.args, "inspired-by-remove");
   const gathersAdd = getValues(ctx.args, "gathers");
   const gathersRemove = getValues(ctx.args, "gathers-remove");
   const poisonBy = getValues(ctx.args, "poison-by");
@@ -109,6 +112,9 @@ export function cmdEdit(ctx: Ctx): number {
   if ((againstAdd.length > 0 || againstRemove.length > 0) && node.kind !== "experiment") {
     throw new CairnError("wrong-kind", `--against 只用于实验节点（${node.id} 是${node.kind}）`);
   }
+  if ((inspiredAdd.length > 0 || inspiredRemove.length > 0) && node.kind !== "experiment") {
+    throw new CairnError("wrong-kind", `--inspired-by 只用于实验节点（${node.id} 是${node.kind}）`);
+  }
   if ((gathersAdd.length > 0 || gathersRemove.length > 0) && node.kind !== "finding") {
     throw new CairnError("wrong-kind", `--gathers 只用于结论节点（${node.id} 是${node.kind}）`);
   }
@@ -124,6 +130,14 @@ export function cmdEdit(ctx: Ctx): number {
   const againstRemoveIds =
     againstRemove.length > 0
       ? resolveRefs(ctx, againstRemove, { field: "--against-remove", expect: ["experiment"] })
+      : [];
+  const inspiredAddIds =
+    inspiredAdd.length > 0
+      ? resolveRefs(ctx, inspiredAdd, { field: "--inspired-by", expect: ["experiment", "finding"] })
+      : [];
+  const inspiredRemoveIds =
+    inspiredRemove.length > 0
+      ? resolveRefs(ctx, inspiredRemove, { field: "--inspired-by-remove", expect: ["experiment", "finding"] })
       : [];
   const gathersAddIds =
     gathersAdd.length > 0 ? resolveRefs(ctx, gathersAdd, { field: "--gathers", expect: ["experiment"] }) : [];
@@ -214,6 +228,15 @@ export function cmdEdit(ctx: Ctx): number {
           ]),
         ];
         assertComparisonLink(ctx.session.graph, experiment.id, experiment.against);
+      }
+      if (inspiredAddIds.length > 0 || inspiredRemoveIds.length > 0) {
+        experiment.inspiredBy = [
+          ...new Set([
+            ...experiment.inspiredBy.filter((id) => !inspiredRemoveIds.includes(id)),
+            ...inspiredAddIds.filter((id) => !inspiredRemoveIds.includes(id)),
+          ]),
+        ];
+        assertInspirationLink(ctx.session.graph, experiment.id, experiment.inspiredBy);
       }
       if (hasValue(ctx.args, "result")) experiment.result = getValue(ctx.args, "result") ?? "";
       if (hasValue(ctx.args, "method")) experiment.method = getValue(ctx.args, "method") ?? "";

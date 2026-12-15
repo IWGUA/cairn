@@ -254,6 +254,20 @@ cairn log "k=128 对照 k=64" --id exp-k128 --against exp-k64 \
 
 cairn-tree 不把 `against` 当成树的父子。这条边写在实验节点的「跨边关系」里。
 
+### 来源
+
+看见谁才做的这次，用 `inspiredBy` 指那次实验或那条结论。这不是 `--from`：来源没有产出这次。判决、假设状态和重开信号都不看它。看见一条死路再做另一次，死路仍是死路。
+
+```bash
+cairn log "k=64 已死" --id exp-k64 --verdict refute --final --conditions k=64 --evidence runs://k64
+cairn log "换一种顺序再量" --id exp-reorder --inspired-by exp-k64 \
+  --verdict support --final --conditions order=fixed --evidence runs://reorder
+```
+
+`edit --inspired-by` 追加，`--inspired-by-remove` 摘除。来源不能绕回自己；已经写进文件的环，`doctor` 报 `inspired-cycle`。`check` 仍按各次实验自己的判决给退出码，不因为看见了谁就改 3 或 4。
+
+cairn-tree 不把 `inspiredBy` 当成树的父子。这条边写在实验节点的「跨边关系」里。
+
 ### 汇总
 
 一条结论收了哪几次实验，用 `gathers` 指那些实验。这不是 `yields`：产出是实验说「这次得出了它」，汇总是结论说「我把这几次收成一条」。判决、假设状态和重开信号都不看它。
@@ -307,15 +321,15 @@ cairn edit exp-seed --poison-by fnd-bad-metric --poison-reason "脚本把合法�
 |---|---|---|---|
 | `direction` 方向 | 一条进攻路线 / 研究方向 | `goal` `needs` `hits` `assumes` | active / paused / dead / done（手填） |
 | `hypothesis` 假设 | 一条可证伪的断言 | `direction` | **派生**：open / supported / refuted / mixed |
-| `experiment` 实验 | 一次具体尝试 | `hypothesis` `direction` `from` `against` `method` `conditions` `result` `verdict` `final` `hits` `yields` `assumes` `evidence` `commit` `reopen`；不可信时才写 `evidenceStatus: poisoned` `poisonedBy` `poisonReason` | 见“判决” |
+| `experiment` 实验 | 一次具体尝试 | `hypothesis` `direction` `from` `against` `inspiredBy` `method` `conditions` `result` `verdict` `final` `hits` `yields` `assumes` `evidence` `commit` `reopen`；不可信时才写 `evidenceStatus: poisoned` `poisonedBy` `poisonReason` | 见“判决” |
 | `blocker` 卡点 | 规范化的障碍（同一堵墙只有一个） | `type` `status` `resolvedBy` | open / resolved |
 | `finding` 结论 | 已立住的一条知识 | `confidence` `conditions` `supersedes` `assumes` `evidence` `gathers` | 被 `supersedes` 指向即“已作废” |
 
 最小用法：只记 **实验 + 卡点 + 结论** 也能跑；方向 / 假设可选。
 
-### 13 类边
+### 14 类边
 
-`属于`(exp/hyp→dir) · `检验`(exp→hyp) · `接续`(exp→exp) · `对照`(exp→exp) · `解释`(hyp→exp/dir) · `撞到`(exp/dir→blk) · `产出`(exp→fnd) ·
+`属于`(exp/hyp→dir) · `检验`(exp→hyp) · `接续`(exp→exp) · `对照`(exp→exp) · `来源`(exp→exp/fnd) · `解释`(hyp→exp/dir) · `撞到`(exp/dir→blk) · `产出`(exp→fnd) ·
 `依赖前提`(→fnd) · `推翻`(fnd→fnd) · `解掉`(exp/fnd→blk) · `需要`(dir→fnd) · `测量问题`(exp→fnd) · `汇总`(fnd→exp)
 
 ### 文件格式

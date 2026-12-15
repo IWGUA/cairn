@@ -64,6 +64,8 @@ const FLAG_HELP: Record<string, string> = {
   from: "接续的实验（可重复）",
   against: "这次比的是哪次实验（可重复）。不是 --from：对照不是父节点",
   "against-remove": "edit 摘除对照实验（可重复）",
+  "inspired-by": "看见谁才做的这次（实验或结论，可重复）。不是 --from：来源没有产出这次，也不改判决",
+  "inspired-by-remove": "edit 摘除来源（可重复）",
   gathers: "这条结论收进来的实验（可重复）。不是 --yields：汇总不是产出，不改判决",
   "gathers-remove": "edit 摘除汇总的实验（可重复）",
   hits: "撞到的卡点（可重复；new:<标题> 新建）",
@@ -137,7 +139,7 @@ const COMMANDS: Record<string, CommandSpec> = {
   log: {
     summary: "记录一次实验，可一步到定案",
     usage:
-      'cairn log "<标题>" [--verdict …] [--final] [--reopen "<一句>"] [--of <观察>] [--hyp new:<解释>] [--against <实验>] [--bead bd-…] [--hits …] [--yields …] …',
+      'cairn log "<标题>" [--verdict …] [--final] [--reopen "<一句>"] [--of <观察>] [--hyp new:<解释>] [--against <实验>] [--inspired-by <实验或结论>] [--bead bd-…] [--hits …] [--yields …] …',
     flags: {
       verdict: "value",
       final: "bool",
@@ -147,6 +149,7 @@ const COMMANDS: Record<string, CommandSpec> = {
       hyp: "value",
       from: "value",
       against: "value",
+      "inspired-by": "value",
       of: "value",
       hits: "value",
       yields: "value",
@@ -189,7 +192,7 @@ const COMMANDS: Record<string, CommandSpec> = {
   edit: {
     summary: "编辑节点（不改已定案 verdict）；可追加 evidence，可用 --hyp/--dir 事后补挂，可标测量不可信",
     usage:
-      'cairn edit <id> [--title …] [--bead …] [--hyp …] [--dir …] [--of …] [--of-remove …] [--against …] [--against-remove …] [--gathers …] [--gathers-remove …] [--poison-by …] [--poison-reason …] [--poison-clear] [--alias +a/−a …] [--status …] [--type …] [--conditions-append …]',
+      'cairn edit <id> [--title …] [--bead …] [--hyp …] [--dir …] [--of …] [--of-remove …] [--against …] [--against-remove …] [--inspired-by …] [--inspired-by-remove …] [--gathers …] [--gathers-remove …] [--poison-by …] [--poison-reason …] [--poison-clear] [--alias +a/−a …] [--status …] [--type …] [--conditions-append …]',
     flags: {
       title: "value",
       bead: "value",
@@ -201,6 +204,8 @@ const COMMANDS: Record<string, CommandSpec> = {
       "of-remove": "value",
       against: "value",
       "against-remove": "value",
+      "inspired-by": "value",
+      "inspired-by-remove": "value",
       gathers: "value",
       "gathers-remove": "value",
       "poison-by": "value",

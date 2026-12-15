@@ -217,6 +217,36 @@ export function assertGatherLink(graph: Graph, findingId: string, experimentIds:
   }
 }
 
+/** 来源不能绕回这条实验。已有环由 doctor 报，这里只拦即将写入的那一跳。 */
+export function assertInspirationLink(
+  graph: Graph,
+  experimentId: string,
+  sourceIds: readonly string[],
+): void {
+  const next = new Set(sourceIds);
+  if (experimentId && next.has(experimentId)) {
+    throw new CairnError("inspired-cycle", "实验不能把自己当来源");
+  }
+  const seen = new Set<string>();
+  const stack = [...sourceIds];
+  while (stack.length > 0) {
+    const id = stack.pop()!;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    if (experimentId && id === experimentId) {
+      throw new CairnError(
+        "inspired-cycle",
+        `来源绕回了 ${experimentId}。来源不是 --from，也不能成环`,
+      );
+    }
+    const node = graph.node(id);
+    if (node?.kind !== "experiment") continue;
+    for (const sourceId of node.inspiredBy) {
+      if (!seen.has(sourceId)) stack.push(sourceId);
+    }
+  }
+}
+
 /** 对照不能绕回这条实验。已有环由 doctor 报，这里只拦即将写入的那一跳。 */
 export function assertComparisonLink(
   graph: Graph,

@@ -32,6 +32,7 @@ import {
   assertComparisonLink,
   assertExplanationLink,
   assertGatherLink,
+  assertInspirationLink,
   findOne,
   nodeState,
   nodeView,
@@ -295,6 +296,11 @@ export function cmdLog(ctx: Ctx): number {
     expect: ["experiment"],
   });
   assertComparisonLink(ctx.session.graph, node.id, node.against);
+  node.inspiredBy = resolveRefs(ctx, getValues(ctx.args, "inspired-by"), {
+    field: "--inspired-by",
+    expect: ["experiment", "finding"],
+  });
+  assertInspirationLink(ctx.session.graph, node.id, node.inspiredBy);
   node.hits = resolveRefs(ctx, node.hits, {
     field: "--hits",
     expect: ["blocker"],
@@ -362,6 +368,7 @@ export function cmdVerdict(ctx: Ctx): number {
     hypothesis: [...experiment.hypothesis],
     from: [...experiment.from],
     against: [...experiment.against],
+    inspiredBy: [...experiment.inspiredBy],
     hits: [...experiment.hits],
     yields: [...experiment.yields],
     assumes: [...experiment.assumes],
