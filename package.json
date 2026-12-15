@@ -28,6 +28,11 @@
     "bun"
   ],
   "license": "MIT",
+  "contributors": [
+    "guava",
+    "T3 Code",
+    "Grok 4.7"
+  ],
   "engines": {
     "bun": ">=1.2"
   },

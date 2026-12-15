@@ -491,6 +491,14 @@ bun run test:binary      # 编译 host 二进制并冒烟（较慢，单独跑�
 
 ---
 
+## 贡献者
+
+- guava
+- T3 Code
+- Grok 4.7
+
+---
+
 ## License
 
 MIT
