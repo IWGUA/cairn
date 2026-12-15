@@ -83,6 +83,7 @@ cairn log "Disable sourcemaps to shorten build" \
 - `blocked`: must `--hits` a blocker (`new:<title>` creates one);
 - `inconclusive`: `--result` must state why (sample size, noise, bug, environment, …);
 - **Final experiments are immutable**; overturn with a new experiment (`--from`) or finding (`--supersedes`), not `verdict` again.
+- New nodes and `import` reject impossible Gregorian dates such as `2026-13-01` and `2026-02-30`; leap day `2024-02-29` is accepted. A bad date already in a file is reported by `doctor` as `bad-date` and is not rewritten.
 
 Verdict on an existing open experiment:
 
