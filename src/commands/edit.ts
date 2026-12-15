@@ -27,6 +27,8 @@ import {
   assertExplanationLink,
   assertGatherLink,
   assertGeneralizesLink,
+  assertNarrowsDistinct,
+  assertNarrowsLink,
   assertObjectionLink,
   assertScopeRetainedIfWidened,
   assertInspirationLink,
@@ -153,6 +155,8 @@ export function cmdEdit(ctx: Ctx): number {
   const objectsRemove = getValues(ctx.args, "objects-remove");
   const generalizesAdd = getValues(ctx.args, "generalizes");
   const generalizesRemove = getValues(ctx.args, "generalizes-remove");
+  const narrowsAdd = getValues(ctx.args, "narrows");
+  const narrowsRemove = getValues(ctx.args, "narrows-remove");
   const ranAdd = getValues(ctx.args, "ran");
   const ranRemove = getValues(ctx.args, "ran-remove");
   const artifactAdd = getValues(ctx.args, "artifact");
@@ -198,6 +202,9 @@ export function cmdEdit(ctx: Ctx): number {
   }
   if ((generalizesAdd.length > 0 || generalizesRemove.length > 0) && node.kind !== "finding") {
     throw new CairnError("wrong-kind", `--generalizes 只用于结论节点（${node.id} 是${node.kind}）`);
+  }
+  if ((narrowsAdd.length > 0 || narrowsRemove.length > 0) && node.kind !== "finding") {
+    throw new CairnError("wrong-kind", `--narrows 只用于结论节点（${node.id} 是${node.kind}）`);
   }
   if ((ranAdd.length > 0 || ranRemove.length > 0) && node.kind !== "experiment") {
     throw new CairnError("wrong-kind", `--ran 只用于实验节点（${node.id} 是${node.kind}）`);
@@ -281,6 +288,14 @@ export function cmdEdit(ctx: Ctx): number {
   const generalizesRemoveIds =
     generalizesRemove.length > 0
       ? resolveRefs(ctx, generalizesRemove, { field: "--generalizes-remove", expect: ["experiment", "finding"] })
+      : [];
+  const narrowsAddIds =
+    narrowsAdd.length > 0
+      ? resolveRefs(ctx, narrowsAdd, { field: "--narrows", expect: ["experiment", "finding"] })
+      : [];
+  const narrowsRemoveIds =
+    narrowsRemove.length > 0
+      ? resolveRefs(ctx, narrowsRemove, { field: "--narrows-remove", expect: ["experiment", "finding"] })
       : [];
   if (node.kind === "experiment" && node.final && (hasValue(ctx.args, "verdict") || hasFlag(ctx.args, "final"))) {
     throw new CairnError(
@@ -481,6 +496,18 @@ export function cmdEdit(ctx: Ctx): number {
       if (finding.generalizes.length > 0) {
         assertGeneralizesLink(ctx.session.graph, finding.id, finding.generalizes, finding.scope);
       }
+      if (narrowsAddIds.length > 0 || narrowsRemoveIds.length > 0) {
+        finding.narrows = [
+          ...new Set([
+            ...finding.narrows.filter((id) => !narrowsRemoveIds.includes(id)),
+            ...narrowsAddIds.filter((id) => !narrowsRemoveIds.includes(id)),
+          ]),
+        ];
+      }
+      if (finding.narrows.length > 0) {
+        assertNarrowsLink(ctx.session.graph, finding.id, finding.narrows, finding.scope);
+      }
+      assertNarrowsDistinct(finding.narrows, finding.generalizes, finding.supersedes);
       if (hasValue(ctx.args, "conditions") || hasValue(ctx.args, "conditions-append")) {
         finding.conditions = applyListField(finding.conditions, ctx, "conditions", force);
       }

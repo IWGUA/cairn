@@ -229,6 +229,12 @@ export interface FindingNode extends NodeBase {
    * 空数组不写入文件，也不参与判决、假设状态和重开。
    */
   generalizes: string[];
+  /**
+   * 这条结论决定把哪条更宽的主张收得更窄。
+   * 不是推翻，也不是收宽：对象不作废，没写范围也不是到处成立。
+   * 空数组不写入文件，也不参与判决、假设状态和重开。
+   */
+  narrows: string[];
 }
 
 export type AnyNode = DirectionNode | HypothesisNode | ExperimentNode | BlockerNode | FindingNode;
@@ -556,6 +562,7 @@ export function newFinding(id = "", title = ""): FindingNode {
     gathers: [],
     objects: [],
     generalizes: [],
+    narrows: [],
   };
 }
 
@@ -649,6 +656,19 @@ export function validateFinding(node: FindingNode): string[] {
   if (node.id && node.generalizes.includes(node.id)) errors.push("结论不能收宽自己");
   if (node.generalizes.length > 0 && !node.scope.trim()) {
     errors.push("收宽要先写这条结论自己的范围。没写范围不是到处成立，收宽也不是判决");
+  }
+  if (node.id && node.narrows.includes(node.id)) errors.push("结论不能收窄自己");
+  if (node.narrows.length > 0 && !node.scope.trim()) {
+    errors.push("收窄要先写这条结论自己的范围。没写范围不是到处成立，收窄也不是判决");
+  }
+  const narrowed = new Set(node.narrows);
+  const bothWays = node.generalizes.filter((id) => narrowed.has(id));
+  if (bothWays.length > 0) {
+    errors.push(`同一条不能既收宽又收窄 ${bothWays.join("、")}`);
+  }
+  const voided = node.supersedes.filter((id) => narrowed.has(id));
+  if (voided.length > 0) {
+    errors.push(`收窄不是推翻，不能同时推翻 ${voided.join("、")}`);
   }
   return errors;
 }
@@ -928,7 +948,7 @@ const KIND_KEYS: Record<Kind, string[]> = {
     "poisonScope",
   ],
   blocker: ["type", "status", "resolvedBy", "resolved_by", "resolved-by", "conditions"],
-  finding: ["confidence", "scope", "conditions", "supersedes", "assumes", "evidence", "gathers", "objects", "generalizes"],
+  finding: ["confidence", "scope", "conditions", "supersedes", "assumes", "evidence", "gathers", "objects", "generalizes", "narrows"],
 };
 
 const KNOWN_KEYS = Object.fromEntries(
@@ -1093,6 +1113,7 @@ export function parseNode(text: string, file?: string): ParseOutcome {
         gathers: asArray(data.gathers),
         objects: asArray(data.objects),
         generalizes: asArray(data.generalizes),
+        narrows: asArray(data.narrows),
         extra,
       };
       break;
@@ -1147,6 +1168,7 @@ function relationGroups(node: AnyNode): RelationGroup[] {
         { label: "汇总", ids: node.gathers },
         { label: "异议", ids: node.objects },
         { label: "收宽", ids: node.generalizes },
+        { label: "收窄", ids: node.narrows },
       ];
   }
 }
@@ -1300,6 +1322,7 @@ export function serializeNode(node: AnyNode, options: SerializeOptions = {}): st
       emitList(lines, "gathers", node.gathers);
       emitList(lines, "objects", node.objects);
       emitList(lines, "generalizes", node.generalizes);
+      emitList(lines, "narrows", node.narrows);
       break;
   }
 

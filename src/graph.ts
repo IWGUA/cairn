@@ -152,6 +152,7 @@ function refFields(node: AnyNode): RefField[] {
         { field: "gathers", values: node.gathers, expect: ["experiment"] },
         { field: "objects", values: node.objects, expect: ["experiment"] },
         { field: "generalizes", values: node.generalizes, expect: ["experiment", "finding"] },
+        { field: "narrows", values: node.narrows, expect: ["experiment", "finding"] },
       ];
   }
 }
@@ -179,6 +180,9 @@ export class Graph {
     this.flagObjectionCycles();
     this.flagGeneralizeCycles();
     this.flagGeneralizeScope();
+    this.flagNarrowCycles();
+    this.flagNarrowScope();
+    this.flagNarrowConflicts();
     this.buildSuperseded();
   }
 
@@ -604,6 +608,92 @@ export class Graph {
     }
   }
 
+  /**
+   * 收窄不能绕回自己。结论指向实验或另一条结论，实验的 yields 又产出结论；
+   * 隔着这几跳指回来仍是环。收窄不是推翻，也不改判决，但互相指没有信息。
+   */
+  private flagNarrowCycles(): void {
+    const findings = this.findings();
+    const findingIndex = new Map(findings.map((finding) => [finding.id, finding]));
+    const state = new Map<string, number>();
+    const stack: string[] = [];
+    const onStack = new Set<string>();
+    const reported = new Set<string>();
+
+    const visit = (id: string): void => {
+      state.set(id, 1);
+      stack.push(id);
+      onStack.add(id);
+      const node = this.nodes.get(id);
+      const nextIds: string[] = [];
+      if (node?.kind === "finding") nextIds.push(...node.narrows);
+      else if (node?.kind === "experiment") nextIds.push(...node.yields);
+      for (const nextId of [...new Set(nextIds)]) {
+        if (!this.nodes.has(nextId)) continue;
+        const mark = state.get(nextId) ?? 0;
+        if (mark === 0) visit(nextId);
+        else if (onStack.has(nextId)) {
+          const start = stack.indexOf(nextId);
+          const cycle = stack.slice(start);
+          const key = [...cycle].sort().join(",");
+          if (reported.has(key)) continue;
+          reported.add(key);
+          const owner = cycle.map((item) => findingIndex.get(item)).find((item) => item !== undefined);
+          const anchor = owner ?? findings[0];
+          if (!anchor) continue;
+          this.issues.push({
+            severity: "error",
+            code: "narrows-cycle",
+            message: `收窄绕回了自己: ${[...cycle, cycle[0]!].join(" → ")}。收窄不是推翻，也不是产出，也不能成环`,
+            ...(anchor.file ? { file: anchor.file } : {}),
+          });
+        }
+      }
+      stack.pop();
+      onStack.delete(id);
+      state.set(id, 2);
+    };
+
+    for (const finding of findings) {
+      if ((state.get(finding.id) ?? 0) === 0) visit(finding.id);
+    }
+  }
+
+  /** 收窄的结论自己要有范围。对象没写范围不是到处成立，也不因此拒绝这条边。 */
+  private flagNarrowScope(): void {
+    for (const finding of this.findings()) {
+      if (finding.narrows.length === 0) continue;
+      if (finding.scope.trim()) continue;
+      this.issues.push({
+        severity: "error",
+        code: "narrows-scope",
+        message: `${finding.id} 在收窄，但自己的范围没写。没写范围不是到处成立，收窄也不是判决`,
+        ...(finding.file ? { file: finding.file } : {}),
+      });
+    }
+  }
+
+  /** 同一条不能既收宽又收窄同一个对象，也不能边收窄边推翻它。 */
+  private flagNarrowConflicts(): void {
+    for (const finding of this.findings()) {
+      if (finding.narrows.length === 0) continue;
+      const narrowed = new Set(finding.narrows);
+      const bothWays = finding.generalizes.filter((id) => narrowed.has(id));
+      const voided = finding.supersedes.filter((id) => narrowed.has(id));
+      if (bothWays.length === 0 && voided.length === 0) continue;
+      const bits = [
+        bothWays.length > 0 ? `又收宽 ${bothWays.join("、")}` : "",
+        voided.length > 0 ? `又推翻 ${voided.join("、")}` : "",
+      ].filter(Boolean);
+      this.issues.push({
+        severity: "error",
+        code: "narrows-conflict",
+        message: `${finding.id} 在收窄，但${bits.join("，")}。收窄不是收宽，也不是推翻`,
+        ...(finding.file ? { file: finding.file } : {}),
+      });
+    }
+  }
+
   /** 观察和检验不能是同一个实验：那会把「要解释的现象」和「对解释的检验」缠成环。 */
   private flagExplanationCycles(): void {
     for (const hypothesis of this.hypotheses()) {
@@ -707,6 +797,13 @@ export class Graph {
   generalizedBy(targetId: string): FindingNode[] {
     return this.findings()
       .filter((finding) => finding.generalizes.includes(targetId))
+      .sort((left, right) => left.id.localeCompare(right.id));
+  }
+
+  /** 把这个实验或这条结论收得更窄的结论，按 id 排序。收窄不是推翻。 */
+  narrowedBy(targetId: string): FindingNode[] {
+    return this.findings()
+      .filter((finding) => finding.narrows.includes(targetId))
       .sort((left, right) => left.id.localeCompare(right.id));
   }
 

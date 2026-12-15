@@ -366,6 +366,68 @@ function generalizeJson(graph: Ctx["session"]["graph"], node: AnyNode): Record<s
   return extra;
 }
 
+/** 收窄。只给 check 看，不改退出码：被收窄的主张仍按它自己的判决算，没写范围也不是到处成立。 */
+function narrowLines(graph: Ctx["session"]["graph"], node: AnyNode): string[] {
+  const lines: string[] = [];
+  if (node.kind === "finding" && node.narrows.length > 0) {
+    const bits = node.narrows.map((id) => {
+      const target = graph.node(id);
+      if (target?.kind === "experiment") {
+        return `${id}（${experimentVerdictMark(target)}，${boundLabel(target.scope)}）`;
+      }
+      if (target?.kind === "finding") {
+        const voided = graph.isSuperseded(target.id) ? "已作废，" : "";
+        return `${id}（${voided}${boundLabel(target.scope)}）`;
+      }
+      return id;
+    });
+    lines.push(`   收窄: ${bits.join(" · ")}`);
+  }
+  if (node.kind === "experiment" || node.kind === "finding") {
+    const incoming = graph.narrowedBy(node.id);
+    if (incoming.length > 0) {
+      lines.push(
+        `   被收窄: ${incoming.map((finding) => `${finding.id}（${boundLabel(finding.scope)}）`).join(" · ")}`,
+      );
+    }
+  }
+  return lines;
+}
+
+function narrowJson(graph: Ctx["session"]["graph"], node: AnyNode): Record<string, unknown> {
+  const extra: Record<string, unknown> = {};
+  if (node.kind === "finding" && node.narrows.length > 0) {
+    extra.narrows = node.narrows.map((id) => {
+      const target = graph.node(id);
+      if (target?.kind === "experiment") {
+        return {
+          id,
+          kind: "experiment",
+          verdict: target.verdict,
+          final: target.final,
+          scope: target.scope.trim(),
+        };
+      }
+      if (target?.kind === "finding") {
+        return {
+          id,
+          kind: "finding",
+          scope: target.scope.trim(),
+          superseded: graph.isSuperseded(target.id),
+        };
+      }
+      return { id, kind: target?.kind ?? "missing", scope: "" };
+    });
+  }
+  if (node.kind === "experiment" || node.kind === "finding") {
+    const incoming = graph.narrowedBy(node.id);
+    if (incoming.length > 0) {
+      extra.narrowedBy = incoming.map((finding) => ({ id: finding.id, scope: finding.scope.trim() }));
+    }
+  }
+  return extra;
+}
+
 function objectionJson(graph: Ctx["session"]["graph"], node: AnyNode): Record<string, unknown> {
   const extra: Record<string, unknown> = {};
   if (node.kind === "finding" && node.objects.length > 0) {
@@ -500,6 +562,7 @@ function checkItemLines(ctx: Ctx, item: CheckItem): string[] {
   lines.push(...usageLines(graph, node));
   lines.push(...objectionLines(graph, node));
   lines.push(...generalizeLines(graph, node));
+  lines.push(...narrowLines(graph, node));
 
   if (node.kind === "experiment") {
     const bits: string[] = [];
@@ -627,6 +690,7 @@ export function cmdCheck(ctx: Ctx): number {
         ...usageJson(graph, item.node),
         ...objectionJson(graph, item.node),
         ...generalizeJson(graph, item.node),
+        ...narrowJson(graph, item.node),
         ...(alternativeReads(graph, item.node).length > 0
           ? { alternatives: alternativeReads(graph, item.node) }
           : {}),
@@ -778,6 +842,7 @@ export function cmdWhy(ctx: Ctx): number {
     pushRefSection(lines, "被这些结论汇总", graph, graph.gatheredBy(node.id).map((finding) => finding.id));
     pushRefSection(lines, "被这些结论记为异议", graph, graph.objectedBy(node.id).map((finding) => finding.id));
     pushRefSection(lines, "被这些结论收宽", graph, graph.generalizedBy(node.id).map((finding) => finding.id));
+    pushRefSection(lines, "被这些结论收窄", graph, graph.narrowedBy(node.id).map((finding) => finding.id));
     lines.push(...alternativeLines(graph, node));
   } else if (node.kind === "finding") {
     lines.push(`   置信度: ${node.confidence}`);
@@ -797,11 +862,18 @@ export function cmdWhy(ctx: Ctx): number {
     pushRefSection(lines, "汇总实验", graph, node.gathers);
     pushRefSection(lines, "异议", graph, node.objects);
     pushRefSection(lines, "收宽", graph, node.generalizes);
+    pushRefSection(lines, "收窄", graph, node.narrows);
     pushRefSection(
       lines,
       "被这些结论收宽",
       graph,
       graph.generalizedBy(node.id).map((finding) => finding.id),
+    );
+    pushRefSection(
+      lines,
+      "被这些结论收窄",
+      graph,
+      graph.narrowedBy(node.id).map((finding) => finding.id),
     );
     pushRefSection(lines, "由实验产出", graph, graph.yieldedBy(node.id).map((experiment) => experiment.id));
     pushRefSection(lines, "被这些实验当来源", graph, graph.inspiredFrom(node.id).map((experiment) => experiment.id));

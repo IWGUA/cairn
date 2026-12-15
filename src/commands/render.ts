@@ -146,6 +146,7 @@ export function cmdRender(ctx: Ctx): number {
       for (const experimentId of node.gathers) edge(node.id, "-.->", experimentId, "汇总");
       for (const experimentId of node.objects) edge(node.id, "-.->", experimentId, "异议");
       for (const targetId of node.generalizes) edge(node.id, "-.->", targetId, "收宽");
+      for (const targetId of node.narrows) edge(node.id, "-.->", targetId, "收窄");
     } else if (node.kind === "direction") {
       for (const blockerId of node.hits) edge(node.id, "-->", blockerId, "撞到");
       for (const needId of node.needs) edge(node.id, "-.->", needId, "需要");

@@ -39,6 +39,8 @@ import {
   assertExplanationLink,
   assertGatherLink,
   assertGeneralizesLink,
+  assertNarrowsDistinct,
+  assertNarrowsLink,
   assertObjectionLink,
   assertInspirationLink,
   assertReplicationLink,
@@ -631,6 +633,12 @@ export function cmdCreate(ctx: Ctx, kind: Kind): number {
         expect: ["experiment", "finding"],
       });
       assertGeneralizesLink(ctx.session.graph, node.id, node.generalizes, node.scope);
+      node.narrows = resolveRefs(ctx, getValues(ctx.args, "narrows"), {
+        field: "--narrows",
+        expect: ["experiment", "finding"],
+      });
+      assertNarrowsLink(ctx.session.graph, node.id, node.narrows, node.scope);
+      assertNarrowsDistinct(node.narrows, node.generalizes, node.supersedes);
       break;
     }
   }

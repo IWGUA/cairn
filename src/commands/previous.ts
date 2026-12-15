@@ -76,6 +76,7 @@ const LIST_FIELDS = [
   "gathers",
   "objects",
   "generalizes",
+  "narrows",
 ] as const;
 
 const SHORT_FIELD_SET = new Set<string>(SHORT_FIELDS);

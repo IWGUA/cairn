@@ -301,6 +301,70 @@ export function assertGeneralizesLink(
   }
 }
 
+/**
+ * 收窄不能绕回这条结论，而且结论自己要已经写了范围。
+ * 对象可以没写范围：没写不是到处成立，收窄正是在给这种主张划界。
+ * 结论指向实验或另一条结论，实验的 yields 又产出结论；顺着这些边走回自己就是环。
+ * 已有环和手改掉的范围由 doctor 报，这里只拦即将写入的那一跳。
+ */
+export function assertNarrowsLink(
+  graph: Graph,
+  findingId: string,
+  targetIds: readonly string[],
+  findingScope: string,
+): void {
+  if (targetIds.length === 0) return;
+  if (!findingScope.trim()) {
+    throw new CairnError(
+      "narrows-scope",
+      "收窄要先写这条结论自己的范围。没写范围不是到处成立，收窄也不是判决",
+    );
+  }
+  const seen = new Set<string>();
+  const stack = [...targetIds];
+  while (stack.length > 0) {
+    const id = stack.pop()!;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    if (findingId && id === findingId) {
+      throw new CairnError(
+        "narrows-cycle",
+        `收窄绕回了 ${findingId}。收窄不是推翻，也不是产出，也不能成环`,
+      );
+    }
+    const node = graph.node(id);
+    if (node?.kind === "experiment") {
+      for (const finding of node.yields) {
+        if (!seen.has(finding)) stack.push(finding);
+      }
+    } else if (node?.kind === "finding" && node.id !== findingId) {
+      for (const nextId of node.narrows) {
+        if (!seen.has(nextId)) stack.push(nextId);
+      }
+    }
+  }
+}
+
+/** 同一条不能既收宽又收窄同一个对象，也不能边收窄边推翻它。 */
+export function assertNarrowsDistinct(
+  narrows: readonly string[],
+  generalizes: readonly string[],
+  supersedes: readonly string[],
+): void {
+  const narrowed = new Set(narrows);
+  const bothWays = generalizes.filter((id) => narrowed.has(id));
+  if (bothWays.length > 0) {
+    throw new CairnError(
+      "narrows-conflict",
+      `同一条不能既收宽又收窄 ${bothWays.join("、")}。收窄不是收宽`,
+    );
+  }
+  const voided = supersedes.filter((id) => narrowed.has(id));
+  if (voided.length > 0) {
+    throw new CairnError("narrows-conflict", `收窄不是推翻，不能同时推翻 ${voided.join("、")}`);
+  }
+}
+
 /** 被收宽的节点不能再把范围擦掉。没写范围不是到处成立。 */
 export function assertScopeRetainedIfWidened(graph: Graph, nodeId: string, scope: string | undefined): void {
   if (scope === undefined || scope.trim()) return;
