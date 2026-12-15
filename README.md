@@ -268,6 +268,21 @@ cairn log "换一种顺序再量" --id exp-reorder --inspired-by exp-k64 \
 
 cairn-tree 不把 `inspiredBy` 当成树的父子。这条边写在实验节点的「跨边关系」里。
 
+### 跑过
+
+这次实验实际跑过哪几次，用 `runs` 记。一条是 `状态@在哪|指针`，状态是 `running` / `completed` / `failed` / `canceled`。这不是 `evidence`：产物和日志仍用证据指针，跑没跑完记在这里。判决、假设状态和重开信号都不看它。cairn 不启动、也不停任何进程。
+
+```bash
+cairn log "k=64 已死" --id exp-k64 --verdict refute --final \
+  --conditions k=64 --evidence runs://verdict \
+  --ran completed@runner|runs://k64 \
+  --ran failed@device|test_records/k64.log
+```
+
+`edit --ran` 追加，`--ran-remove` 按同一行摘除。同一行只留一次。已定案的实验也能补，因为这不改判决。没有指针时 `doctor` 报 `run-no-pointer`（warning）。`check` 仍按判决给退出码。
+
+cairn-tree 不把 `runs` 当成边。实验正文里写一节「跑过」。
+
 ### 汇总
 
 一条结论收了哪几次实验，用 `gathers` 指那些实验。这不是 `yields`：产出是实验说「这次得出了它」，汇总是结论说「我把这几次收成一条」。判决、假设状态和重开信号都不看它。
@@ -321,7 +336,7 @@ cairn edit exp-seed --poison-by fnd-bad-metric --poison-reason "脚本把合法�
 |---|---|---|---|
 | `direction` 方向 | 一条进攻路线 / 研究方向 | `goal` `needs` `hits` `assumes` | active / paused / dead / done（手填） |
 | `hypothesis` 假设 | 一条可证伪的断言 | `direction` | **派生**：open / supported / refuted / mixed |
-| `experiment` 实验 | 一次具体尝试 | `hypothesis` `direction` `from` `against` `inspiredBy` `method` `conditions` `result` `verdict` `final` `hits` `yields` `assumes` `evidence` `commit` `reopen`；不可信时才写 `evidenceStatus: poisoned` `poisonedBy` `poisonReason` | 见“判决” |
+| `experiment` 实验 | 一次具体尝试 | `hypothesis` `direction` `from` `against` `inspiredBy` `runs` `method` `conditions` `result` `verdict` `final` `hits` `yields` `assumes` `evidence` `commit` `reopen`；不可信时才写 `evidenceStatus: poisoned` `poisonedBy` `poisonReason` | 见“判决” |
 | `blocker` 卡点 | 规范化的障碍（同一堵墙只有一个） | `type` `status` `resolvedBy` | open / resolved |
 | `finding` 结论 | 已立住的一条知识 | `confidence` `conditions` `supersedes` `assumes` `evidence` `gathers` | 被 `supersedes` 指向即“已作废” |
 
@@ -521,7 +536,7 @@ Mermaid 输出已用 Mermaid 11 解析器验证：全图、方向子图，以及
 
 1. **判决有条件**：定案的 refute / blocked 必须写 `conditions`（`轴=值`，轴由项目配置）。
 2. **判决不改写**：`verdict` 只给未定案实验定判；反转是一条新实验（`--from`）或新结论（`--supersedes`），旧节点留作“当时为什么这么想”。
-3. **日志只存指针**：`evidence` 是 `路径:行` / `namespace:路径:行` / `runs://id` / `commit:sha`，图不吞原文。`stats` 与 `doctor` 使用同一健康检查：行号不计入文件名，namespace 只按 `evidenceRoots` 解析，`test_records` 的入库状态按目标文件所在仓库判断。
+3. **日志只存指针**：`evidence` 是 `路径:行` / `namespace:路径:行` / `runs://id` / `commit:sha`，图不吞原文。一次实验跑过哪几次记在 `runs`（`状态@在哪|指针`），同样只留指针，不改判决。`stats` 与 `doctor` 使用同一健康检查：行号不计入文件名，namespace 只按 `evidenceRoots` 解析，`test_records` 的入库状态按目标文件所在仓库判断。
 4. **查无记录 ≠ 没走过**：输出恒带覆盖率，只作既有检索的前置快查。
 5. **记录成本 ≤ 1 条命令**：`cairn log` 可以从开实验一步写到定案。
 6. **通用内核，项目可配**：显示用词、条件轴、evidence namespace 都放本项目 `.cairn/config.json`；`cairn config set` 原子写并保留未知字段，内核不含领域概念。图数据不从其他项目的 `.cairn/` 读取。

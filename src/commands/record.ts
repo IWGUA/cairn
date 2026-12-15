@@ -18,7 +18,9 @@ import {
   isValidId,
   isVerdictValue,
   newExperiment,
+  parseRunRecord,
   validateExperiment,
+  type RunRecord,
   VERDICT_LABEL,
   VERDICTS,
   type AnyNode,
@@ -191,6 +193,17 @@ function warningsForNode(ctx: Ctx, node: AnyNode): string[] {
   return warnings;
 }
 
+/** 命令行上的跑的记录。一行一条，坏格式当场拒绝，不写文件。 */
+export function takeRuns(ctx: Ctx): RunRecord[] {
+  const records: RunRecord[] = [];
+  for (const value of getValues(ctx.args, "ran")) {
+    const parsed = parseRunRecord(value);
+    if (!parsed.record) throw new CairnError("bad-run", parsed.error ?? "跑的记录不合法");
+    records.push(parsed.record);
+  }
+  return records;
+}
+
 export function cmdInit(root: string, ctx: Omit<Ctx, "session">): number {
   const name = getValue(ctx.args, "name");
   const force = hasFlag(ctx.args, "force");
@@ -301,6 +314,7 @@ export function cmdLog(ctx: Ctx): number {
     expect: ["experiment", "finding"],
   });
   assertInspirationLink(ctx.session.graph, node.id, node.inspiredBy);
+  node.runs = takeRuns(ctx);
   node.hits = resolveRefs(ctx, node.hits, {
     field: "--hits",
     expect: ["blocker"],

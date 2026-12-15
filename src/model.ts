@@ -127,6 +127,11 @@ export interface ExperimentNode extends NodeBase {
   against: string[];
   /** 看见谁才做的这次。不是 --from：来源没有产出这次。 */
   inspiredBy: string[];
+  /**
+   * 这次实验实际跑过的记录。不是证据，也不是判决：
+   * 产物仍在 evidence，跑没跑完记在这里。空数组不写入文件。
+   */
+  runs: RunRecord[];
   method: string;
   conditions: string[];
   result: string;
@@ -178,6 +183,75 @@ export type HypothesisStatus = "open" | "supported" | "refuted" | "mixed";
 /** 测量底子。clean 不写进文件。poisoned 是这次测量不可信，判决仍留着。 */
 export const EVIDENCE_STATUSES = ["clean", "poisoned"] as const;
 export type EvidenceStatus = (typeof EVIDENCE_STATUSES)[number];
+
+/** 一次跑的存档状态。不是活进程：cairn 不启动、也不停任何东西。 */
+export const RUN_STATUSES = ["running", "completed", "failed", "canceled"] as const;
+export type RunStatus = (typeof RUN_STATUSES)[number];
+
+/**
+ * 挂在实验上的一次跑。一行一条，日志只留指针。
+ * where 是在哪跑的标签（runner、机器名）；空串表示没写。
+ */
+export interface RunRecord {
+  status: RunStatus;
+  where: string;
+  pointer: string;
+}
+
+const RUN_STATUSES_TEXT = RUN_STATUSES.join(" / ");
+
+export function isRunStatusValue(value: string): value is RunStatus {
+  return (RUN_STATUSES as readonly string[]).includes(value);
+}
+
+/**
+ * 把一行跑的记录拆开。格式 `状态@在哪|指针`：
+ * 在哪可省（`状态|指针`），指针可省（`状态@在哪`）。
+ * 状态必填。合法返回记录，否则返回给用户看的原因。
+ */
+export function runRecordError(value: string): string | null {
+  return parseRunRecord(value).error;
+}
+
+export function parseRunRecord(value: string): { record: RunRecord | null; error: string | null } {
+  const text = value.trim();
+  if (!text) return { record: null, error: "跑的记录不能为空" };
+  const at = text.indexOf("@");
+  const bar = text.indexOf("|");
+  const statusText = (at >= 0 ? text.slice(0, at) : bar >= 0 ? text.slice(0, bar) : text).trim();
+  if (!isRunStatusValue(statusText)) {
+    return {
+      record: null,
+      error: `跑的记录 "${text}" 状态不对：须以 ${RUN_STATUSES_TEXT} 开头，例如 completed@runner|runs://id`,
+    };
+  }
+  let where = "";
+  let pointer = "";
+  if (at >= 0 && (bar < 0 || at < bar)) {
+    where = text.slice(at + 1, bar >= 0 ? bar : undefined).trim();
+    if (bar >= 0) pointer = text.slice(bar + 1).trim();
+  } else if (bar >= 0) {
+    pointer = text.slice(bar + 1).trim();
+  }
+  if (/[\n\r]/.test(where) || /[\n\r]/.test(pointer)) {
+    return { record: null, error: `跑的记录 "${text}" 不能跨行` };
+  }
+  return { record: { status: statusText, where, pointer }, error: null };
+}
+
+/** 写回一行。空的「在哪」和空指针都省掉，读回来仍是同一条。 */
+export function formatRunRecord(record: RunRecord): string {
+  const where = record.where.trim();
+  const pointer = record.pointer.trim();
+  if (where && pointer) return `${record.status}@${where}|${pointer}`;
+  if (where) return `${record.status}@${where}`;
+  if (pointer) return `${record.status}|${pointer}`;
+  return record.status;
+}
+
+export function sameRunRecord(left: RunRecord, right: RunRecord): boolean {
+  return left.status === right.status && left.where.trim() === right.where.trim() && left.pointer.trim() === right.pointer.trim();
+}
 
 export function isEvidenceStatusValue(value: unknown): value is EvidenceStatus {
   return typeof value === "string" && (EVIDENCE_STATUSES as readonly string[]).includes(value);
@@ -308,6 +382,7 @@ export function newExperiment(id = "", title = ""): ExperimentNode {
     from: [],
     against: [],
     inspiredBy: [],
+    runs: [],
     method: "",
     conditions: [],
     result: "",
@@ -418,6 +493,9 @@ export function validateExperiment(node: ExperimentNode): string[] {
     if (node.poisonedBy.length === 0) errors.push("测量不可信必须用 poisonedBy 指向至少 1 条结论");
   } else if (node.poisonedBy.length > 0 || node.poisonReason.trim()) {
     errors.push("只有测量不可信的实验才记录 poisonedBy / poisonReason");
+  }
+  for (const run of node.runs) {
+    if (!isRunStatusValue(run.status)) errors.push(`跑的记录状态不对: ${run.status}`);
   }
   return errors;
 }
@@ -632,6 +710,20 @@ function asArray(value: unknown): string[] {
   return scalar ? [scalar] : [];
 }
 
+/**
+ * 每一行都要读得回来。有一行坏，整份节点解析失败，
+ * 不把坏记录悄悄丢掉（doctor 看不到被丢掉的东西）。
+ */
+function asRunRecords(value: unknown, id: string): RunRecord[] {
+  const records: RunRecord[] = [];
+  for (const item of asArray(value)) {
+    const parsed = parseRunRecord(item);
+    if (!parsed.record) throw new Error(`${id}: ${parsed.error ?? "跑的记录不合法"}`);
+    records.push(parsed.record);
+  }
+  return records;
+}
+
 function asBoolean(value: unknown): boolean {
   return value === true || value === "true" || value === 1 || value === "1";
 }
@@ -653,6 +745,7 @@ const KIND_KEYS: Record<Kind, string[]> = {
     "from",
     "against",
     "inspiredBy",
+    "runs",
     "method",
     "conditions",
     "result",
@@ -759,6 +852,12 @@ export function parseNode(text: string, file?: string): ParseOutcome {
       if (!isEvidenceStatusValue(evidenceStatusRaw)) {
         return { node: null, error: `${id}: 无效的 evidenceStatus "${evidenceStatusRaw}"` };
       }
+      let runs: RunRecord[];
+      try {
+        runs = asRunRecords(data.runs, id);
+      } catch (error) {
+        return { node: null, error: (error as Error).message };
+      }
       node = {
         ...common,
         kind: "experiment",
@@ -767,6 +866,7 @@ export function parseNode(text: string, file?: string): ParseOutcome {
         from: asArray(data.from),
         against: asArray(data.against),
         inspiredBy: asArray(data.inspiredBy),
+        runs,
         method: asString(data.method),
         conditions: asArray(data.conditions),
         result: asString(data.result),
@@ -973,6 +1073,7 @@ export function serializeNode(node: AnyNode, options: SerializeOptions = {}): st
       emitList(lines, "from", node.from);
       emitList(lines, "against", node.against);
       emitList(lines, "inspiredBy", node.inspiredBy);
+      emitList(lines, "runs", node.runs.map(formatRunRecord));
       emitString(lines, "method", node.method);
       emitList(lines, "conditions", node.conditions);
       emitString(lines, "result", node.result);

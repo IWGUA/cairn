@@ -79,6 +79,11 @@ const TOOLS: ToolDefinition[] = [
           description:
             "Experiment or finding this run was sparked by. Not a parent and not --from. Does not change the verdict. An inspiration cycle is rejected.",
         },
+        ran: {
+          ...STRING_OR_ARRAY,
+          description:
+            "One stored execution, 'status@where|pointer'. Status is running, completed, failed or canceled. Records only: starts nothing, and does not change the verdict or evidence.",
+        },
         hits: STRING_OR_ARRAY,
         yields: STRING_OR_ARRAY,
         assumes: STRING_OR_ARRAY,
@@ -255,6 +260,7 @@ function toolArgs(name: string, input: Record<string, unknown>, root: string): s
         addList(args, `--${flag}`, input[flag]);
       }
       addList(args, "--inspired-by", input.inspiredBy);
+      addList(args, "--ran", input.ran);
       for (const flag of ["method", "result", "commit", "date", "id", "body", "reopen"]) {
         addString(args, `--${flag}`, input[flag]);
       }

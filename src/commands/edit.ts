@@ -8,9 +8,12 @@ import {
   isBlockerStatusValue,
   isBlockerTypeValue,
   isDirectionStatusValue,
+  parseRunRecord,
+  sameRunRecord,
   validateNode,
   type AnyNode,
   type BlockerNode,
+  type RunRecord,
   type DirectionNode,
   type ExperimentNode,
   type FindingNode,
@@ -29,6 +32,7 @@ import {
   takeBead,
   type Ctx,
 } from "./context.ts";
+import { takeRuns } from "./record.ts";
 
 function readBody(ctx: Ctx): string | undefined {
   const flag = getValue(ctx.args, "body");
@@ -47,6 +51,26 @@ function parseAliasOps(values: readonly string[]): { add: string[]; remove: stri
     else if (trimmed) add.push(trimmed);
   }
   return { add, remove };
+}
+
+function takeRemovedRuns(ctx: Ctx): RunRecord[] {
+  const records: RunRecord[] = [];
+  for (const value of getValues(ctx.args, "ran-remove")) {
+    const parsed = parseRunRecord(value);
+    if (!parsed.record) throw new CairnError("bad-run", parsed.error ?? "跑的记录不合法");
+    records.push(parsed.record);
+  }
+  return records;
+}
+
+/** 先摘除再追加。同一条（状态、在哪、指针都相同）只留一次。 */
+function mergeRuns(current: readonly RunRecord[], add: readonly RunRecord[], remove: readonly RunRecord[]): RunRecord[] {
+  const kept = current.filter((run) => !remove.some((gone) => sameRunRecord(run, gone)));
+  const next = [...kept];
+  for (const run of add) {
+    if (!next.some((have) => sameRunRecord(have, run))) next.push(run);
+  }
+  return next;
 }
 
 function applyListField(
@@ -89,6 +113,8 @@ export function cmdEdit(ctx: Ctx): number {
   const inspiredRemove = getValues(ctx.args, "inspired-by-remove");
   const gathersAdd = getValues(ctx.args, "gathers");
   const gathersRemove = getValues(ctx.args, "gathers-remove");
+  const ranAdd = getValues(ctx.args, "ran");
+  const ranRemove = getValues(ctx.args, "ran-remove");
   const poisonBy = getValues(ctx.args, "poison-by");
   const poisonReason = hasValue(ctx.args, "poison-reason") ? (getValue(ctx.args, "poison-reason") ?? "").trim() : undefined;
   const poisonClear = hasFlag(ctx.args, "poison-clear");
@@ -118,6 +144,11 @@ export function cmdEdit(ctx: Ctx): number {
   if ((gathersAdd.length > 0 || gathersRemove.length > 0) && node.kind !== "finding") {
     throw new CairnError("wrong-kind", `--gathers 只用于结论节点（${node.id} 是${node.kind}）`);
   }
+  if ((ranAdd.length > 0 || ranRemove.length > 0) && node.kind !== "experiment") {
+    throw new CairnError("wrong-kind", `--ran 只用于实验节点（${node.id} 是${node.kind}）`);
+  }
+  const ranAdded = ranAdd.length > 0 || ranRemove.length > 0 ? takeRuns(ctx) : [];
+  const ranRemoved = takeRemovedRuns(ctx);
   const hypAddIds = hypAdd.length > 0 ? resolveRefs(ctx, hypAdd, { field: "--hyp", expect: ["hypothesis"] }) : [];
   const hypRemoveIds = hypRemove.length > 0 ? resolveRefs(ctx, hypRemove, { field: "--hyp-remove", expect: ["hypothesis"] }) : [];
   const dirAddIds = dirAdd.length > 0 ? resolveRefs(ctx, dirAdd, { field: "--dir", expect: ["direction"] }) : [];
@@ -237,6 +268,9 @@ export function cmdEdit(ctx: Ctx): number {
           ]),
         ];
         assertInspirationLink(ctx.session.graph, experiment.id, experiment.inspiredBy);
+      }
+      if (ranAdded.length > 0 || ranRemoved.length > 0) {
+        experiment.runs = mergeRuns(experiment.runs, ranAdded, ranRemoved);
       }
       if (hasValue(ctx.args, "result")) experiment.result = getValue(ctx.args, "result") ?? "";
       if (hasValue(ctx.args, "method")) experiment.method = getValue(ctx.args, "method") ?? "";

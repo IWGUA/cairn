@@ -966,6 +966,18 @@ export class Graph {
         if (node.final && node.verdict === "support" && node.evidence.length === 0) {
           issues.push(issue(node, "warning", "final-support-no-evidence", `${node.id}: 定案支持没有 evidence`));
         }
+        for (const [index, run] of node.runs.entries()) {
+          if (!run.pointer.trim()) {
+            issues.push(
+              issue(
+                node,
+                "warning",
+                "run-no-pointer",
+                `${node.id}: 第 ${index + 1} 条跑的记录（${run.status}${run.where ? `@${run.where}` : ""}）没有日志指针`,
+              ),
+            );
+          }
+        }
         if (node.evidenceStatus === "poisoned") {
           if (!node.poisonReason.trim()) {
             issues.push(issue(node, "error", "poison-reason", `${node.id}: 测量不可信但没有 poisonReason`));

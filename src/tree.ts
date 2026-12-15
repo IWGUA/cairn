@@ -134,6 +134,8 @@ export interface ExperimentNode extends NodeBase {
   against: string[];
   /** 看见谁才做的这次。不是父子。空数组表示没有。 */
   inspiredBy: string[];
+  /** 这次实验实际跑过的记录。不是证据，也不是判决。空数组表示没有。 */
+  runs: TreeRun[];
   method: string;
   conditions: string[];
   result: string;
@@ -171,6 +173,46 @@ export interface FindingNode extends NodeBase {
 
 export type AnyNode = DirectionNode | HypothesisNode | ExperimentNode | BlockerNode | FindingNode;
 export type HypothesisStatus = "open" | "supported" | "refuted" | "mixed";
+
+/** 与 cairn 的 RunRecord 同形。树不另存状态，只在正文里写一行。 */
+export interface TreeRun {
+  status: string;
+  where: string;
+  pointer: string;
+}
+
+const TREE_RUN_STATUSES = ["running", "completed", "failed", "canceled"] as const;
+
+/** 与 src/model.ts parseRunRecord 同口径。读不回来的行丢掉。 */
+function parseTreeRun(value: string): TreeRun | null {
+  const text = value.trim();
+  if (!text) return null;
+  const at = text.indexOf("@");
+  const bar = text.indexOf("|");
+  const status = (at >= 0 ? text.slice(0, at) : bar >= 0 ? text.slice(0, bar) : text).trim();
+  if (!(TREE_RUN_STATUSES as readonly string[]).includes(status)) return null;
+  let where = "";
+  let pointer = "";
+  if (at >= 0 && (bar < 0 || at < bar)) {
+    where = text.slice(at + 1, bar >= 0 ? bar : undefined).trim();
+    if (bar >= 0) pointer = text.slice(bar + 1).trim();
+  } else if (bar >= 0) {
+    pointer = text.slice(bar + 1).trim();
+  }
+  return { status, where, pointer };
+}
+
+function treeRuns(value: unknown, id: string): TreeRun[] {
+  return yamlAsArray(value).map((item) => {
+    const run = parseTreeRun(item);
+    if (!run) {
+      throw new Error(
+        `${id}: 跑的记录 "${item}" 状态不对：须以 ${TREE_RUN_STATUSES.join(" / ")} 开头，例如 completed@runner|runs://id`,
+      );
+    }
+    return run;
+  });
+}
 
 /** 与 cairn Graph.poisonHit 同形的子集。树不另存状态。 */
 export interface TreePoisonHit {
@@ -404,6 +446,7 @@ const KIND_NODE_KEYS: Record<Kind, string[]> = {
     "from",
     "against",
     "inspiredBy",
+    "runs",
     "method",
     "conditions",
     "result",
@@ -494,6 +537,12 @@ function parseTreeNodeFile(text: string, file: string): AnyNode {
       if (evidenceStatusRaw !== "clean" && evidenceStatusRaw !== "poisoned") {
         return fail(`${id}: 无效的 evidenceStatus "${evidenceStatusRaw}"`);
       }
+      let runs: TreeRun[];
+      try {
+        runs = treeRuns(data.runs, id);
+      } catch (error) {
+        return fail(error instanceof Error ? error.message : String(error));
+      }
       return {
         ...common,
         kind: "experiment",
@@ -502,6 +551,7 @@ function parseTreeNodeFile(text: string, file: string): AnyNode {
         from: yamlAsArray(data.from),
         against: yamlAsArray(data.against),
         inspiredBy: yamlAsArray(data.inspiredBy),
+        runs,
         method: yamlAsString(data.method),
         conditions: yamlAsArray(data.conditions),
         result: yamlAsString(data.result),
@@ -1976,6 +2026,14 @@ function experimentBody(ctx: RenderCtx, entry: TreeEntry, experiment: Experiment
   lines.push(`- method: ${experiment.method || "(未记录)"}`);
   lines.push(`- conditions: ${experiment.conditions.length > 0 ? experiment.conditions.join("; ") : "(无)"}`);
   lines.push(`- result: ${experiment.result || "(未记录)"}`);
+  if (experiment.runs.length > 0) {
+    lines.push("- 跑过:");
+    for (const run of experiment.runs) {
+      const where = run.where ? `@${run.where}` : "";
+      const pointer = run.pointer ? ` ${run.pointer}` : "";
+      lines.push(`  - ${run.status}${where}${pointer}`);
+    }
+  }
   lines.push(
     `- 判决: ${experiment.verdict}${experiment.final ? " · 定案" : ""} → verdict: ${entry.fields.verdict || "(未定)"}`,
   );

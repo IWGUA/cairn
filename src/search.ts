@@ -31,7 +31,7 @@ function searchableExtra(node: AnyNode): string {
     case "direction":
       return node.goal;
     case "experiment":
-      return `${node.method}\n${node.result}`;
+      return `${node.method}\n${node.result}\n${node.runs.map((run) => `${run.where}\n${run.pointer}`).join("\n")}`;
     default:
       return "";
   }

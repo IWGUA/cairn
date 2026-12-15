@@ -9,7 +9,7 @@
 
 import { dirname, relative, resolve, sep } from "node:path";
 
-import { parseNode, type AnyNode } from "../model.ts";
+import { formatRunRecord, parseNode, type AnyNode, type RunRecord } from "../model.ts";
 
 export interface PreviousRevision {
   /** 基线提交的完整 sha。 */
@@ -62,6 +62,7 @@ const LIST_FIELDS = [
   "from",
   "against",
   "inspiredBy",
+  "runs",
   "yields",
   "evidence",
   "resolvedBy",
@@ -101,9 +102,19 @@ function fieldValue(node: AnyNode, field: string): unknown {
   return (node as unknown as Record<string, unknown>)[field];
 }
 
+function isRunRecord(value: unknown): value is RunRecord {
+  if (!value || typeof value !== "object") return false;
+  const record = value as RunRecord;
+  return typeof record.status === "string" && typeof record.where === "string" && typeof record.pointer === "string";
+}
+
 function asList(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
-  return value.filter((item): item is string => typeof item === "string");
+  return value.flatMap((item) => {
+    if (typeof item === "string") return [item];
+    if (isRunRecord(item)) return [formatRunRecord(item)];
+    return [];
+  });
 }
 
 /** 空串写成 (空)，避免 `-> refute` 看不出旧值。 */

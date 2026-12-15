@@ -8,6 +8,7 @@ import {
   BLOCKER_TYPE_LABEL,
   DIRECTION_STATUS_LABEL,
   evidencePointers,
+  formatRunRecord,
   HYPOTHESIS_STATUS_LABEL,
   isKindValue,
   isVerdictValue,
@@ -480,6 +481,10 @@ export function cmdWhy(ctx: Ctx): number {
     if (node.method) lines.push(`   方法: ${node.method}`);
     if (node.result) lines.push(`   结果: ${node.result}`);
     if (node.conditions.length > 0) lines.push(`   条件: ${node.conditions.join(" · ")}`);
+    if (node.runs.length > 0) {
+      lines.push("   跑过:");
+      for (const run of node.runs) lines.push(`     - ${formatRunRecord(run)}`);
+    }
     const pointers = evidencePointers(node);
     if (pointers.length > 0) {
       lines.push("   证据:");
