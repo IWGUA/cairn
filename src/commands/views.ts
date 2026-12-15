@@ -865,6 +865,8 @@ export function cmdStats(ctx: Ctx): number {
   });
   const errors = health.errors.length;
   const warnings = health.warnings.length;
+  // 只拆 collectHealth 已经计入警告总数的 bad-date，不再扫一遍节点，也不改节点。
+  const badDate = health.warnings.filter((item) => item.code === "bad-date").length;
 
   if (ctx.json) {
     printJson(ctx, {
@@ -884,6 +886,7 @@ export function cmdStats(ctx: Ctx): number {
       duplicateBlockerPairs,
       conditionChanged,
       experimentsWithBead,
+      badDate,
       issues: { errors, warnings },
       health: {
         currentBlockingErrors: errors,
@@ -914,6 +917,7 @@ export function cmdStats(ctx: Ctx): number {
       `，全库相似对 ${duplicateExperimentPairs.length}`,
   );
   ctx.out(`  疑似重复卡点: ${duplicateBlockerPairs.length} 对`);
+  ctx.out(`  日期不是合法公历日: ${badDate}`);
   ctx.out(`  数据问题: ${errors} error · ${warnings} warning（cairn doctor 查看）`);
   return errors > 0 ? 1 : 0;
 }
