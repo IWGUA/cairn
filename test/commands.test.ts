@@ -774,6 +774,44 @@ describe("查看命令", () => {
     }
   });
 
+  test("doctor 对非 bd- 格式的 bead 报 bead-format，合法 id 不报这条", async () => {
+    const { root, cleanup } = tempDir();
+    try {
+      const init = await runInProcess(["--root", root, "init", "--name", "doctor-bead"]);
+      expect(init.code, init.err).toBe(0);
+      const bad = await runInProcess(["--root", root, "log", "坏 bead", "--id", "exp-bad-bead"]);
+      expect(bad.code, bad.err).toBe(0);
+      const good = await runInProcess([
+        "--root",
+        root,
+        "log",
+        "合法 bead",
+        "--id",
+        "exp-good-bead",
+        "--bead",
+        "bd-a1b2",
+      ]);
+      expect(good.code, good.err).toBe(0);
+      const blank = await runInProcess(["--root", root, "log", "空 bead", "--id", "exp-empty-bead"]);
+      expect(blank.code, blank.err).toBe(0);
+
+      const badPath = join(root, ".cairn", "nodes", "exp-bad-bead.md");
+      const before = readFileSync(badPath, "utf8");
+      writeFileSync(badPath, before.replace("verdict: open", "verdict: open\nbead: nope"));
+
+      const doctor = await runInProcess(["--root", root, "doctor", "--json"]);
+      expect(doctor.code, doctor.err).toBe(0);
+      const parsed = JSON.parse(doctor.out) as {
+        warnings: Array<{ code: string; id?: string; details?: { id?: string } }>;
+      };
+      const formatWarnings = parsed.warnings.filter((item) => item.code === "bead-format");
+      expect(formatWarnings.map((item) => item.id ?? item.details?.id)).toEqual(["exp-bad-bead"]);
+      expect(readFileSync(badPath, "utf8")).toContain("bead: nope");
+    } finally {
+      cleanup();
+    }
+  });
+
   test("brief 输出 ~1KB 前沿摘要与 JSON", async () => {
     const fixture = copyFixture();
     try {
