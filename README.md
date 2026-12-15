@@ -69,7 +69,7 @@ bd close <bead-id>          # 或保留为后续任务
 | 写什么 | 阶段、发现、刚做了什么 | 假设、实验、判决、卡点、证据 |
 | 谁看 | 当前 agent 开工前重读计划 | 下一次开工前 `cairn check` |
 
-复杂任务仍先建这三份计划。试一条研究路线前先 `cairn check`。阶段得出判决后再 `cairn log`。`findings.md` 可以引用 cairn 节点 id，不要把计划文件拷进 `.cairn/`。
+复杂任务仍先建这三份计划。试一条研究路线前先 `cairn check`。阶段得出判决后再 `cairn log`，并在 `progress.md` 加一行 `logged cairn <id>: <一句判决>`。`findings.md` 只列已经引用过的节点 id，不复制判决。不要把计划文件拷进 `.cairn/`，也不要让 cairn 生成 `task_plan.md`。
 
 ---
 
