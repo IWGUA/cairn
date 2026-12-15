@@ -1,0 +1,163 @@
+{
+  "ok": false,
+  "command": "doctor",
+  "nodes": 1,
+  "errors": [
+    {
+      "severity": "error",
+      "code": "evidence-missing",
+      "message": "exp-fixture: evidence /tmp/cairn-evidence-readonly-QLY4ie/fixture/plans/missing-archived-plan.md 目标不存在",
+      "file": "/tmp/cairn-evidence-readonly-QLY4ie/fixture/project/.cairn/nodes/exp-fixture.md",
+      "details": {
+        "id": "exp-fixture",
+        "evidence": "/tmp/cairn-evidence-readonly-QLY4ie/fixture/plans/missing-archived-plan.md",
+        "reason": "target-missing"
+      }
+    },
+    {
+      "severity": "error",
+      "code": "evidence-missing",
+      "message": "exp-fixture: evidence memory/sample.md 目标不存在",
+      "file": "/tmp/cairn-evidence-readonly-QLY4ie/fixture/project/.cairn/nodes/exp-fixture.md",
+      "details": {
+        "id": "exp-fixture",
+        "evidence": "memory/sample.md",
+        "reason": "target-missing"
+      }
+    },
+    {
+      "severity": "error",
+      "code": "evidence-missing",
+      "message": "exp-fixture: evidence new_muse13:test_records/sample.md:2 目标不存在",
+      "file": "/tmp/cairn-evidence-readonly-QLY4ie/fixture/project/.cairn/nodes/exp-fixture.md",
+      "details": {
+        "id": "exp-fixture",
+        "evidence": "new_muse13:test_records/sample.md:2",
+        "reason": "target-missing"
+      }
+    }
+  ],
+  "warnings": [
+    {
+      "severity": "warning",
+      "code": "evidence-commit-missing",
+      "message": "exp-fixture: evidence commit:0123456789abcdef0123456789abcdef01234567 提交不在仓库",
+      "file": "/tmp/cairn-evidence-readonly-QLY4ie/fixture/project/.cairn/nodes/exp-fixture.md",
+      "details": {
+        "id": "exp-fixture",
+        "evidence": "commit:0123456789abcdef0123456789abcdef01234567",
+        "reason": "commit-not-in-repo"
+      }
+    },
+    {
+      "severity": "warning",
+      "code": "evidence-not-tracked",
+      "message": "exp-fixture: evidence /tmp/cairn-evidence-readonly-QLY4ie/fixture/external/old-worktree/test_records/sample.md 指向的 test_records 未 git 入库",
+      "file": "/tmp/cairn-evidence-readonly-QLY4ie/fixture/project/.cairn/nodes/exp-fixture.md",
+      "details": {
+        "id": "exp-fixture",
+        "evidence": "/tmp/cairn-evidence-readonly-QLY4ie/fixture/external/old-worktree/test_records/sample.md",
+        "reason": "not-tracked"
+      }
+    },
+    {
+      "severity": "warning",
+      "code": "evidence-not-tracked",
+      "message": "exp-fixture: evidence new_muse13:test_records/sample.md 指向的 test_records 未 git 入库",
+      "file": "/tmp/cairn-evidence-readonly-QLY4ie/fixture/project/.cairn/nodes/exp-fixture.md",
+      "details": {
+        "id": "exp-fixture",
+        "evidence": "new_muse13:test_records/sample.md",
+        "reason": "not-tracked"
+      }
+    },
+    {
+      "severity": "warning",
+      "code": "evidence-unmapped",
+      "message": "exp-fixture: evidence CLAUDE.md:1 无 evidenceRoots 映射",
+      "file": "/tmp/cairn-evidence-readonly-QLY4ie/fixture/project/.cairn/nodes/exp-fixture.md",
+      "details": {
+        "id": "exp-fixture",
+        "evidence": "CLAUDE.md:1",
+        "reason": "unmapped-prefix"
+      }
+    },
+    {
+      "severity": "warning",
+      "code": "evidence-unmapped",
+      "message": "exp-fixture: evidence memory:sample.md 无 evidenceRoots 映射",
+      "file": "/tmp/cairn-evidence-readonly-QLY4ie/fixture/project/.cairn/nodes/exp-fixture.md",
+      "details": {
+        "id": "exp-fixture",
+        "evidence": "memory:sample.md",
+        "reason": "unmapped-prefix"
+      }
+    },
+    {
+      "severity": "warning",
+      "code": "open-no-method",
+      "message": "1 个 open/blocked 实验缺 method: exp-fixture"
+    }
+  ],
+  "evidenceIssues": [
+    {
+      "id": "exp-fixture",
+      "evidence": "memory:sample.md",
+      "reason": "unmapped-prefix",
+      "severity": "warning",
+      "code": "evidence-unmapped"
+    },
+    {
+      "id": "exp-fixture",
+      "evidence": "memory/sample.md",
+      "reason": "target-missing",
+      "severity": "error",
+      "code": "evidence-missing"
+    },
+    {
+      "id": "exp-fixture",
+      "evidence": "new_muse13:test_records/sample.md",
+      "reason": "not-tracked",
+      "severity": "warning",
+      "code": "evidence-not-tracked"
+    },
+    {
+      "id": "exp-fixture",
+      "evidence": "new_muse13:test_records/sample.md:2",
+      "reason": "target-missing",
+      "severity": "error",
+      "code": "evidence-missing"
+    },
+    {
+      "id": "exp-fixture",
+      "evidence": "/tmp/cairn-evidence-readonly-QLY4ie/fixture/external/old-worktree/test_records/sample.md",
+      "reason": "not-tracked",
+      "severity": "warning",
+      "code": "evidence-not-tracked"
+    },
+    {
+      "id": "exp-fixture",
+      "evidence": "/tmp/cairn-evidence-readonly-QLY4ie/fixture/plans/missing-archived-plan.md",
+      "reason": "target-missing",
+      "severity": "error",
+      "code": "evidence-missing"
+    },
+    {
+      "id": "exp-fixture",
+      "evidence": "commit:0123456789abcdef0123456789abcdef01234567",
+      "reason": "commit-not-in-repo",
+      "severity": "warning",
+      "code": "evidence-commit-missing"
+    },
+    {
+      "id": "exp-fixture",
+      "evidence": "CLAUDE.md:1",
+      "reason": "unmapped-prefix",
+      "severity": "warning",
+      "code": "evidence-unmapped"
+    }
+  ],
+  "openNoMethod": [
+    "exp-fixture"
+  ]
+}

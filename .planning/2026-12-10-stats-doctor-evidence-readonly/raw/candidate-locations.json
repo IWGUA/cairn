@@ -1,0 +1,682 @@
+{
+  "summary": {
+    "memory_unique": 61,
+    "memory_candidate_exists": 60,
+    "ds_unique": 58,
+    "ds_exact": 57,
+    "ds_worktree_copy": 1,
+    "main_unique": 1,
+    "main_candidate": 1
+  },
+  "details": {
+    "memory": [
+      {
+        "name": "a2-write-panic-borrow-amfi-label-fails.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/a2-write-panic-borrow-amfi-label-fails.md"
+      },
+      {
+        "name": "bitpie-keychain-cryptokit-format.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/bitpie-keychain-cryptokit-format.md"
+      },
+      {
+        "name": "bitpie-keychain-entry-mapping.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/bitpie-keychain-entry-mapping.md"
+      },
+      {
+        "name": "bitpie-keychain-sfauthenticatedciphertext-format.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/bitpie-keychain-sfauthenticatedciphertext-format.md"
+      },
+      {
+        "name": "bitpie-offline-crack-requirements.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/bitpie-offline-crack-requirements.md"
+      },
+      {
+        "name": "bitpie-pin-brute-force-feasible.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/bitpie-pin-brute-force-feasible.md"
+      },
+      {
+        "name": "borrow-sandbox-ext-wired.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/borrow-sandbox-ext-wired.md"
+      },
+      {
+        "name": "darksword-original-no-classkey.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/darksword-original-no-classkey.md"
+      },
+      {
+        "name": "h20-h31-table-105-verified.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/h20-h31-table-105-verified.md"
+      },
+      {
+        "name": "imtoken-mnemonic-solved.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/imtoken-mnemonic-solved.md"
+      },
+      {
+        "name": "ios185-async-eval-works.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/ios185-async-eval-works.md"
+      },
+      {
+        "name": "ios185-d15-final-state-20260805.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/ios185-d15-final-state-20260805.md"
+      },
+      {
+        "name": "ios185-d15-oob-won-surface-sync.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/ios185-d15-oob-won-surface-sync.md"
+      },
+      {
+        "name": "ios185-d15-scanlimit-fcall-death-confirmed.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/ios185-d15-scanlimit-fcall-death-confirmed.md"
+      },
+      {
+        "name": "ios185-direction-a-jop-gadgets-verified.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/ios185-direction-a-jop-gadgets-verified.md"
+      },
+      {
+        "name": "ios185-fcall-retab-lr-rootcause.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/ios185-fcall-retab-lr-rootcause.md"
+      },
+      {
+        "name": "ios185-js-thread-spawn-full-setup-works.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/ios185-js-thread-spawn-full-setup-works.md"
+      },
+      {
+        "name": "ios185-mpd-jop-gadget-disasm.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/ios185-mpd-jop-gadget-disasm.md"
+      },
+      {
+        "name": "ios185-pe-ft-166-wall-thread-rotation.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/ios185-pe-ft-166-wall-thread-rotation.md"
+      },
+      {
+        "name": "ios185-race-won-pemain-runs.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/ios185-race-won-pemain-runs.md"
+      },
+      {
+        "name": "ios185-remotecall-kerndenied-migfilter.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/ios185-remotecall-kerndenied-migfilter.md"
+      },
+      {
+        "name": "ios185-shell-chain-map.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/ios185-shell-chain-map.md"
+      },
+      {
+        "name": "ios1861-full-chain-cve-offset-table.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/ios1861-full-chain-cve-offset-table.md"
+      },
+      {
+        "name": "ios187-adapt-status.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/ios187-adapt-status.md"
+      },
+      {
+        "name": "ios26-20700-stage0-verdict-signed-pal-call.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/ios26-20700-stage0-verdict-signed-pal-call.md"
+      },
+      {
+        "name": "ios26-arbitrary-content-write-gadget.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/ios26-arbitrary-content-write-gadget.md"
+      },
+      {
+        "name": "ios26-dsc-slide-rerandomized-rootcause.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/ios26-dsc-slide-rerandomized-rootcause.md"
+      },
+      {
+        "name": "ios26-e2-arbitrary-8b-rw.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/ios26-e2-arbitrary-8b-rw.md"
+      },
+      {
+        "name": "ios26-e3-dispatch-capture-gadgets.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/ios26-e3-dispatch-capture-gadgets.md"
+      },
+      {
+        "name": "ios26-element-write-vs-named-write.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/ios26-element-write-vs-named-write.md"
+      },
+      {
+        "name": "ios26-integer-write-primitive-live.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/ios26-integer-write-primitive-live.md"
+      },
+      {
+        "name": "ios26-muse13-gapis-pac-mask.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/ios26-muse13-gapis-pac-mask.md"
+      },
+      {
+        "name": "ios26-native-crash-not-catchable.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/ios26-native-crash-not-catchable.md"
+      },
+      {
+        "name": "ios26-no-plain-blr-pac-only-calls.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/ios26-no-plain-blr-pac-only-calls.md"
+      },
+      {
+        "name": "ios26-rdb-3ja-campaign-state.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/ios26-rdb-3ja-campaign-state.md"
+      },
+      {
+        "name": "ios26-rdb-ring-real-frames-26.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/ios26-rdb-ring-real-frames-26.md"
+      },
+      {
+        "name": "ios26-readchain-budget-relink-alternating.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/ios26-readchain-budget-relink-alternating.md"
+      },
+      {
+        "name": "ios26-round-stop-webcontent-crash.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/ios26-round-stop-webcontent-crash.md"
+      },
+      {
+        "name": "ios26-slide-changes-every-round.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/ios26-slide-changes-every-round.md"
+      },
+      {
+        "name": "ios26-slide-zero-wild-read-formula.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/ios26-slide-zero-wild-read-formula.md"
+      },
+      {
+        "name": "ios26-ua-freezing-misroutes-victims.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/ios26-ua-freezing-misroutes-victims.md"
+      },
+      {
+        "name": "ios26-wasm-bytecode-compile-control.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/ios26-wasm-bytecode-compile-control.md"
+      },
+      {
+        "name": "ios26-zero-wildread-slide-leak.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/ios26-zero-wildread-slide-leak.md"
+      },
+      {
+        "name": "ipint-entry-argumint-program.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/ipint-entry-argumint-program.md"
+      },
+      {
+        "name": "ipint-frame-on-native-stack.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/ipint-frame-on-native-stack.md"
+      },
+      {
+        "name": "ipint-metadata-drives-structure-body-operands.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/ipint-metadata-drives-structure-body-operands.md"
+      },
+      {
+        "name": "keybag-upload-was-incomplete.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/keybag-upload-was-incomplete.md"
+      },
+      {
+        "name": "keychain-copier-never-executed-configd.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/keychain-copier-never-executed-configd.md"
+      },
+      {
+        "name": "muse13-runtime-ptr-8gb-bound-trap.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/muse13-runtime-ptr-8gb-bound-trap.md"
+      },
+      {
+        "name": "muse13-window-rate-not-algorithm.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/muse13-window-rate-not-algorithm.md"
+      },
+      {
+        "name": "primary-goal-classkey.md",
+        "candidate_exists": false,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/primary-goal-classkey.md"
+      },
+      {
+        "name": "rollback-186x-production-state.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/rollback-186x-production-state.md"
+      },
+      {
+        "name": "route-matrix-ios-version-to-chain.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/route-matrix-ios-version-to-chain.md"
+      },
+      {
+        "name": "sandbox-bypass-via-applySandboxEscape.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/sandbox-bypass-via-applySandboxEscape.md"
+      },
+      {
+        "name": "scan-classkey-syscall-route.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/scan-classkey-syscall-route.md"
+      },
+      {
+        "name": "securityd-inject-breaks-file-downloader.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/securityd-inject-breaks-file-downloader.md"
+      },
+      {
+        "name": "securityd-invoker-broken.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/securityd-invoker-broken.md"
+      },
+      {
+        "name": "securityd-payload-invoker-exception-port-rootcause.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/securityd-payload-invoker-exception-port-rootcause.md"
+      },
+      {
+        "name": "securityd-sync-not-deadlock.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/securityd-sync-not-deadlock.md"
+      },
+      {
+        "name": "two-stage-gate-spawn-succ-rate.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/two-stage-gate-spawn-succ-rate.md"
+      },
+      {
+        "name": "yxnhsrs-tcall-chain-mechanism.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/yxnhsrs-tcall-chain-mechanism.md"
+      }
+    ],
+    "ds_rescue": [
+      {
+        "rel": "analysis/26_msg_frame_format_verification.md",
+        "exact_exists": true,
+        "candidate": "/home/guava/ds_rescue/analysis/26_msg_frame_format_verification.md",
+        "worktree_copies": []
+      },
+      {
+        "rel": "analysis/ios260_current_line.md",
+        "exact_exists": true,
+        "candidate": "/home/guava/ds_rescue/analysis/ios260_current_line.md",
+        "worktree_copies": []
+      },
+      {
+        "rel": "test_records/20261031_032000_B计划RW全通-独立UAF驱动三级跳.md",
+        "exact_exists": false,
+        "candidate": "/home/guava/ds_rescue/test_records/20261031_032000_B计划RW全通-独立UAF驱动三级跳.md",
+        "worktree_copies": [
+          "/home/guava/orca/workspaces/DarKSward-main.independent/26.0/test_records/20261031_032000_B计划RW全通-独立UAF驱动三级跳.md",
+          "/home/guava/orca/workspaces/DarKSward-main.independent/new_muse_1.3/test_records/20261031_032000_B计划RW全通-独立UAF驱动三级跳.md",
+          "/home/guava/orca/workspaces/DarKSward-main.independent/main-fork/test_records/20261031_032000_B计划RW全通-独立UAF驱动三级跳.md",
+          "/home/guava/Projects/c3/DarKSward-main.independent/test_records/20261031_032000_B计划RW全通-独立UAF驱动三级跳.md"
+        ]
+      },
+      {
+        "rel": "test_records/20261109_204900_798窗口门控降级.md",
+        "exact_exists": true,
+        "candidate": "/home/guava/ds_rescue/test_records/20261109_204900_798窗口门控降级.md",
+        "worktree_copies": []
+      },
+      {
+        "rel": "test_records/20261109_211000_完整好轮金证据-S4V全恢复.md",
+        "exact_exists": true,
+        "candidate": "/home/guava/ds_rescue/test_records/20261109_211000_完整好轮金证据-S4V全恢复.md",
+        "worktree_copies": []
+      },
+      {
+        "rel": "test_records/20261110_022600_GCOFF3-GC关闭成功.md",
+        "exact_exists": true,
+        "candidate": "/home/guava/ds_rescue/test_records/20261110_022600_GCOFF3-GC关闭成功.md",
+        "worktree_copies": []
+      },
+      {
+        "rel": "test_records/20261110_144400_服务器崩溃70分钟-误判环境差.md",
+        "exact_exists": true,
+        "candidate": "/home/guava/ds_rescue/test_records/20261110_144400_服务器崩溃70分钟-误判环境差.md",
+        "worktree_copies": []
+      },
+      {
+        "rel": "test_records/20261110_173600_850-asyncXHR投递丢失-热路径静默851.md",
+        "exact_exists": true,
+        "candidate": "/home/guava/ds_rescue/test_records/20261110_173600_850-asyncXHR投递丢失-热路径静默851.md",
+        "worktree_copies": []
+      },
+      {
+        "rel": "test_records/20261110_175000_qqtime26对照-addrofRW重建853-TPRO降级.md",
+        "exact_exists": true,
+        "candidate": "/home/guava/ds_rescue/test_records/20261110_175000_qqtime26对照-addrofRW重建853-TPRO降级.md",
+        "worktree_copies": []
+      },
+      {
+        "rel": "test_records/20261110_183500_863-870-wasm差分-写污染修复-swap惰性.md",
+        "exact_exists": true,
+        "candidate": "/home/guava/ds_rescue/test_records/20261110_183500_863-870-wasm差分-写污染修复-swap惰性.md",
+        "worktree_copies": []
+      },
+      {
+        "rel": "test_records/20261110_194300_893-894-qqtime26offset修正-签名指针交换S4d执行流可控.md",
+        "exact_exists": true,
+        "candidate": "/home/guava/ds_rescue/test_records/20261110_194300_893-894-qqtime26offset修正-签名指针交换S4d执行流可控.md",
+        "worktree_copies": []
+      },
+      {
+        "rel": "test_records/20261110_195600_895-901-签名函数表-VM偏移修正-GCoff复活.md",
+        "exact_exists": true,
+        "candidate": "/home/guava/ds_rescue/test_records/20261110_195600_895-901-签名函数表-VM偏移修正-GCoff复活.md",
+        "worktree_copies": []
+      },
+      {
+        "rel": "test_records/20261110_200700_905-P0a参数传递成功-894解读修正-jitbox禁BLR.md",
+        "exact_exists": true,
+        "candidate": "/home/guava/ds_rescue/test_records/20261110_200700_905-P0a参数传递成功-894解读修正-jitbox禁BLR.md",
+        "worktree_copies": []
+      },
+      {
+        "rel": "test_records/20261110_214700_933-934-GCoff真达成-heap加法修正.md",
+        "exact_exists": true,
+        "candidate": "/home/guava/ds_rescue/test_records/20261110_214700_933-934-GCoff真达成-heap加法修正.md",
+        "worktree_copies": []
+      },
+      {
+        "rel": "test_records/20261110_232500_939监控批次-GCoff前移-软链槽惰性.md",
+        "exact_exists": true,
+        "candidate": "/home/guava/ds_rescue/test_records/20261110_232500_939监控批次-GCoff前移-软链槽惰性.md",
+        "worktree_copies": []
+      },
+      {
+        "rel": "test_records/20261111_012700_940-950-WebCore_auth_got空区_softlink多样签名_IA0池路线.md",
+        "exact_exists": true,
+        "candidate": "/home/guava/ds_rescue/test_records/20261111_012700_940-950-WebCore_auth_got空区_softlink多样签名_IA0池路线.md",
+        "worktree_copies": []
+      },
+      {
+        "rel": "test_records/20261111_031000_954-969-IA0终判_JSC-blrab-4911_cxa修正_PH5植类.md",
+        "exact_exists": true,
+        "candidate": "/home/guava/ds_rescue/test_records/20261111_031000_954-969-IA0终判_JSC-blrab-4911_cxa修正_PH5植类.md",
+        "worktree_copies": []
+      },
+      {
+        "rel": "test_records/20261111_093600_S5-PARK成立-类轮换PASS对照.md",
+        "exact_exists": true,
+        "candidate": "/home/guava/ds_rescue/test_records/20261111_093600_S5-PARK成立-类轮换PASS对照.md",
+        "worktree_copies": []
+      },
+      {
+        "rel": "test_records/20261111_112200_PN-needle机制跑通-SBX0孤儿代码定案.md",
+        "exact_exists": true,
+        "candidate": "/home/guava/ds_rescue/test_records/20261111_112200_PN-needle机制跑通-SBX0孤儿代码定案.md",
+        "worktree_copies": []
+      },
+      {
+        "rel": "test_records/20261111_121900_链结构手术-L2r静默S4P复活-961误禁回滚.md",
+        "exact_exists": true,
+        "candidate": "/home/guava/ds_rescue/test_records/20261111_121900_链结构手术-L2r静默S4P复活-961误禁回滚.md",
+        "worktree_copies": []
+      },
+      {
+        "rel": "test_records/20261111_123700_Q1-GAD复活-真实JSC代码字节-K扫描禁用.md",
+        "exact_exists": true,
+        "candidate": "/home/guava/ds_rescue/test_records/20261111_123700_Q1-GAD复活-真实JSC代码字节-K扫描禁用.md",
+        "worktree_copies": []
+      },
+      {
+        "rel": "test_records/20261111_132000_Q4-WebGL对象图打通-impl定位.md",
+        "exact_exists": true,
+        "candidate": "/home/guava/ds_rescue/test_records/20261111_132000_Q4-WebGL对象图打通-impl定位.md",
+        "worktree_copies": []
+      },
+      {
+        "rel": "test_records/20261111_134500_Q4-5-WebKit源码布局-RemoteGraphicsContextGLProxy.md",
+        "exact_exists": true,
+        "candidate": "/home/guava/ds_rescue/test_records/20261111_134500_Q4-5-WebKit源码布局-RemoteGraphicsContextGLProxy.md",
+        "worktree_copies": []
+      },
+      {
+        "rel": "test_records/20261111_150500_退化定位AB-真重启时序-990回退985.md",
+        "exact_exists": true,
+        "candidate": "/home/guava/ds_rescue/test_records/20261111_150500_退化定位AB-真重启时序-990回退985.md",
+        "worktree_copies": []
+      },
+      {
+        "rel": "test_records/20261111_151000_Q8-preflush反证-死读禁写打通S4P.md",
+        "exact_exists": true,
+        "candidate": "/home/guava/ds_rescue/test_records/20261111_151000_Q8-preflush反证-死读禁写打通S4P.md",
+        "worktree_copies": []
+      },
+      {
+        "rel": "test_records/20261111_152200_GL9探针关闭-S5全通-GUARD0-CXAOK.md",
+        "exact_exists": true,
+        "candidate": "/home/guava/ds_rescue/test_records/20261111_152200_GL9探针关闭-S5全通-GUARD0-CXAOK.md",
+        "worktree_copies": []
+      },
+      {
+        "rel": "test_records/20261111_155300_Q1-GCPRIM-FVS首越-churn区打通.md",
+        "exact_exists": true,
+        "candidate": "/home/guava/ds_rescue/test_records/20261111_155300_Q1-GCPRIM-FVS首越-churn区打通.md",
+        "worktree_copies": []
+      },
+      {
+        "rel": "test_records/20261111_160600_ALREADY-WIN短路打通-P1g去await.md",
+        "exact_exists": true,
+        "candidate": "/home/guava/ds_rescue/test_records/20261111_160600_ALREADY-WIN短路打通-P1g去await.md",
+        "worktree_copies": []
+      },
+      {
+        "rel": "test_records/20261111_202600_Q1-蛙跳链贯通-ASM-SKIP首出.md",
+        "exact_exists": true,
+        "candidate": "/home/guava/ds_rescue/test_records/20261111_202600_Q1-蛙跳链贯通-ASM-SKIP首出.md",
+        "worktree_copies": []
+      },
+      {
+        "rel": "test_records/20261111_211200_E1plus-直调setup_fcall成功-p对象阻塞.md",
+        "exact_exists": true,
+        "candidate": "/home/guava/ds_rescue/test_records/20261111_211200_E1plus-直调setup_fcall成功-p对象阻塞.md",
+        "worktree_copies": []
+      },
+      {
+        "rel": "test_records/20261112_0010_sbx0页面枚举-读窗解锁-写桩.md",
+        "exact_exists": true,
+        "candidate": "/home/guava/ds_rescue/test_records/20261112_0010_sbx0页面枚举-读窗解锁-写桩.md",
+        "worktree_copies": []
+      },
+      {
+        "rel": "test_records/20261112_0030_sbx0主IIFE至真实IPC层-fcall桩为唯一缺口.md",
+        "exact_exists": true,
+        "candidate": "/home/guava/ds_rescue/test_records/20261112_0030_sbx0主IIFE至真实IPC层-fcall桩为唯一缺口.md",
+        "worktree_copies": []
+      },
+      {
+        "rel": "test_records/20261112_0314_同步IPC注入控制组成立-GetBufferSubData尺寸校验.md",
+        "exact_exists": true,
+        "candidate": "/home/guava/ds_rescue/test_records/20261112_0314_同步IPC注入控制组成立-GetBufferSubData尺寸校验.md",
+        "worktree_copies": []
+      },
+      {
+        "rel": "test_records/20261112_1128_★★★RDB注入成立-worker渲染后端流任意消息进GPU.md",
+        "exact_exists": true,
+        "candidate": "/home/guava/ds_rescue/test_records/20261112_1128_★★★RDB注入成立-worker渲染后端流任意消息进GPU.md",
+        "worktree_copies": []
+      },
+      {
+        "rel": "test_records/20261112_1153_RDB堆塑形改走客户端-40画布批量CreateImageBuffer实证.md",
+        "exact_exists": true,
+        "candidate": "/home/guava/ds_rescue/test_records/20261112_1153_RDB堆塑形改走客户端-40画布批量CreateImageBuffer实证.md",
+        "worktree_copies": []
+      },
+      {
+        "rel": "test_records/20261112_1159_混合塑形+GL-OOB组合-40小画布+2大ImageBuffer注入.md",
+        "exact_exists": true,
+        "candidate": "/home/guava/ds_rescue/test_records/20261112_1159_混合塑形+GL-OOB组合-40小画布+2大ImageBuffer注入.md",
+        "worktree_copies": []
+      },
+      {
+        "rel": "test_records/20261112_1208_大ImageBuffer分配墙-第二张134MB阻塞服务端.md",
+        "exact_exists": true,
+        "candidate": "/home/guava/ds_rescue/test_records/20261112_1208_大ImageBuffer分配墙-第二张134MB阻塞服务端.md",
+        "worktree_copies": []
+      },
+      {
+        "rel": "test_records/20261112_1214_中等塑形+OOB后PutPixelBuffer存活.md",
+        "exact_exists": true,
+        "candidate": "/home/guava/ds_rescue/test_records/20261112_1214_中等塑形+OOB后PutPixelBuffer存活.md",
+        "worktree_copies": []
+      },
+      {
+        "rel": "test_records/20261112_1220_OOB腐蚀观测-画布回读管线全通但marker未命中.md",
+        "exact_exists": true,
+        "candidate": "/home/guava/ds_rescue/test_records/20261112_1220_OOB腐蚀观测-画布回读管线全通但marker未命中.md",
+        "worktree_copies": []
+      },
+      {
+        "rel": "test_records/20261112_1223_OOB全长VBO扫描零命中-转PutPixelBuffer失配探针.md",
+        "exact_exists": true,
+        "candidate": "/home/guava/ds_rescue/test_records/20261112_1223_OOB全长VBO扫描零命中-转PutPixelBuffer失配探针.md",
+        "worktree_copies": []
+      },
+      {
+        "rel": "test_records/20261112_1225_PutPixelBuffer参数失配-服务端静默容忍.md",
+        "exact_exists": true,
+        "candidate": "/home/guava/ds_rescue/test_records/20261112_1225_PutPixelBuffer参数失配-服务端静默容忍.md",
+        "worktree_copies": []
+      },
+      {
+        "rel": "test_records/20261113_120000_★PureApi三线全灭-989死代码-瓶颈fcall.md",
+        "exact_exists": true,
+        "candidate": "/home/guava/ds_rescue/test_records/20261113_120000_★PureApi三线全灭-989死代码-瓶颈fcall.md",
+        "worktree_copies": []
+      },
+      {
+        "rel": "test_records/20261113_154000_★GL对象图探针战役-fetch崩源-print预算.md",
+        "exact_exists": true,
+        "candidate": "/home/guava/ds_rescue/test_records/20261113_154000_★GL对象图探针战役-fetch崩源-print预算.md",
+        "worktree_copies": []
+      },
+      {
+        "rel": "test_records/20261114_0206_★★JOP块首次同步执行-派发战争与波动.md",
+        "exact_exists": true,
+        "candidate": "/home/guava/ds_rescue/test_records/20261114_0206_★★JOP块首次同步执行-派发战争与波动.md",
+        "worktree_copies": []
+      },
+      {
+        "rel": "test_records/20261114_0214_★★JOP到J1d-本进程CMPhoto真值-gsec链内写r0.md",
+        "exact_exists": true,
+        "candidate": "/home/guava/ds_rescue/test_records/20261114_0214_★★JOP到J1d-本进程CMPhoto真值-gsec链内写r0.md",
+        "worktree_copies": []
+      },
+      {
+        "rel": "test_records/20261114_0315_★★park与JOP共存-iframe触发定案-needle扫描v2.md",
+        "exact_exists": true,
+        "candidate": "/home/guava/ds_rescue/test_records/20261114_0315_★★park与JOP共存-iframe触发定案-needle扫描v2.md",
+        "worktree_copies": []
+      },
+      {
+        "rel": "test_records/20261114_0415_cr0402-0408_NDL3端口锁定与全栈扫描.md",
+        "exact_exists": true,
+        "candidate": "/home/guava/ds_rescue/test_records/20261114_0415_cr0402-0408_NDL3端口锁定与全栈扫描.md",
+        "worktree_copies": []
+      },
+      {
+        "rel": "test_records/20261114_0430_cr0426_pthread栈界校准+0xE0_读链漂移量化.md",
+        "exact_exists": true,
+        "candidate": "/home/guava/ds_rescue/test_records/20261114_0430_cr0426_pthread栈界校准+0xE0_读链漂移量化.md",
+        "worktree_copies": []
+      },
+      {
+        "rel": "test_records/20261114_0440_cr0434-0438_cs2直读窗已死-rdJ仍活.md",
+        "exact_exists": true,
+        "candidate": "/home/guava/ds_rescue/test_records/20261114_0440_cr0434-0438_cs2直读窗已死-rdJ仍活.md",
+        "worktree_copies": []
+      },
+      {
+        "rel": "test_records/20261114_0450_cr0444-0447_rdJ极稳-cs2直读疑真凶.md",
+        "exact_exists": true,
+        "candidate": "/home/guava/ds_rescue/test_records/20261114_0450_cr0444-0447_rdJ极稳-cs2直读疑真凶.md",
+        "worktree_copies": []
+      },
+      {
+        "rel": "test_records/20261114_0619_cr0619-0630_ProtectedStack突破_假死与真死.md",
+        "exact_exists": true,
+        "candidate": "/home/guava/ds_rescue/test_records/20261114_0619_cr0619-0630_ProtectedStack突破_假死与真死.md",
+        "worktree_copies": []
+      },
+      {
+        "rel": "test_records/20261114_0709_cr0709-0711_AB三连_park假设证伪.md",
+        "exact_exists": true,
+        "candidate": "/home/guava/ds_rescue/test_records/20261114_0709_cr0709-0711_AB三连_park假设证伪.md",
+        "worktree_copies": []
+      },
+      {
+        "rel": "test_records/20261114_1957_S31帧抓取轮-门控误判-改独立通道.md",
+        "exact_exists": true,
+        "candidate": "/home/guava/ds_rescue/test_records/20261114_1957_S31帧抓取轮-门控误判-改独立通道.md",
+        "worktree_copies": []
+      },
+      {
+        "rel": "test_records/20261114_2010_S31c-开关链路全通-原语名为最后一层.md",
+        "exact_exists": true,
+        "candidate": "/home/guava/ds_rescue/test_records/20261114_2010_S31c-开关链路全通-原语名为最后一层.md",
+        "worktree_copies": []
+      },
+      {
+        "rel": "test_records/20261114_2024_S31d-原语存在但 worker事件循环被占死.md",
+        "exact_exists": true,
+        "candidate": "/home/guava/ds_rescue/test_records/20261114_2024_S31d-原语存在但 worker事件循环被占死.md",
+        "worktree_copies": []
+      },
+      {
+        "rel": "test_records/20261114_2036_S31e-原语确认可用-解析链第一步为0.md",
+        "exact_exists": true,
+        "candidate": "/home/guava/ds_rescue/test_records/20261114_2036_S31e-原语确认可用-解析链第一步为0.md",
+        "worktree_copies": []
+      },
+      {
+        "rel": "test_records/20261115_1126_S31e-dup-误开轮-cell全0-slide被动检.md",
+        "exact_exists": true,
+        "candidate": "/home/guava/ds_rescue/test_records/20261115_1126_S31e-dup-误开轮-cell全0-slide被动检.md",
+        "worktree_copies": []
+      },
+      {
+        "rel": "test_records/20261115_1143_S64-MIN-rdJ预算耗尽-抓帧战役关闭.md",
+        "exact_exists": true,
+        "candidate": "/home/guava/ds_rescue/test_records/20261115_1143_S64-MIN-rdJ预算耗尽-抓帧战役关闭.md",
+        "worktree_copies": []
+      }
+    ],
+    "main_fork": [
+      {
+        "rel": "test_records/20261110_124000_185-remote-first-success.md",
+        "candidate_exists": true,
+        "candidate": "/home/guava/orca/workspaces/DarKSward-main.independent/main-fork/test_records/20261110_124000_185-remote-first-success.md"
+      }
+    ]
+  }
+}

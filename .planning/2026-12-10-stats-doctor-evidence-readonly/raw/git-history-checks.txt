@@ -1,0 +1,11 @@
+## 26.0 HEAD
+11de19d41618604b112b244ebe757aa41e7039af
+## plan name history in 26.0
+## plan commits mentioning filename
+c645480a docs: cairn 第三轮回填 — 11-16~12-09 路线（41 实验/37 结论/8 假设）
+## memory primary goal history
+## ds rescue missing record history
+## main-fork candidate ignore
+.gitignore:14:test_records/	test_records/20261110_124000_185-remote-first-success.md
+## new muse untracked ignore
+.gitignore:14:test_records/	"test_records/20261209_1825_l4e18\346\231\256\346\237\245\347\252\227\347\273\223-TOK\351\233\266\350\257\273\346\225\260-\351\241\265\351\235\242\345\220\214\346\255\245XHR\346\263\265\345\215\241\346\255\273.md"

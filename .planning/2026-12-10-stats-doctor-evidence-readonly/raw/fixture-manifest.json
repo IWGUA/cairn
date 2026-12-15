@@ -1,0 +1,46 @@
+{
+  "base": "/tmp/cairn-evidence-readonly-QLY4ie",
+  "sha": "f6f4b9c31cc2c83ebf237165a4f0bb3561142b36",
+  "cases": [
+    [
+      "memory-scheme",
+      "memory:sample.md"
+    ],
+    [
+      "memory-slash",
+      "memory/sample.md"
+    ],
+    [
+      "muse-record",
+      "new_muse13:test_records/sample.md"
+    ],
+    [
+      "line-suffix",
+      "new_muse13:test_records/sample.md:2"
+    ],
+    [
+      "old-worktree",
+      "/tmp/cairn-evidence-readonly-QLY4ie/fixture/external/old-worktree/test_records/sample.md"
+    ],
+    [
+      "archived-plan",
+      "/tmp/cairn-evidence-readonly-QLY4ie/fixture/plans/archived-plan.md"
+    ],
+    [
+      "missing-plan",
+      "/tmp/cairn-evidence-readonly-QLY4ie/fixture/plans/missing-archived-plan.md"
+    ],
+    [
+      "commit",
+      "commit:f6f4b9c31cc2c83ebf237165a4f0bb3561142b36"
+    ],
+    [
+      "missing-commit",
+      "commit:0123456789abcdef0123456789abcdef01234567"
+    ],
+    [
+      "bare-file",
+      "CLAUDE.md:1"
+    ]
+  ]
+}

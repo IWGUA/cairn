@@ -1,0 +1,72 @@
+[
+  {
+    "case": "memory-scheme",
+    "pointer": "memory:sample.md",
+    "result": "evidence-unmapped",
+    "reason": "unmapped-prefix",
+    "severity": "warning"
+  },
+  {
+    "case": "memory-slash",
+    "pointer": "memory/sample.md",
+    "result": "evidence-missing",
+    "reason": "target-missing",
+    "severity": "error"
+  },
+  {
+    "case": "muse-record",
+    "pointer": "new_muse13:test_records/sample.md",
+    "result": "evidence-not-tracked",
+    "reason": "not-tracked",
+    "severity": "warning"
+  },
+  {
+    "case": "line-suffix",
+    "pointer": "new_muse13:test_records/sample.md:2",
+    "result": "evidence-missing",
+    "reason": "target-missing",
+    "severity": "error"
+  },
+  {
+    "case": "old-worktree",
+    "pointer": "/tmp/cairn-evidence-readonly-QLY4ie/fixture/external/old-worktree/test_records/sample.md",
+    "result": "evidence-not-tracked",
+    "reason": "not-tracked",
+    "severity": "warning"
+  },
+  {
+    "case": "archived-plan",
+    "pointer": "/tmp/cairn-evidence-readonly-QLY4ie/fixture/plans/archived-plan.md",
+    "result": "no-issue",
+    "reason": null,
+    "severity": null
+  },
+  {
+    "case": "missing-plan",
+    "pointer": "/tmp/cairn-evidence-readonly-QLY4ie/fixture/plans/missing-archived-plan.md",
+    "result": "evidence-missing",
+    "reason": "target-missing",
+    "severity": "error"
+  },
+  {
+    "case": "commit",
+    "pointer": "commit:f6f4b9c31cc2c83ebf237165a4f0bb3561142b36",
+    "result": "no-issue",
+    "reason": null,
+    "severity": null
+  },
+  {
+    "case": "missing-commit",
+    "pointer": "commit:0123456789abcdef0123456789abcdef01234567",
+    "result": "evidence-commit-missing",
+    "reason": "commit-not-in-repo",
+    "severity": "warning"
+  },
+  {
+    "case": "bare-file",
+    "pointer": "CLAUDE.md:1",
+    "result": "evidence-unmapped",
+    "reason": "unmapped-prefix",
+    "severity": "warning"
+  }
+]

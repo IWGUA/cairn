@@ -1,0 +1,675 @@
+{
+  "ok": false,
+  "command": "doctor",
+  "nodes": 570,
+  "errors": [
+    {
+      "severity": "error",
+      "code": "evidence-missing",
+      "message": "exp-261031-bplan-rw: evidence ds_rescue/test_records/20261031_032000_B计划RW全通-独立UAF驱动三级跳.md 目标不存在",
+      "file": "/tmp/cairn-26-fullcopy-tklYi5/.cairn/nodes/exp-261031-bplan-rw.md",
+      "details": {
+        "id": "exp-261031-bplan-rw",
+        "evidence": "ds_rescue/test_records/20261031_032000_B计划RW全通-独立UAF驱动三级跳.md",
+        "reason": "target-missing",
+        "field": "evidence",
+        "resolvedPath": "/home/guava/ds_rescue/test_records/20261031_032000_B计划RW全通-独立UAF驱动三级跳.md",
+        "repo": "/home/guava/ds_rescue"
+      },
+      "id": "exp-261031-bplan-rw",
+      "evidence": "ds_rescue/test_records/20261031_032000_B计划RW全通-独立UAF驱动三级跳.md",
+      "reason": "target-missing",
+      "field": "evidence",
+      "repo": "/home/guava/ds_rescue",
+      "suggestedCommand": null
+    },
+    {
+      "severity": "error",
+      "code": "evidence-missing",
+      "message": "exp-261120-exfil-scope: evidence /home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/primary-goal-classkey.md 目标不存在",
+      "file": "/tmp/cairn-26-fullcopy-tklYi5/.cairn/nodes/exp-261120-exfil-scope.md",
+      "details": {
+        "id": "exp-261120-exfil-scope",
+        "evidence": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/primary-goal-classkey.md",
+        "reason": "target-missing",
+        "field": "evidence",
+        "resolvedPath": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/primary-goal-classkey.md",
+        "repo": "/tmp/cairn-26-fullcopy-tklYi5"
+      },
+      "id": "exp-261120-exfil-scope",
+      "evidence": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/primary-goal-classkey.md",
+      "reason": "target-missing",
+      "field": "evidence",
+      "repo": "/tmp/cairn-26-fullcopy-tklYi5",
+      "suggestedCommand": null
+    },
+    {
+      "severity": "error",
+      "code": "evidence-missing",
+      "message": "exp-261211-fcall-gate-exercise: evidence doc/ios26_research/stage2-stage3-breakthrough-v18-20261201.md 目标不存在",
+      "file": "/tmp/cairn-26-fullcopy-tklYi5/.cairn/nodes/exp-261211-fcall-gate-exercise.md",
+      "details": {
+        "id": "exp-261211-fcall-gate-exercise",
+        "evidence": "doc/ios26_research/stage2-stage3-breakthrough-v18-20261201.md",
+        "reason": "target-missing",
+        "field": "evidence",
+        "resolvedPath": "/tmp/cairn-26-fullcopy-tklYi5/doc/ios26_research/stage2-stage3-breakthrough-v18-20261201.md",
+        "repo": "/home/guava/orca/workspaces/DarKSward-main.independent/26.0"
+      },
+      "id": "exp-261211-fcall-gate-exercise",
+      "evidence": "doc/ios26_research/stage2-stage3-breakthrough-v18-20261201.md",
+      "reason": "target-missing",
+      "field": "evidence",
+      "repo": "/home/guava/orca/workspaces/DarKSward-main.independent/26.0",
+      "suggestedCommand": null
+    },
+    {
+      "severity": "error",
+      "code": "evidence-missing",
+      "message": "exp-261211-fcall-gate-exercise: evidence test_records/20261211_2127_窗27-f3a23-闸行使-INCONCLUSIVE.md 目标不存在",
+      "file": "/tmp/cairn-26-fullcopy-tklYi5/.cairn/nodes/exp-261211-fcall-gate-exercise.md",
+      "details": {
+        "id": "exp-261211-fcall-gate-exercise",
+        "evidence": "test_records/20261211_2127_窗27-f3a23-闸行使-INCONCLUSIVE.md",
+        "reason": "target-missing",
+        "field": "evidence",
+        "resolvedPath": "/tmp/cairn-26-fullcopy-tklYi5/test_records/20261211_2127_窗27-f3a23-闸行使-INCONCLUSIVE.md",
+        "repo": "/home/guava/orca/workspaces/DarKSward-main.independent/26.0"
+      },
+      "id": "exp-261211-fcall-gate-exercise",
+      "evidence": "test_records/20261211_2127_窗27-f3a23-闸行使-INCONCLUSIVE.md",
+      "reason": "target-missing",
+      "field": "evidence",
+      "repo": "/home/guava/orca/workspaces/DarKSward-main.independent/26.0",
+      "suggestedCommand": null
+    },
+    {
+      "severity": "error",
+      "code": "evidence-missing",
+      "message": "exp-261211-fcall-gate-exercise: evidence test_records/20261211_2149_窗28-f3a24-闸行使-PASS-loader级.md 目标不存在",
+      "file": "/tmp/cairn-26-fullcopy-tklYi5/.cairn/nodes/exp-261211-fcall-gate-exercise.md",
+      "details": {
+        "id": "exp-261211-fcall-gate-exercise",
+        "evidence": "test_records/20261211_2149_窗28-f3a24-闸行使-PASS-loader级.md",
+        "reason": "target-missing",
+        "field": "evidence",
+        "resolvedPath": "/tmp/cairn-26-fullcopy-tklYi5/test_records/20261211_2149_窗28-f3a24-闸行使-PASS-loader级.md",
+        "repo": "/home/guava/orca/workspaces/DarKSward-main.independent/26.0"
+      },
+      "id": "exp-261211-fcall-gate-exercise",
+      "evidence": "test_records/20261211_2149_窗28-f3a24-闸行使-PASS-loader级.md",
+      "reason": "target-missing",
+      "field": "evidence",
+      "repo": "/home/guava/orca/workspaces/DarKSward-main.independent/26.0",
+      "suggestedCommand": null
+    },
+    {
+      "severity": "error",
+      "code": "evidence-missing",
+      "message": "f-bplan-rw: evidence ds_rescue/test_records/20261031_032000_B计划RW全通-独立UAF驱动三级跳.md 目标不存在",
+      "file": "/tmp/cairn-26-fullcopy-tklYi5/.cairn/nodes/f-bplan-rw.md",
+      "details": {
+        "id": "f-bplan-rw",
+        "evidence": "ds_rescue/test_records/20261031_032000_B计划RW全通-独立UAF驱动三级跳.md",
+        "reason": "target-missing",
+        "field": "evidence",
+        "resolvedPath": "/home/guava/ds_rescue/test_records/20261031_032000_B计划RW全通-独立UAF驱动三级跳.md",
+        "repo": "/home/guava/ds_rescue"
+      },
+      "id": "f-bplan-rw",
+      "evidence": "ds_rescue/test_records/20261031_032000_B计划RW全通-独立UAF驱动三级跳.md",
+      "reason": "target-missing",
+      "field": "evidence",
+      "repo": "/home/guava/ds_rescue",
+      "suggestedCommand": null
+    },
+    {
+      "severity": "error",
+      "code": "evidence-missing",
+      "message": "f-exfil-boundary: evidence memory/primary-goal-classkey.md 目标不存在",
+      "file": "/tmp/cairn-26-fullcopy-tklYi5/.cairn/nodes/f-exfil-boundary.md",
+      "details": {
+        "id": "f-exfil-boundary",
+        "evidence": "memory/primary-goal-classkey.md",
+        "reason": "target-missing",
+        "field": "evidence",
+        "resolvedPath": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/primary-goal-classkey.md",
+        "repo": "/tmp/cairn-26-fullcopy-tklYi5"
+      },
+      "id": "f-exfil-boundary",
+      "evidence": "memory/primary-goal-classkey.md",
+      "reason": "target-missing",
+      "field": "evidence",
+      "repo": "/tmp/cairn-26-fullcopy-tklYi5",
+      "suggestedCommand": null
+    }
+  ],
+  "warnings": [
+    {
+      "severity": "warning",
+      "code": "evidence-unmapped",
+      "message": "exp-261110-185-shell: evidence main-fork/test_records/20261110_124000_185-remote-first-success.md namespace main-fork 未配置 evidenceRoots",
+      "file": "/tmp/cairn-26-fullcopy-tklYi5/.cairn/nodes/exp-261110-185-shell.md",
+      "details": {
+        "id": "exp-261110-185-shell",
+        "evidence": "main-fork/test_records/20261110_124000_185-remote-first-success.md",
+        "reason": "unmapped-namespace",
+        "field": "evidence",
+        "namespace": "main-fork",
+        "repo": "/tmp/cairn-26-fullcopy-tklYi5",
+        "suggestedCommand": "cairn config set evidenceRoots.main-fork <path-to-main-fork-root>"
+      },
+      "id": "exp-261110-185-shell",
+      "evidence": "main-fork/test_records/20261110_124000_185-remote-first-success.md",
+      "reason": "unmapped-namespace",
+      "field": "evidence",
+      "repo": "/tmp/cairn-26-fullcopy-tklYi5",
+      "suggestedCommand": "cairn config set evidenceRoots.main-fork <path-to-main-fork-root>"
+    },
+    {
+      "severity": "warning",
+      "code": "evidence-unmapped",
+      "message": "f-18x-185-shell-success: evidence main-fork/test_records/20261110_124000_185-remote-first-success.md namespace main-fork 未配置 evidenceRoots",
+      "file": "/tmp/cairn-26-fullcopy-tklYi5/.cairn/nodes/f-18x-185-shell-success.md",
+      "details": {
+        "id": "f-18x-185-shell-success",
+        "evidence": "main-fork/test_records/20261110_124000_185-remote-first-success.md",
+        "reason": "unmapped-namespace",
+        "field": "evidence",
+        "namespace": "main-fork",
+        "repo": "/tmp/cairn-26-fullcopy-tklYi5",
+        "suggestedCommand": "cairn config set evidenceRoots.main-fork <path-to-main-fork-root>"
+      },
+      "id": "f-18x-185-shell-success",
+      "evidence": "main-fork/test_records/20261110_124000_185-remote-first-success.md",
+      "reason": "unmapped-namespace",
+      "field": "evidence",
+      "repo": "/tmp/cairn-26-fullcopy-tklYi5",
+      "suggestedCommand": "cairn config set evidenceRoots.main-fork <path-to-main-fork-root>"
+    },
+    {
+      "severity": "warning",
+      "code": "open-no-method",
+      "message": "18 个 open/blocked 实验缺 method: exp-260707-keybag-route, exp-260707-scanclasskey, exp-260803-migfilter, exp-260827-187-adapt, exp-260828-borrow-sbx, exp-260921-fakewin, exp-260921-poison-store, exp-260925-d1-mainstack, exp-261017-fcall-assembly, exp-261028-structural-gap, exp-261111-e1plus, exp-261111-sbx0-first, exp-261112-sbx0-ipc, exp-261113-jop-crash, exp-261115-s64, exp-261120-rdb-3j, exp-261124-invoker, exp-261128-14174-seal",
+      "id": "",
+      "evidence": "",
+      "reason": "open-no-method",
+      "field": "method",
+      "repo": "/tmp/cairn-26-fullcopy-tklYi5",
+      "suggestedCommand": "cairn edit exp-260707-keybag-route --method \"<方法>\"",
+      "suggestedCommands": [
+        "cairn edit exp-260707-keybag-route --method \"<方法>\"",
+        "cairn edit exp-260707-scanclasskey --method \"<方法>\"",
+        "cairn edit exp-260803-migfilter --method \"<方法>\"",
+        "cairn edit exp-260827-187-adapt --method \"<方法>\"",
+        "cairn edit exp-260828-borrow-sbx --method \"<方法>\"",
+        "cairn edit exp-260921-fakewin --method \"<方法>\"",
+        "cairn edit exp-260921-poison-store --method \"<方法>\"",
+        "cairn edit exp-260925-d1-mainstack --method \"<方法>\"",
+        "cairn edit exp-261017-fcall-assembly --method \"<方法>\"",
+        "cairn edit exp-261028-structural-gap --method \"<方法>\"",
+        "cairn edit exp-261111-e1plus --method \"<方法>\"",
+        "cairn edit exp-261111-sbx0-first --method \"<方法>\"",
+        "cairn edit exp-261112-sbx0-ipc --method \"<方法>\"",
+        "cairn edit exp-261113-jop-crash --method \"<方法>\"",
+        "cairn edit exp-261115-s64 --method \"<方法>\"",
+        "cairn edit exp-261120-rdb-3j --method \"<方法>\"",
+        "cairn edit exp-261124-invoker --method \"<方法>\"",
+        "cairn edit exp-261128-14174-seal --method \"<方法>\""
+      ]
+    },
+    {
+      "severity": "warning",
+      "code": "orphan-hypothesis",
+      "message": "h-e2-read-budget: 还没有实验检验它",
+      "file": "/tmp/cairn-26-fullcopy-tklYi5/.cairn/nodes/h-e2-read-budget.md",
+      "details": {
+        "id": "h-e2-read-budget"
+      },
+      "id": "h-e2-read-budget",
+      "evidence": "",
+      "reason": "orphan-hypothesis",
+      "field": "hits/yields",
+      "repo": "/tmp/cairn-26-fullcopy-tklYi5",
+      "suggestedCommand": "cairn log \"<实验标题>\" --hyp h-e2-read-budget --verdict open"
+    }
+  ],
+  "issues": [
+    {
+      "severity": "error",
+      "code": "evidence-missing",
+      "message": "exp-261031-bplan-rw: evidence ds_rescue/test_records/20261031_032000_B计划RW全通-独立UAF驱动三级跳.md 目标不存在",
+      "file": "/tmp/cairn-26-fullcopy-tklYi5/.cairn/nodes/exp-261031-bplan-rw.md",
+      "details": {
+        "id": "exp-261031-bplan-rw",
+        "evidence": "ds_rescue/test_records/20261031_032000_B计划RW全通-独立UAF驱动三级跳.md",
+        "reason": "target-missing",
+        "field": "evidence",
+        "resolvedPath": "/home/guava/ds_rescue/test_records/20261031_032000_B计划RW全通-独立UAF驱动三级跳.md",
+        "repo": "/home/guava/ds_rescue"
+      },
+      "id": "exp-261031-bplan-rw",
+      "evidence": "ds_rescue/test_records/20261031_032000_B计划RW全通-独立UAF驱动三级跳.md",
+      "reason": "target-missing",
+      "field": "evidence",
+      "repo": "/home/guava/ds_rescue",
+      "suggestedCommand": null
+    },
+    {
+      "severity": "error",
+      "code": "evidence-missing",
+      "message": "exp-261120-exfil-scope: evidence /home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/primary-goal-classkey.md 目标不存在",
+      "file": "/tmp/cairn-26-fullcopy-tklYi5/.cairn/nodes/exp-261120-exfil-scope.md",
+      "details": {
+        "id": "exp-261120-exfil-scope",
+        "evidence": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/primary-goal-classkey.md",
+        "reason": "target-missing",
+        "field": "evidence",
+        "resolvedPath": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/primary-goal-classkey.md",
+        "repo": "/tmp/cairn-26-fullcopy-tklYi5"
+      },
+      "id": "exp-261120-exfil-scope",
+      "evidence": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/primary-goal-classkey.md",
+      "reason": "target-missing",
+      "field": "evidence",
+      "repo": "/tmp/cairn-26-fullcopy-tklYi5",
+      "suggestedCommand": null
+    },
+    {
+      "severity": "error",
+      "code": "evidence-missing",
+      "message": "exp-261211-fcall-gate-exercise: evidence doc/ios26_research/stage2-stage3-breakthrough-v18-20261201.md 目标不存在",
+      "file": "/tmp/cairn-26-fullcopy-tklYi5/.cairn/nodes/exp-261211-fcall-gate-exercise.md",
+      "details": {
+        "id": "exp-261211-fcall-gate-exercise",
+        "evidence": "doc/ios26_research/stage2-stage3-breakthrough-v18-20261201.md",
+        "reason": "target-missing",
+        "field": "evidence",
+        "resolvedPath": "/tmp/cairn-26-fullcopy-tklYi5/doc/ios26_research/stage2-stage3-breakthrough-v18-20261201.md",
+        "repo": "/home/guava/orca/workspaces/DarKSward-main.independent/26.0"
+      },
+      "id": "exp-261211-fcall-gate-exercise",
+      "evidence": "doc/ios26_research/stage2-stage3-breakthrough-v18-20261201.md",
+      "reason": "target-missing",
+      "field": "evidence",
+      "repo": "/home/guava/orca/workspaces/DarKSward-main.independent/26.0",
+      "suggestedCommand": null
+    },
+    {
+      "severity": "error",
+      "code": "evidence-missing",
+      "message": "exp-261211-fcall-gate-exercise: evidence test_records/20261211_2127_窗27-f3a23-闸行使-INCONCLUSIVE.md 目标不存在",
+      "file": "/tmp/cairn-26-fullcopy-tklYi5/.cairn/nodes/exp-261211-fcall-gate-exercise.md",
+      "details": {
+        "id": "exp-261211-fcall-gate-exercise",
+        "evidence": "test_records/20261211_2127_窗27-f3a23-闸行使-INCONCLUSIVE.md",
+        "reason": "target-missing",
+        "field": "evidence",
+        "resolvedPath": "/tmp/cairn-26-fullcopy-tklYi5/test_records/20261211_2127_窗27-f3a23-闸行使-INCONCLUSIVE.md",
+        "repo": "/home/guava/orca/workspaces/DarKSward-main.independent/26.0"
+      },
+      "id": "exp-261211-fcall-gate-exercise",
+      "evidence": "test_records/20261211_2127_窗27-f3a23-闸行使-INCONCLUSIVE.md",
+      "reason": "target-missing",
+      "field": "evidence",
+      "repo": "/home/guava/orca/workspaces/DarKSward-main.independent/26.0",
+      "suggestedCommand": null
+    },
+    {
+      "severity": "error",
+      "code": "evidence-missing",
+      "message": "exp-261211-fcall-gate-exercise: evidence test_records/20261211_2149_窗28-f3a24-闸行使-PASS-loader级.md 目标不存在",
+      "file": "/tmp/cairn-26-fullcopy-tklYi5/.cairn/nodes/exp-261211-fcall-gate-exercise.md",
+      "details": {
+        "id": "exp-261211-fcall-gate-exercise",
+        "evidence": "test_records/20261211_2149_窗28-f3a24-闸行使-PASS-loader级.md",
+        "reason": "target-missing",
+        "field": "evidence",
+        "resolvedPath": "/tmp/cairn-26-fullcopy-tklYi5/test_records/20261211_2149_窗28-f3a24-闸行使-PASS-loader级.md",
+        "repo": "/home/guava/orca/workspaces/DarKSward-main.independent/26.0"
+      },
+      "id": "exp-261211-fcall-gate-exercise",
+      "evidence": "test_records/20261211_2149_窗28-f3a24-闸行使-PASS-loader级.md",
+      "reason": "target-missing",
+      "field": "evidence",
+      "repo": "/home/guava/orca/workspaces/DarKSward-main.independent/26.0",
+      "suggestedCommand": null
+    },
+    {
+      "severity": "error",
+      "code": "evidence-missing",
+      "message": "f-bplan-rw: evidence ds_rescue/test_records/20261031_032000_B计划RW全通-独立UAF驱动三级跳.md 目标不存在",
+      "file": "/tmp/cairn-26-fullcopy-tklYi5/.cairn/nodes/f-bplan-rw.md",
+      "details": {
+        "id": "f-bplan-rw",
+        "evidence": "ds_rescue/test_records/20261031_032000_B计划RW全通-独立UAF驱动三级跳.md",
+        "reason": "target-missing",
+        "field": "evidence",
+        "resolvedPath": "/home/guava/ds_rescue/test_records/20261031_032000_B计划RW全通-独立UAF驱动三级跳.md",
+        "repo": "/home/guava/ds_rescue"
+      },
+      "id": "f-bplan-rw",
+      "evidence": "ds_rescue/test_records/20261031_032000_B计划RW全通-独立UAF驱动三级跳.md",
+      "reason": "target-missing",
+      "field": "evidence",
+      "repo": "/home/guava/ds_rescue",
+      "suggestedCommand": null
+    },
+    {
+      "severity": "error",
+      "code": "evidence-missing",
+      "message": "f-exfil-boundary: evidence memory/primary-goal-classkey.md 目标不存在",
+      "file": "/tmp/cairn-26-fullcopy-tklYi5/.cairn/nodes/f-exfil-boundary.md",
+      "details": {
+        "id": "f-exfil-boundary",
+        "evidence": "memory/primary-goal-classkey.md",
+        "reason": "target-missing",
+        "field": "evidence",
+        "resolvedPath": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/primary-goal-classkey.md",
+        "repo": "/tmp/cairn-26-fullcopy-tklYi5"
+      },
+      "id": "f-exfil-boundary",
+      "evidence": "memory/primary-goal-classkey.md",
+      "reason": "target-missing",
+      "field": "evidence",
+      "repo": "/tmp/cairn-26-fullcopy-tklYi5",
+      "suggestedCommand": null
+    },
+    {
+      "severity": "warning",
+      "code": "evidence-unmapped",
+      "message": "exp-261110-185-shell: evidence main-fork/test_records/20261110_124000_185-remote-first-success.md namespace main-fork 未配置 evidenceRoots",
+      "file": "/tmp/cairn-26-fullcopy-tklYi5/.cairn/nodes/exp-261110-185-shell.md",
+      "details": {
+        "id": "exp-261110-185-shell",
+        "evidence": "main-fork/test_records/20261110_124000_185-remote-first-success.md",
+        "reason": "unmapped-namespace",
+        "field": "evidence",
+        "namespace": "main-fork",
+        "repo": "/tmp/cairn-26-fullcopy-tklYi5",
+        "suggestedCommand": "cairn config set evidenceRoots.main-fork <path-to-main-fork-root>"
+      },
+      "id": "exp-261110-185-shell",
+      "evidence": "main-fork/test_records/20261110_124000_185-remote-first-success.md",
+      "reason": "unmapped-namespace",
+      "field": "evidence",
+      "repo": "/tmp/cairn-26-fullcopy-tklYi5",
+      "suggestedCommand": "cairn config set evidenceRoots.main-fork <path-to-main-fork-root>"
+    },
+    {
+      "severity": "warning",
+      "code": "evidence-unmapped",
+      "message": "f-18x-185-shell-success: evidence main-fork/test_records/20261110_124000_185-remote-first-success.md namespace main-fork 未配置 evidenceRoots",
+      "file": "/tmp/cairn-26-fullcopy-tklYi5/.cairn/nodes/f-18x-185-shell-success.md",
+      "details": {
+        "id": "f-18x-185-shell-success",
+        "evidence": "main-fork/test_records/20261110_124000_185-remote-first-success.md",
+        "reason": "unmapped-namespace",
+        "field": "evidence",
+        "namespace": "main-fork",
+        "repo": "/tmp/cairn-26-fullcopy-tklYi5",
+        "suggestedCommand": "cairn config set evidenceRoots.main-fork <path-to-main-fork-root>"
+      },
+      "id": "f-18x-185-shell-success",
+      "evidence": "main-fork/test_records/20261110_124000_185-remote-first-success.md",
+      "reason": "unmapped-namespace",
+      "field": "evidence",
+      "repo": "/tmp/cairn-26-fullcopy-tklYi5",
+      "suggestedCommand": "cairn config set evidenceRoots.main-fork <path-to-main-fork-root>"
+    },
+    {
+      "severity": "warning",
+      "code": "open-no-method",
+      "message": "18 个 open/blocked 实验缺 method: exp-260707-keybag-route, exp-260707-scanclasskey, exp-260803-migfilter, exp-260827-187-adapt, exp-260828-borrow-sbx, exp-260921-fakewin, exp-260921-poison-store, exp-260925-d1-mainstack, exp-261017-fcall-assembly, exp-261028-structural-gap, exp-261111-e1plus, exp-261111-sbx0-first, exp-261112-sbx0-ipc, exp-261113-jop-crash, exp-261115-s64, exp-261120-rdb-3j, exp-261124-invoker, exp-261128-14174-seal",
+      "id": "",
+      "evidence": "",
+      "reason": "open-no-method",
+      "field": "method",
+      "repo": "/tmp/cairn-26-fullcopy-tklYi5",
+      "suggestedCommand": "cairn edit exp-260707-keybag-route --method \"<方法>\"",
+      "suggestedCommands": [
+        "cairn edit exp-260707-keybag-route --method \"<方法>\"",
+        "cairn edit exp-260707-scanclasskey --method \"<方法>\"",
+        "cairn edit exp-260803-migfilter --method \"<方法>\"",
+        "cairn edit exp-260827-187-adapt --method \"<方法>\"",
+        "cairn edit exp-260828-borrow-sbx --method \"<方法>\"",
+        "cairn edit exp-260921-fakewin --method \"<方法>\"",
+        "cairn edit exp-260921-poison-store --method \"<方法>\"",
+        "cairn edit exp-260925-d1-mainstack --method \"<方法>\"",
+        "cairn edit exp-261017-fcall-assembly --method \"<方法>\"",
+        "cairn edit exp-261028-structural-gap --method \"<方法>\"",
+        "cairn edit exp-261111-e1plus --method \"<方法>\"",
+        "cairn edit exp-261111-sbx0-first --method \"<方法>\"",
+        "cairn edit exp-261112-sbx0-ipc --method \"<方法>\"",
+        "cairn edit exp-261113-jop-crash --method \"<方法>\"",
+        "cairn edit exp-261115-s64 --method \"<方法>\"",
+        "cairn edit exp-261120-rdb-3j --method \"<方法>\"",
+        "cairn edit exp-261124-invoker --method \"<方法>\"",
+        "cairn edit exp-261128-14174-seal --method \"<方法>\""
+      ]
+    },
+    {
+      "severity": "warning",
+      "code": "orphan-hypothesis",
+      "message": "h-e2-read-budget: 还没有实验检验它",
+      "file": "/tmp/cairn-26-fullcopy-tklYi5/.cairn/nodes/h-e2-read-budget.md",
+      "details": {
+        "id": "h-e2-read-budget"
+      },
+      "id": "h-e2-read-budget",
+      "evidence": "",
+      "reason": "orphan-hypothesis",
+      "field": "hits/yields",
+      "repo": "/tmp/cairn-26-fullcopy-tklYi5",
+      "suggestedCommand": "cairn log \"<实验标题>\" --hyp h-e2-read-budget --verdict open"
+    }
+  ],
+  "evidenceIssues": [
+    {
+      "severity": "error",
+      "code": "evidence-missing",
+      "message": "exp-261031-bplan-rw: evidence ds_rescue/test_records/20261031_032000_B计划RW全通-独立UAF驱动三级跳.md 目标不存在",
+      "file": "/tmp/cairn-26-fullcopy-tklYi5/.cairn/nodes/exp-261031-bplan-rw.md",
+      "details": {
+        "id": "exp-261031-bplan-rw",
+        "evidence": "ds_rescue/test_records/20261031_032000_B计划RW全通-独立UAF驱动三级跳.md",
+        "reason": "target-missing",
+        "field": "evidence",
+        "resolvedPath": "/home/guava/ds_rescue/test_records/20261031_032000_B计划RW全通-独立UAF驱动三级跳.md",
+        "repo": "/home/guava/ds_rescue"
+      },
+      "id": "exp-261031-bplan-rw",
+      "evidence": "ds_rescue/test_records/20261031_032000_B计划RW全通-独立UAF驱动三级跳.md",
+      "reason": "target-missing",
+      "field": "evidence",
+      "repo": "/home/guava/ds_rescue",
+      "suggestedCommand": null
+    },
+    {
+      "severity": "error",
+      "code": "evidence-missing",
+      "message": "exp-261120-exfil-scope: evidence /home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/primary-goal-classkey.md 目标不存在",
+      "file": "/tmp/cairn-26-fullcopy-tklYi5/.cairn/nodes/exp-261120-exfil-scope.md",
+      "details": {
+        "id": "exp-261120-exfil-scope",
+        "evidence": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/primary-goal-classkey.md",
+        "reason": "target-missing",
+        "field": "evidence",
+        "resolvedPath": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/primary-goal-classkey.md",
+        "repo": "/tmp/cairn-26-fullcopy-tklYi5"
+      },
+      "id": "exp-261120-exfil-scope",
+      "evidence": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/primary-goal-classkey.md",
+      "reason": "target-missing",
+      "field": "evidence",
+      "repo": "/tmp/cairn-26-fullcopy-tklYi5",
+      "suggestedCommand": null
+    },
+    {
+      "severity": "error",
+      "code": "evidence-missing",
+      "message": "exp-261211-fcall-gate-exercise: evidence doc/ios26_research/stage2-stage3-breakthrough-v18-20261201.md 目标不存在",
+      "file": "/tmp/cairn-26-fullcopy-tklYi5/.cairn/nodes/exp-261211-fcall-gate-exercise.md",
+      "details": {
+        "id": "exp-261211-fcall-gate-exercise",
+        "evidence": "doc/ios26_research/stage2-stage3-breakthrough-v18-20261201.md",
+        "reason": "target-missing",
+        "field": "evidence",
+        "resolvedPath": "/tmp/cairn-26-fullcopy-tklYi5/doc/ios26_research/stage2-stage3-breakthrough-v18-20261201.md",
+        "repo": "/home/guava/orca/workspaces/DarKSward-main.independent/26.0"
+      },
+      "id": "exp-261211-fcall-gate-exercise",
+      "evidence": "doc/ios26_research/stage2-stage3-breakthrough-v18-20261201.md",
+      "reason": "target-missing",
+      "field": "evidence",
+      "repo": "/home/guava/orca/workspaces/DarKSward-main.independent/26.0",
+      "suggestedCommand": null
+    },
+    {
+      "severity": "error",
+      "code": "evidence-missing",
+      "message": "exp-261211-fcall-gate-exercise: evidence test_records/20261211_2127_窗27-f3a23-闸行使-INCONCLUSIVE.md 目标不存在",
+      "file": "/tmp/cairn-26-fullcopy-tklYi5/.cairn/nodes/exp-261211-fcall-gate-exercise.md",
+      "details": {
+        "id": "exp-261211-fcall-gate-exercise",
+        "evidence": "test_records/20261211_2127_窗27-f3a23-闸行使-INCONCLUSIVE.md",
+        "reason": "target-missing",
+        "field": "evidence",
+        "resolvedPath": "/tmp/cairn-26-fullcopy-tklYi5/test_records/20261211_2127_窗27-f3a23-闸行使-INCONCLUSIVE.md",
+        "repo": "/home/guava/orca/workspaces/DarKSward-main.independent/26.0"
+      },
+      "id": "exp-261211-fcall-gate-exercise",
+      "evidence": "test_records/20261211_2127_窗27-f3a23-闸行使-INCONCLUSIVE.md",
+      "reason": "target-missing",
+      "field": "evidence",
+      "repo": "/home/guava/orca/workspaces/DarKSward-main.independent/26.0",
+      "suggestedCommand": null
+    },
+    {
+      "severity": "error",
+      "code": "evidence-missing",
+      "message": "exp-261211-fcall-gate-exercise: evidence test_records/20261211_2149_窗28-f3a24-闸行使-PASS-loader级.md 目标不存在",
+      "file": "/tmp/cairn-26-fullcopy-tklYi5/.cairn/nodes/exp-261211-fcall-gate-exercise.md",
+      "details": {
+        "id": "exp-261211-fcall-gate-exercise",
+        "evidence": "test_records/20261211_2149_窗28-f3a24-闸行使-PASS-loader级.md",
+        "reason": "target-missing",
+        "field": "evidence",
+        "resolvedPath": "/tmp/cairn-26-fullcopy-tklYi5/test_records/20261211_2149_窗28-f3a24-闸行使-PASS-loader级.md",
+        "repo": "/home/guava/orca/workspaces/DarKSward-main.independent/26.0"
+      },
+      "id": "exp-261211-fcall-gate-exercise",
+      "evidence": "test_records/20261211_2149_窗28-f3a24-闸行使-PASS-loader级.md",
+      "reason": "target-missing",
+      "field": "evidence",
+      "repo": "/home/guava/orca/workspaces/DarKSward-main.independent/26.0",
+      "suggestedCommand": null
+    },
+    {
+      "severity": "error",
+      "code": "evidence-missing",
+      "message": "f-bplan-rw: evidence ds_rescue/test_records/20261031_032000_B计划RW全通-独立UAF驱动三级跳.md 目标不存在",
+      "file": "/tmp/cairn-26-fullcopy-tklYi5/.cairn/nodes/f-bplan-rw.md",
+      "details": {
+        "id": "f-bplan-rw",
+        "evidence": "ds_rescue/test_records/20261031_032000_B计划RW全通-独立UAF驱动三级跳.md",
+        "reason": "target-missing",
+        "field": "evidence",
+        "resolvedPath": "/home/guava/ds_rescue/test_records/20261031_032000_B计划RW全通-独立UAF驱动三级跳.md",
+        "repo": "/home/guava/ds_rescue"
+      },
+      "id": "f-bplan-rw",
+      "evidence": "ds_rescue/test_records/20261031_032000_B计划RW全通-独立UAF驱动三级跳.md",
+      "reason": "target-missing",
+      "field": "evidence",
+      "repo": "/home/guava/ds_rescue",
+      "suggestedCommand": null
+    },
+    {
+      "severity": "error",
+      "code": "evidence-missing",
+      "message": "f-exfil-boundary: evidence memory/primary-goal-classkey.md 目标不存在",
+      "file": "/tmp/cairn-26-fullcopy-tklYi5/.cairn/nodes/f-exfil-boundary.md",
+      "details": {
+        "id": "f-exfil-boundary",
+        "evidence": "memory/primary-goal-classkey.md",
+        "reason": "target-missing",
+        "field": "evidence",
+        "resolvedPath": "/home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/primary-goal-classkey.md",
+        "repo": "/tmp/cairn-26-fullcopy-tklYi5"
+      },
+      "id": "f-exfil-boundary",
+      "evidence": "memory/primary-goal-classkey.md",
+      "reason": "target-missing",
+      "field": "evidence",
+      "repo": "/tmp/cairn-26-fullcopy-tklYi5",
+      "suggestedCommand": null
+    },
+    {
+      "severity": "warning",
+      "code": "evidence-unmapped",
+      "message": "exp-261110-185-shell: evidence main-fork/test_records/20261110_124000_185-remote-first-success.md namespace main-fork 未配置 evidenceRoots",
+      "file": "/tmp/cairn-26-fullcopy-tklYi5/.cairn/nodes/exp-261110-185-shell.md",
+      "details": {
+        "id": "exp-261110-185-shell",
+        "evidence": "main-fork/test_records/20261110_124000_185-remote-first-success.md",
+        "reason": "unmapped-namespace",
+        "field": "evidence",
+        "namespace": "main-fork",
+        "repo": "/tmp/cairn-26-fullcopy-tklYi5",
+        "suggestedCommand": "cairn config set evidenceRoots.main-fork <path-to-main-fork-root>"
+      },
+      "id": "exp-261110-185-shell",
+      "evidence": "main-fork/test_records/20261110_124000_185-remote-first-success.md",
+      "reason": "unmapped-namespace",
+      "field": "evidence",
+      "repo": "/tmp/cairn-26-fullcopy-tklYi5",
+      "suggestedCommand": "cairn config set evidenceRoots.main-fork <path-to-main-fork-root>"
+    },
+    {
+      "severity": "warning",
+      "code": "evidence-unmapped",
+      "message": "f-18x-185-shell-success: evidence main-fork/test_records/20261110_124000_185-remote-first-success.md namespace main-fork 未配置 evidenceRoots",
+      "file": "/tmp/cairn-26-fullcopy-tklYi5/.cairn/nodes/f-18x-185-shell-success.md",
+      "details": {
+        "id": "f-18x-185-shell-success",
+        "evidence": "main-fork/test_records/20261110_124000_185-remote-first-success.md",
+        "reason": "unmapped-namespace",
+        "field": "evidence",
+        "namespace": "main-fork",
+        "repo": "/tmp/cairn-26-fullcopy-tklYi5",
+        "suggestedCommand": "cairn config set evidenceRoots.main-fork <path-to-main-fork-root>"
+      },
+      "id": "f-18x-185-shell-success",
+      "evidence": "main-fork/test_records/20261110_124000_185-remote-first-success.md",
+      "reason": "unmapped-namespace",
+      "field": "evidence",
+      "repo": "/tmp/cairn-26-fullcopy-tklYi5",
+      "suggestedCommand": "cairn config set evidenceRoots.main-fork <path-to-main-fork-root>"
+    }
+  ],
+  "openNoMethod": [
+    "exp-260707-keybag-route",
+    "exp-260707-scanclasskey",
+    "exp-260803-migfilter",
+    "exp-260827-187-adapt",
+    "exp-260828-borrow-sbx",
+    "exp-260921-fakewin",
+    "exp-260921-poison-store",
+    "exp-260925-d1-mainstack",
+    "exp-261017-fcall-assembly",
+    "exp-261028-structural-gap",
+    "exp-261111-e1plus",
+    "exp-261111-sbx0-first",
+    "exp-261112-sbx0-ipc",
+    "exp-261113-jop-crash",
+    "exp-261115-s64",
+    "exp-261120-rdb-3j",
+    "exp-261124-invoker",
+    "exp-261128-14174-seal"
+  ],
+  "health": {
+    "currentBlockingErrors": 7,
+    "nonBlockingIssues": 4
+  }
+}

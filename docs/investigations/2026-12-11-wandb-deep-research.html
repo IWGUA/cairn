@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weights &amp; Biases 深度研究：功能、技术栈与收购逻辑</title>
+<style>
+  :root {
+    --ink: #18212b;
+    --muted: #5c6b7a;
+    --line: #e3e8ee;
+    --bg: #f6f8fa;
+    --card: #ffffff;
+    --accent: #ffcc33;
+    --accent-ink: #1a1a1a;
+    --blue: #2f6fed;
+    --green: #1f9d68;
+    --red: #d64545;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+    color: var(--ink);
+    background: var(--bg);
+    line-height: 1.7;
+  }
+  header.hero {
+    background: linear-gradient(135deg, #0e1726 0%, #1c2b45 60%, #24395c 100%);
+    color: #fff;
+    padding: 56px 28px 44px;
+  }
+  .wrap { max-width: 1000px; margin: 0 auto; }
+  .kicker { letter-spacing: .18em; text-transform: uppercase; font-size: 12px; color: var(--accent); font-weight: 700; }
+  h1 { font-size: 34px; line-height: 1.25; margin: 10px 0 12px; }
+  .sub { color: #c9d4e2; font-size: 16px; max-width: 760px; }
+  .meta { margin-top: 18px; color: #8fa2ba; font-size: 13px; }
+  main { padding: 34px 28px 60px; }
+  section { margin: 0 0 34px; }
+  h2 { font-size: 24px; margin: 0 0 6px; padding-top: 6px; }
+  h2 .num { color: var(--blue); font-variant-numeric: tabular-nums; margin-right: 8px; }
+  h3 { font-size: 17px; margin: 22px 0 8px; }
+  p { margin: 8px 0; }
+  .lead { color: var(--muted); margin-bottom: 16px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 16px 0; }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px;
+  }
+  .card .k { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+  .card .v { font-size: 20px; font-weight: 700; margin-top: 4px; }
+  .card .n { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; margin: 12px 0; font-size: 14px; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { background: #f0f4f8; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  tr:last-child td { border-bottom: none; }
+  code { background: #eef2f6; padding: 1px 6px; border-radius: 5px; font-size: 13px; font-family: "JetBrains Mono", ui-monospace, monospace; }
+  .pill { display: inline-block; font-size: 12px; padding: 2px 9px; border-radius: 999px; font-weight: 600; }
+  .pill.y { background: #fff4cc; color: #7a5b00; }
+  .pill.b { background: #e4edff; color: #1d4ed8; }
+  .pill.g { background: #e2f6ec; color: #147a4f; }
+  .pill.r { background: #fde8e8; color: #a62a2a; }
+  .callout { border-left: 4px solid var(--accent); background: #fffdf3; padding: 12px 16px; border-radius: 0 10px 10px 0; margin: 14px 0; }
+  .callout.blue { border-color: var(--blue); background: #f4f8ff; }
+  .callout.neutral { border-color: #9aa7b4; background: #f7f9fb; }
+  ul { margin: 8px 0; padding-left: 22px; }
+  li { margin: 5px 0; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 760px) { .grid2 { grid-template-columns: 1fr; } h1 { font-size: 26px; } }
+  .timeline { border-left: 2px solid var(--line); margin-left: 8px; padding-left: 18px; }
+  .tl-item { position: relative; padding: 4px 0 14px; }
+  .tl-item::before { content: ""; position: absolute; left: -25px; top: 10px; width: 10px; height: 10px; border-radius: 50%; background: var(--blue); border: 2px solid #fff; }
+  .tl-item .t { font-weight: 700; font-size: 14px; }
+  .tl-item .d { color: var(--muted); font-size: 13px; }
+  .bars { margin: 10px 0; }
+  .bar-row { display: grid; grid-template-columns: 150px 1fr 90px; align-items: center; gap: 10px; margin: 6px 0; font-size: 13px; }
+  .bar { height: 14px; border-radius: 4px; background: linear-gradient(90deg, #2f6fed, #7aa4ff); }
+  .bar.g { background: linear-gradient(90deg, #1f9d68, #63c79b); }
+  .bar.y { background: linear-gradient(90deg, #d9a300, #ffd766); }
+  .bar-label { color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+  footer { border-top: 1px solid var(--line); margin-top: 30px; padding: 20px 0 0; color: var(--muted); font-size: 13px; }
+  a { color: var(--blue); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .srcs { font-size: 13px; color: var(--muted); }
+  .srcs li { margin: 3px 0; }
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <div class="kicker">Deep Research · 2026-12-11</div>
+    <h1>Weights &amp; Biases：功能全景、技术栈与为什么被 CoreWeave 收购</h1>
+    <div class="sub">W&amp;B 是 ML 实验追踪的事实标准之一。本报告基于公开资料整理其产品矩阵、工程架构、融资历史，以及 2025 年被收购背后的商业逻辑，并对照 cairn 的可借鉴之处。</div>
+    <div class="meta">资料来源：官方站点与 CoreWeave 公告、SEC S-1/A、公开岗位描述、Crunchbase / Dealroom / CB Insights / Forge / Seedtable 等二手数据。凡未官方确认的数字均标注“报道值”。</div>
+  </div>
+</header>
+<main class="wrap">
+
+<section>
+  <h2><span class="num">01</span>关键事实</h2>
+  <div class="cards">
+    <div class="card"><div class="k">成立</div><div class="v">2017</div><div class="n">旧金山；创始人 Lukas Biewald、Chris Van Pelt、Shawn Lewis</div></div>
+    <div class="card"><div class="k">用户规模</div><div class="v">1400+ 组织</div><div class="n">100 万+ AI 工程师；30+ 基础模型团队</div></div>
+    <div class="card"><div class="k">累计融资</div><div class="v">~$2.5 亿</div><div class="n">5 轮；2023 年估值 $12.5 亿</div></div>
+    <div class="card"><div class="k">被收购</div><div class="v">~$17 亿</div><div class="n">2025-03-04 宣布，2025-05-05 完成；价格来自 The Information 报道，双方未官方确认</div></div>
+  </div>
+  <div class="callout neutral">注意：不同来源对“成立年份”有 2017/2018 两种说法（公司官方为 2017，部分融资数据库记 2018）；收购金额也有 $14 亿与 $17 亿的标题差异，正文与多数来源指向 The Information 报道的 $17 亿。</div>
+</section>
+
+<section>
+  <h2><span class="num">02</span>功能点全景</h2>
+  <p class="lead">W&amp;B 早已不是单一的“loss 曲线记录器”，而是覆盖模型训练全生命周期 + LLM 应用可观测性的双层平台。</p>
+
+  <h3>2.1 W&amp;B Models（训练侧）</h3>
+  <table>
+    <tr><th style="width:150px">功能</th><th>能力</th></tr>
+    <tr><td><b>Experiments</b></td><td>用 <code>wandb.init()</code> / <code>wandb.log()</code> 记录指标、超参数（config）、梯度、系统资源（GPU/CPU/内存/网络）；实时仪表盘，无上限地对比 run，可从 config 复现实验。</td></tr>
+    <tr><td><b>Sweeps</b></td><td>超参数优化：grid / random / Bayesian 搜索，YAML 定义参数空间与目标指标；sweep controller 把任务分发到可用算力，支持 early termination（Hyperband 等）。</td></tr>
+    <tr><td><b>Artifacts</b></td><td>数据集、模型与任意文件的版本控制；内容寻址（校验和去重），自动记录血缘：哪个 run 产出、哪些 run 消费，形成完整的 provenance 图。</td></tr>
+    <tr><td><b>Registry</b></td><td>集中式模型登记处：版本、别名、生命周期阶段（staging → production），是模型、agent、数据集的“系统记录”。</td></tr>
+    <tr><td><b>Tables</b></td><td>交互式数据可视化：图像、音频、视频、文本、多模态对象都能入表，用于错误分析、排行榜与数据切片。</td></tr>
+    <tr><td><b>Reports</b></td><td>协作式仪表盘 / 报告：把 run、图表、表格嵌入可分享文档，团队异步评审。</td></tr>
+    <tr><td><b>Launch / Automations</b></td><td>把训练、评估、调参编排到集群或云上；webhook 触发的自动化工作流。</td></tr>
+    <tr><td><b>Prompts / Monitoring</b></td><td>提示词版本管理与生产模型监控（指标漂移、系统健康）。</td></tr>
+  </table>
+
+  <h3>2.2 W&amp;B Weave（LLM / Agent 侧）</h3>
+  <p>2023 年 Fully Connected 大会预览，2024 年 12 月企业版 GA。面向生成式 AI 应用的追踪与评估层：</p>
+  <ul>
+    <li><b>Tracing</b>：记录 LLM 调用、工具调用、函数链的输入 / 输出 / 延迟 / token 成本；支持 OpenTelemetry / OTLP 摄入。</li>
+    <li><b>Evaluation</b>：数据集 + 可组合的 scorers，支持 LLM-as-a-judge、自定义评分与回归对比。</li>
+    <li><b>Scorers / Guardrails</b>：在线护栏，可拦截或改写输入输出。</li>
+    <li><b>Datasets / Prompts</b>：版本化数据集与提示词。</li>
+    <li><b>Monitors / Feedback / Costs</b>：生产监控、人工标注反馈、成本追踪。</li>
+    <li>Python 与 TypeScript SDK；集成主流模型供应商与框架。</li>
+  </ul>
+
+  <h3>2.3 2025–2026 的演进</h3>
+  <ul>
+    <li><b>W&amp;B Inference</b>：托管开源基础模型 API。</li>
+    <li><b>W&amp;B Training</b>：serverless RL / SFT 微调。</li>
+    <li><b>CoreWeave Forge</b>（2026-09-30 发布）：把 W&amp;B Models、OpenPipe 后训练工具与 marimo 笔记本合并为 CoreWeave 的开发层。</li>
+    <li><b>Agent Lens</b>：Weave 的继任者，做生产 agent trace 聚类、失败排序与 LLM judge 评测；官方文档已把它作为 agent 追踪的首选体验，Weave 继续覆盖评估、函数级 trace 与护栏。</li>
+  </ul>
+
+  <h3>2.4 生态集成</h3>
+  <p>PyTorch、TensorFlow/Keras、Hugging Face、PyTorch Lightning、FastAI、XGBoost、LightGBM 等 50+ 框架；官方称被嵌入 9000+（另有 2 万+ 的说法）开源 ML 仓库；在 SageMaker、Vertex AI、Kubeflow 等云平台可一键接入。这种“<code>import wandb</code> 就可用”的分发能力，是它最深的护城河之一。</p>
+</section>
+
+<section>
+  <h2><span class="num">03</span>技术栈</h2>
+  <p class="lead">根据岗位描述、公司技术栈目录与 API 文档拼出的工程画像（非官方完整披露）。</p>
+  <div class="grid2">
+    <div>
+      <h3>客户端 / SDK</h3>
+      <ul>
+        <li>Python SDK（<code>wandb</code>，核心）、TypeScript SDK（Weave）</li>
+        <li>HTTP 摄入端点上传指标、系统状态与 artifact</li>
+        <li>GraphQL 公共 API：<code>https://api.wandb.ai/graphql</code>，由 <code>wandb.Api()</code> 封装</li>
+      </ul>
+      <h3>前端</h3>
+      <ul>
+        <li>TypeScript + React；Next.js、Material-UI（公司技术栈目录）</li>
+        <li>复杂状态管理与前端性能优化是岗位明确要求的技能</li>
+      </ul>
+      <h3>部署形态</h3>
+      <ul>
+        <li>SaaS（Forge 全托管）</li>
+        <li>Dedicated Cloud 单租户</li>
+        <li>Self-Managed：Kubernetes，跑在 AWS / GCP / Azure 或本地机房</li>
+      </ul>
+    </div>
+    <div>
+      <h3>后端</h3>
+      <ul>
+        <li>Go 微服务（岗位明确：Go backend services）</li>
+        <li>GraphQL API 层；Python 用于部分服务与数据工具</li>
+        <li>Rust 出现在部分岗位技能清单中</li>
+      </ul>
+      <h3>数据与基础设施</h3>
+      <ul>
+        <li>Kafka / Pub/Sub 事件流；高吞吐事件与 job 处理</li>
+        <li>ClickHouse（分析查询）、MySQL / PostgreSQL、Bigtable</li>
+        <li>Kubernetes、Terraform；多云 GCP / AWS / Azure</li>
+        <li>规模目标：数十亿 artifact、海量事件流</li>
+      </ul>
+      <h3>为什么这么选</h3>
+      <p>指标是“写多读多”的时序数据：摄入走事件队列，分析走列式存储（ClickHouse），元数据与关系走关系库；SDK 保持极轻，平台侧用 Go 保证吞吐与并发。</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2><span class="num">04</span>融资与估值史</h2>
+  <div class="bars">
+    <div class="bar-row"><span>2018 Series A</span><div class="bar y" style="width:2%"></div><span class="bar-label">$5M</span></div>
+    <div class="bar-row"><span>2019 Series B</span><div class="bar y" style="width:6%"></div><span class="bar-label">$15M</span></div>
+    <div class="bar-row"><span>2021-02 Series B</span><div class="bar y" style="width:18%"></div><span class="bar-label">$45M</span></div>
+    <div class="bar-row"><span>2021-10 Series C</span><div class="bar" style="width:54%"></div><span class="bar-label">$135M · $1B</span></div>
+    <div class="bar-row"><span>2023-08 Series C-2</span><div class="bar" style="width:20%"></div><span class="bar-label">$50M · $1.25B</span></div>
+    <div class="bar-row"><span>2025 收购</span><div class="bar g" style="width:68%"></div><span class="bar-label">~$1.7B*</span></div>
+  </div>
+  <p class="srcs">* 收购价为 The Information 报道值，未获官方确认。另有一笔 2022 年 NVIDIA 战略投资未披露金额。累计融资约 $2.5 亿（CB Insights / Dealroom / Tracxn 口径一致；Forge 等个别来源记为 $12.9 亿，明显与其余来源冲突，不采用）。</p>
+  <table>
+    <tr><th>轮次</th><th>时间</th><th>金额</th><th>估值</th><th>主要投资方</th></tr>
+    <tr><td>Series A</td><td>2018-05</td><td>$5M</td><td>—</td><td>Trinity Ventures</td></tr>
+    <tr><td>Series B</td><td>2019-05</td><td>$15M</td><td>—</td><td>Coatue</td></tr>
+    <tr><td>Series B</td><td>2021-02</td><td>$45M</td><td>—</td><td>Insight Partners</td></tr>
+    <tr><td>Series C</td><td>2021-10</td><td>$135M</td><td>$1.0B（独角兽）</td><td>Bond、Felicis、Coatue、Insight</td></tr>
+    <tr><td>Corporate</td><td>2022-05</td><td>未披露</td><td>—</td><td>NVIDIA</td></tr>
+    <tr><td>Series C-2</td><td>2023-08</td><td>$50M</td><td>$1.25B</td><td>Nat Friedman、Daniel Gross、Insight、Felicis、Coatue、Sapphire、Bloomberg Beta、Bond</td></tr>
+    <tr><td>Acquired</td><td>2025-03/05</td><td>~$1.7B（报道）</td><td>—</td><td>CoreWeave</td></tr>
+  </table>
+  <p>早期投资者的回报可观：Seedtable 按其定价轮次估算，最早定价轮至退出约 <b>68 倍</b>毛回报。Nat Friedman 的种子轮天使投资估值低于 $1000 万。</p>
+</section>
+
+<section>
+  <h2><span class="num">05</span>为什么被收购</h2>
+  <p class="lead">这不是“W&amp;B 失败被接盘”，更像是“IPO 前夜的战略合并”：一方要往上吃软件层，一方要更大的分发与算力协同。</p>
+
+  <h3>5.1 从 CoreWeave 的动机看（买方）</h3>
+  <ul>
+    <li><b>算力生意资本密集、毛利承压。</b> 单纯租 GPU 是重资产、易价格战；软件层的“系统记录”则粘性极高，一旦成为团队日常，迁移成本巨大。</li>
+    <li><b>补齐端到端平台。</b> CoreWeave 的官方表述：把基础设施与 W&amp;B 的开发平台结合，覆盖训练、评估、监控，服务“推理时代”。</li>
+    <li><b>IPO 故事。</b> CoreWeave 2025-03-03 递交 S-1，次日宣布收购；软件收入与 AI 开发者生态能提升估值叙事。CoreWeave 2024 年收入约 $19 亿（报道值，8 倍增长）。</li>
+    <li><b>客户与洞察。</b> W&amp;B 的 1400+ 组织与百万工程师，等于一张 AI 行业“谁在用 GPU、怎么用”的地图。</li>
+    <li><b>防御性。</b> 若 W&amp;B 被竞争对手或云厂商买走，CoreWeave 在工具层将受制于人。</li>
+  </ul>
+
+  <h3>5.2 从 W&amp;B 的动机看（卖方）</h3>
+  <ul>
+    <li><b>已递交 IPO 申请。</b> 据 Seedtable，W&amp;B 在被收购前已申请上市；$17 亿的并购对价比自己上市更确定，也高于 2023 年 $12.5 亿估值。</li>
+    <li><b>赛道竞争加剧。</b> MLflow 开源免费并被 Databricks 强化，Comet / Neptune / ClearML 价格下探，云厂商（SageMaker、Vertex）内置追踪；实验追踪本身在商品化。</li>
+    <li><b>重心转向 LLM/Agent。</b> 增长要从训练侧转向 Weave / Agent Lens 这类应用侧可观测性，而这块竞争更激烈（LangSmith、Arize 等），需要更大资源。</li>
+    <li><b>算力协同。</b> 与 GPU 云结合，能向客户提供“算力 + 工具”一体化，对抗超大规模云。</li>
+  </ul>
+
+  <h3>5.3 交易的结构性张力</h3>
+  <div class="callout">
+    <b>中立性悖论：</b> W&amp;B 的价值部分来自“对算力地点中立”。买方却是 GPU 云，所以 CoreWeave 反复承诺客户可继续在任意环境部署。承诺能否长期成立，取决于 CoreWeave 自身的利用率目标。这是被收购后最值得观察的点。
+  </div>
+
+  <h3>5.4 时间线</h3>
+  <div class="timeline">
+    <div class="tl-item"><div class="t">2017</div><div class="d">成立于旧金山，创始人为 CrowdFlower（后 Figure Eight）班底 + 前 Google 工程师。</div></div>
+    <div class="tl-item"><div class="t">2021-10</div><div class="d">$135M Series C，估值 $10 亿，成为独角兽。</div></div>
+    <div class="tl-item"><div class="t">2023-08</div><div class="d">$50M，估值 $12.5 亿；同年预览 Weave。</div></div>
+    <div class="tl-item"><div class="t">2025-03-03</div><div class="d">CoreWeave 递交 S-1。</div></div>
+    <div class="tl-item"><div class="t">2025-03-04</div><div class="d">CoreWeave 宣布收购 W&amp;B；The Information 报道约 $17 亿。</div></div>
+    <div class="tl-item"><div class="t">2025-05-05</div><div class="d">交易完成。</div></div>
+    <div class="tl-item"><div class="t">2026-09-30</div><div class="d">CoreWeave Forge 发布，W&amp;B Models 与 Agent Lens 并入。</div></div>
+  </div>
+</section>
+
+<section>
+  <h2><span class="num">06</span>对 cairn 的启示</h2>
+  <table>
+    <tr><th style="width:170px">W&amp;B 的经验</th><th>对 cairn 的含义</th></tr>
+    <tr><td>开发者体验优先，<code>import</code> 即用</td><td>CLI 应保持“一条命令记录”，零配置文件也能跑；这是开源获客的前提。</td></tr>
+    <tr><td>从追踪指标扩展到完整生命周期</td><td>cairn 的判决链（方向→假设→实验→卡点→结论）是差异化，不要退化成纯指标面板。</td></tr>
+    <tr><td>系统记录（system of record）比工具更值钱</td><td>数据在 Git 里、可移植、可审计，是长期价值来源；也是托管协作收费的根基。</td></tr>
+    <tr><td>开源内核 + 托管 / 企业功能</td><td>MIT 内核免费；Team 托管、SSO、审计、私有部署作为付费层。</td></tr>
+    <tr><td>单一工具会商品化</td><td>必须绑定一个工作流生态（AI agent、实验室、安全研究），而不是和免费开源正面拼功能。</td></tr>
+    <tr><td>中立性与基础设施所有者的冲突</td><td>若接入云厂商或模型供应商，需明确“数据属于用户、可随时导出”的承诺。</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2><span class="num">07</span>来源</h2>
+  <ul class="srcs">
+    <li>CoreWeave 官方公告：<a href="https://www.coreweave.com/blog/coreweave-completes-acquisition-of-weights-biases">完成收购</a>、<a href="https://investors.coreweave.com/news/news-details/2025/CoreWeave-to-Acquire-Weights--Biases---Industry-Leading-AI-Developer-Platform-for-Building-and-Deploying-AI-Applications/default.aspx">收购协议</a>；<a href="https://www.sec.gov/Archives/edgar/data/1769628/000119312525058309/d899798ds1a.htm">CoreWeave S-1/A（SEC）</a></li>
+    <li>W&amp;B：<a href="https://wandb.ai/site">官网</a>、<a href="https://docs.wandb.ai">文档</a>、<a href="https://github.com/wandb/wandb">GitHub</a></li>
+    <li>融资与估值：<a href="https://www.cbinsights.com/company/weights-and-biases/financials">CB Insights</a>、<a href="https://app.dealroom.co/companies/weights_biases">Dealroom</a>、<a href="https://tracxn.com/d/companies/weights-biases/__uVC3y5h56PSBeov63SBmKNjSxWpMaR4hyT-qaotxi5Q">Tracxn</a>、<a href="https://forgeglobal.com/weights-biases_ipo">Forge</a>、<a href="https://seedtable.com/exits/weights-and-biases">Seedtable</a>、<a href="https://pitchbook.com/news/articles/coreweave-acquires-ai-developer-platform-weights-biases">PitchBook</a></li>
+    <li>收购价格报道：<a href="https://www.investing.com/news/stock-market-news/coreweave-in-talks-to-acquire-weights--biases-for-17-bln--the-information-3907818">Investing.com / The Information</a>、<a href="https://siliconangle.com/2025/03/04/ipo-bound-coreweave-buy-ai-developer-weights-biases-reported-1-4b">SiliconANGLE</a>、<a href="https://futurumgroup.com/insights/coreweave-ipo-filing-specialized-ai-cloud-infrastructure">Futurum</a></li>
+    <li>技术栈：<a href="https://himalayas.app/companies/weights-biases">Himalayas 技术栈目录</a>、<a href="https://www.jointaro.com/jobs/coreweave/senior-software-engineer-ml-workflows-weights-and-biases-dab7f312">CoreWeave/W&amp;B 岗位描述</a>、<a href="https://github.com/api-evangelist/weights-and-biases">API Evangelist 公共 API 记录</a></li>
+    <li>产品与 2026 演进：<a href="https://aiwiki.ai/wiki/wandb">AI Wiki</a>、<a href="https://www.aievals.co/learn/tools/w-and-b-weave">AI Evals（Weave）</a>、<a href="https://memu.pro/blog/humanloop-agent-evaluation-observability-memory">MemU（Forge / Agent Lens）</a>、<a href="https://agentscamp.com/tools/weave">AgentsCamp</a></li>
+  </ul>
+  <footer>
+    本报告为公开资料汇总，不构成投资建议。数字以各来源原文为准；“报道值”均未获当事公司确认。
+  </footer>
+</section>
+
+</main>
+</body>
+</html>

@@ -1,0 +1,518 @@
+🩺 doctor · 537 节点 · 169 error · 347 warning
+❌ [evidence-missing] exp-260702-securityd-async: evidence memory/securityd-invoker-broken.md 目标不存在
+❌ [evidence-missing] exp-260702-securityd-async: evidence memory/securityd-payload-invoker-exception-port-rootcause.md 目标不存在
+❌ [evidence-missing] exp-260707-configd-async: evidence memory/keychain-copier-never-executed-configd.md 目标不存在
+❌ [evidence-missing] exp-260707-keybag-route: evidence memory/keybag-upload-was-incomplete.md 目标不存在
+❌ [evidence-missing] exp-260707-scanclasskey: evidence memory/scan-classkey-syscall-route.md 目标不存在
+❌ [evidence-missing] exp-260708-configd-sync: evidence memory/keychain-copier-never-executed-configd.md 目标不存在
+❌ [evidence-missing] exp-260708-offline-decrypt: evidence memory/bitpie-keychain-cryptokit-format.md 目标不存在
+❌ [evidence-missing] exp-260708-offline-decrypt: evidence memory/bitpie-keychain-entry-mapping.md 目标不存在
+❌ [evidence-missing] exp-260708-offline-decrypt: evidence memory/bitpie-pin-brute-force-feasible.md 目标不存在
+❌ [evidence-missing] exp-260708-sandbox-keychain: evidence memory/sandbox-bypass-via-applySandboxEscape.md 目标不存在
+❌ [evidence-missing] exp-260708-sfauthtext: evidence memory/bitpie-keychain-sfauthenticatedciphertext-format.md 目标不存在
+❌ [evidence-missing] exp-260709-imtoken: evidence memory/imtoken-mnemonic-solved.md 目标不存在
+❌ [evidence-missing] exp-260712-borrow-amfi: evidence memory/a2-write-panic-borrow-amfi-label-fails.md 目标不存在
+❌ [evidence-missing] exp-260712-securityd-sync: evidence memory/securityd-inject-breaks-file-downloader.md 目标不存在
+❌ [evidence-missing] exp-260712-securityd-sync: evidence memory/securityd-sync-not-deadlock.md 目标不存在
+❌ [evidence-missing] exp-260718-async-eval: evidence memory/ios185-async-eval-works.md 目标不存在
+❌ [evidence-missing] exp-260719-jsctx-spawn: evidence memory/ios185-js-thread-spawn-full-setup-works.md 目标不存在
+❌ [evidence-missing] exp-260719-race-pemain: evidence memory/ios185-race-won-pemain-runs.md 目标不存在
+❌ [evidence-missing] exp-260722-fcall-retab: evidence memory/ios185-fcall-retab-lr-rootcause.md 目标不存在
+❌ [evidence-missing] exp-260722-fcall-retab: evidence memory/ios185-pe-ft-166-wall-thread-rotation.md 目标不存在
+❌ [evidence-missing] exp-260722-tcall-analysis: evidence memory/yxnhsrs-tcall-chain-mechanism.md 目标不存在
+❌ [evidence-missing] exp-260723-jop-gadgets: evidence memory/ios185-direction-a-jop-gadgets-verified.md 目标不存在
+❌ [evidence-missing] exp-260723-jop-gadgets: evidence memory/ios185-mpd-jop-gadget-disasm.md 目标不存在
+❌ [evidence-missing] exp-260724-d15-surface: evidence memory/ios185-d15-oob-won-surface-sync.md 目标不存在
+❌ [evidence-missing] exp-260801-fcall-78: evidence memory/ios185-d15-scanlimit-fcall-death-confirmed.md 目标不存在
+❌ [evidence-missing] exp-260803-migfilter: evidence memory/ios185-remotecall-kerndenied-migfilter.md 目标不存在
+❌ [evidence-missing] exp-260805-d15-final: evidence memory/ios185-d15-final-state-20260805.md 目标不存在
+❌ [evidence-missing] exp-260827-187-adapt: evidence memory/ios187-adapt-status.md 目标不存在
+❌ [evidence-missing] exp-260828-borrow-sbx: evidence memory/borrow-sandbox-ext-wired.md 目标不存在
+❌ [evidence-missing] exp-260828-borrow-sbx: evidence memory/rollback-186x-production-state.md 目标不存在
+❌ [evidence-missing] exp-260901-h2031-table: evidence memory/h20-h31-table-105-verified.md 目标不存在
+❌ [evidence-missing] exp-261013-166wall: evidence memory/ios185-pe-ft-166-wall-thread-rotation.md 目标不存在
+❌ [evidence-missing] exp-261031-bplan-rw: evidence ds_rescue/test_records/20261031_032000_B计划RW全通-独立UAF驱动三级跳.md 目标不存在
+❌ [evidence-missing] exp-261108-186-cvemap: evidence memory/ios1861-full-chain-cve-offset-table.md 目标不存在
+❌ [evidence-missing] exp-261109-s4v-golden: evidence ds_rescue/test_records/20261109_211000_完整好轮金证据-S4V全恢复.md 目标不存在
+❌ [evidence-missing] exp-261109-shell-chain: evidence memory/ios185-shell-chain-map.md 目标不存在
+❌ [evidence-missing] exp-261109-two-gate: evidence memory/two-stage-gate-spawn-succ-rate.md 目标不存在
+❌ [evidence-missing] exp-261109-window-gate: evidence ds_rescue/test_records/20261109_204900_798窗口门控降级.md 目标不存在
+❌ [evidence-missing] exp-261110-185-shell: evidence main-fork/test_records/20261110_124000_185-remote-first-success.md 目标不存在
+❌ [evidence-missing] exp-261110-185-shell: evidence memory/ios185-shell-chain-map.md 目标不存在
+❌ [evidence-missing] exp-261110-asyncxhr: evidence ds_rescue/test_records/20261110_173600_850-asyncXHR投递丢失-热路径静默851.md 目标不存在
+❌ [evidence-missing] exp-261110-gcoff-early: evidence ds_rescue/test_records/20261110_232500_939监控批次-GCoff前移-软链槽惰性.md 目标不存在
+❌ [evidence-missing] exp-261110-qqtime: evidence ds_rescue/test_records/20261110_175000_qqtime26对照-addrofRW重建853-TPRO降级.md 目标不存在
+❌ [evidence-missing] exp-261110-route-matrix: evidence memory/route-matrix-ios-version-to-chain.md 目标不存在
+❌ [evidence-missing] exp-261110-sigtable: evidence ds_rescue/test_records/20261110_195600_895-901-签名函数表-VM偏移修正-GCoff复活.md 目标不存在
+❌ [evidence-missing] exp-261110-wasmdiff: evidence ds_rescue/test_records/20261110_183500_863-870-wasm差分-写污染修复-swap惰性.md 目标不存在
+❌ [evidence-missing] exp-261111-authgot-webcore: evidence ds_rescue/test_records/20261111_012700_940-950-WebCore_auth_got空区_softlink多样签名_IA0池路线.md 目标不存在
+❌ [evidence-missing] exp-261111-chain-surgery: evidence ds_rescue/test_records/20261111_121900_链结构手术-L2r静默S4P复活-961误禁回滚.md 目标不存在
+❌ [evidence-missing] exp-261111-degrade-ab: evidence ds_rescue/test_records/20261111_150500_退化定位AB-真重启时序-990回退985.md 目标不存在
+❌ [evidence-missing] exp-261111-e1plus: evidence ds_rescue/test_records/20261111_211200_E1plus-直调setup_fcall成功-p对象阻塞.md 目标不存在
+❌ [evidence-missing] exp-261111-pn-needle: evidence ds_rescue/test_records/20261111_112200_PN-needle机制跑通-SBX0孤儿代码定案.md 目标不存在
+❌ [evidence-missing] exp-261111-preflush: evidence ds_rescue/test_records/20261111_151000_Q8-preflush反证-死读禁写打通S4P.md 目标不存在
+❌ [evidence-missing] exp-261111-q1-postpark: evidence ds_rescue/test_records/20261111_123700_Q1-GAD复活-真实JSC代码字节-K扫描禁用.md 目标不存在
+❌ [evidence-missing] exp-261111-q1-postpark: evidence ds_rescue/test_records/20261111_155300_Q1-GCPRIM-FVS首越-churn区打通.md 目标不存在
+❌ [evidence-missing] exp-261111-q1-postpark: evidence ds_rescue/test_records/20261111_160600_ALREADY-WIN短路打通-P1g去await.md 目标不存在
+❌ [evidence-missing] exp-261111-q1-postpark: evidence ds_rescue/test_records/20261111_202600_Q1-蛙跳链贯通-ASM-SKIP首出.md 目标不存在
+❌ [evidence-missing] exp-261111-s5-guard0: evidence ds_rescue/test_records/20261111_152200_GL9探针关闭-S5全通-GUARD0-CXAOK.md 目标不存在
+❌ [evidence-missing] exp-261111-webgl-objgraph: evidence ds_rescue/test_records/20261111_132000_Q4-WebGL对象图打通-impl定位.md 目标不存在
+❌ [evidence-missing] exp-261111-webgl-objgraph: evidence ds_rescue/test_records/20261111_134500_Q4-5-WebKit源码布局-RemoteGraphicsContextGLProxy.md 目标不存在
+❌ [evidence-missing] exp-261112-heapshaping: evidence ds_rescue/test_records/20261112_1153_RDB堆塑形改走客户端-40画布批量CreateImageBuffer实证.md 目标不存在
+❌ [evidence-missing] exp-261112-heapshaping: evidence ds_rescue/test_records/20261112_1159_混合塑形+GL-OOB组合-40小画布+2大ImageBuffer注入.md 目标不存在
+❌ [evidence-missing] exp-261112-heapshaping: evidence ds_rescue/test_records/20261112_1214_中等塑形+OOB后PutPixelBuffer存活.md 目标不存在
+❌ [evidence-missing] exp-261112-ibwall: evidence ds_rescue/test_records/20261112_1208_大ImageBuffer分配墙-第二张134MB阻塞服务端.md 目标不存在
+❌ [evidence-missing] exp-261112-oob-readback: evidence ds_rescue/test_records/20261112_1220_OOB腐蚀观测-画布回读管线全通但marker未命中.md 目标不存在
+❌ [evidence-missing] exp-261112-oob-readback: evidence ds_rescue/test_records/20261112_1223_OOB全长VBO扫描零命中-转PutPixelBuffer失配探针.md 目标不存在
+❌ [evidence-missing] exp-261112-oob-readback: evidence ds_rescue/test_records/20261112_1225_PutPixelBuffer参数失配-服务端静默容忍.md 目标不存在
+❌ [evidence-missing] exp-261112-sbx0-ipc: evidence ds_rescue/test_records/20261112_0010_sbx0页面枚举-读窗解锁-写桩.md 目标不存在
+❌ [evidence-missing] exp-261112-sbx0-ipc: evidence ds_rescue/test_records/20261112_0030_sbx0主IIFE至真实IPC层-fcall桩为唯一缺口.md 目标不存在
+❌ [evidence-missing] exp-261112-syncipc: evidence ds_rescue/test_records/20261112_0314_同步IPC注入控制组成立-GetBufferSubData尺寸校验.md 目标不存在
+❌ [evidence-missing] exp-261114-jop-j0j1d: evidence ds_rescue/test_records/20261114_0206_★★JOP块首次同步执行-派发战争与波动.md 目标不存在
+❌ [evidence-missing] exp-261114-jop-j0j1d: evidence ds_rescue/test_records/20261114_0214_★★JOP到J1d-本进程CMPhoto真值-gsec链内写r0.md 目标不存在
+❌ [evidence-missing] exp-261114-ndl3: evidence ds_rescue/test_records/20261114_0415_cr0402-0408_NDL3端口锁定与全栈扫描.md 目标不存在
+❌ [evidence-missing] exp-261114-park-jop: evidence ds_rescue/test_records/20261114_0315_★★park与JOP共存-iframe触发定案-needle扫描v2.md 目标不存在
+❌ [evidence-missing] exp-261114-protectedstack: evidence ds_rescue/test_records/20261114_0619_cr0619-0630_ProtectedStack突破_假死与真死.md 目标不存在
+❌ [evidence-missing] exp-261114-pthreadb: evidence ds_rescue/test_records/20261114_0430_cr0426_pthread栈界校准+0xE0_读链漂移量化.md 目标不存在
+❌ [evidence-missing] exp-261114-readchain-killer: evidence ds_rescue/test_records/20261114_0440_cr0434-0438_cs2直读窗已死-rdJ仍活.md 目标不存在
+❌ [evidence-missing] exp-261114-readchain-killer: evidence ds_rescue/test_records/20261114_0450_cr0444-0447_rdJ极稳-cs2直读疑真凶.md 目标不存在
+❌ [evidence-missing] exp-261114-s31-caponly: evidence ds_rescue/test_records/20261114_1957_S31帧抓取轮-门控误判-改独立通道.md 目标不存在
+❌ [evidence-missing] exp-261114-s31-caponly: evidence ds_rescue/test_records/20261114_2010_S31c-开关链路全通-原语名为最后一层.md 目标不存在
+❌ [evidence-missing] exp-261114-s31-caponly: evidence ds_rescue/test_records/20261114_2024_S31d-原语存在但 worker事件循环被占死.md 目标不存在
+❌ [evidence-missing] exp-261114-s31-caponly: evidence ds_rescue/test_records/20261114_2036_S31e-原语确认可用-解析链第一步为0.md 目标不存在
+❌ [evidence-missing] exp-261114-s31-caponly: evidence ds_rescue/test_records/20261115_1126_S31e-dup-误开轮-cell全0-slide被动检.md 目标不存在
+❌ [evidence-missing] exp-261120-exfil-scope: evidence /home/guava/.claude/projects/-home-guava-Projects-c3-DarKSward-main-independent/memory/primary-goal-classkey.md 目标不存在
+❌ [evidence-missing] exp-261205-e1-line: evidence /home/guava/.claude/plans/cheeky-munching-conway.md 目标不存在
+❌ [evidence-missing] exp-261208-baseline: evidence /home/guava/.claude/plans/cheeky-munching-conway.md 目标不存在
+❌ [evidence-missing] exp-261210-c1c2: evidence new_muse13:doc/ios26_research/parse-surface-census-20261210.md:17 目标不存在
+❌ [evidence-missing] f-18x-166wall: evidence memory/ios185-pe-ft-166-wall-thread-rotation.md 目标不存在
+❌ [evidence-missing] f-18x-185-shell-success: evidence main-fork/test_records/20261110_124000_185-remote-first-success.md 目标不存在
+❌ [evidence-missing] f-18x-185-shell-success: evidence memory/ios185-shell-chain-map.md 目标不存在
+❌ [evidence-missing] f-18x-cfstr-linear: evidence memory/h20-h31-table-105-verified.md 目标不存在
+❌ [evidence-missing] f-18x-chain-map: evidence memory/ios1861-full-chain-cve-offset-table.md 目标不存在
+❌ [evidence-missing] f-18x-d15-gap: evidence memory/ios185-d15-final-state-20260805.md 目标不存在
+❌ [evidence-missing] f-18x-fcall-retab: evidence memory/ios185-fcall-retab-lr-rootcause.md 目标不存在
+❌ [evidence-missing] f-18x-fcall-retab: evidence memory/ios185-pe-ft-166-wall-thread-rotation.md 目标不存在
+❌ [evidence-missing] f-18x-jop-loop: evidence memory/ios185-direction-a-jop-gadgets-verified.md 目标不存在
+❌ [evidence-missing] f-18x-jop-loop: evidence memory/ios185-mpd-jop-gadget-disasm.md 目标不存在
+❌ [evidence-missing] f-18x-route-matrix: evidence memory/route-matrix-ios-version-to-chain.md 目标不存在
+❌ [evidence-missing] f-18x-shell-shared: evidence memory/ios185-shell-chain-map.md 目标不存在
+❌ [evidence-missing] f-18x-tcall: evidence memory/yxnhsrs-tcall-chain-mechanism.md 目标不存在
+❌ [evidence-missing] f-18x-two-gate: evidence memory/two-stage-gate-spawn-succ-rate.md 目标不存在
+❌ [evidence-missing] f-20700-shape: evidence memory/ios26-20700-stage0-verdict-signed-pal-call.md 目标不存在
+❌ [evidence-missing] f-8gb-fix: evidence memory/ios26-e2-arbitrary-8b-rw.md 目标不存在
+❌ [evidence-missing] f-8gb-fix: evidence memory/muse13-runtime-ptr-8gb-bound-trap.md 目标不存在
+❌ [evidence-missing] f-arb-content-write: evidence memory/ios26-arbitrary-content-write-gadget.md 目标不存在
+❌ [evidence-missing] f-asyncxhr-loss: evidence ds_rescue/test_records/20261110_173600_850-asyncXHR投递丢失-热路径静默851.md 目标不存在
+❌ [evidence-missing] f-bad-window: evidence memory/ios26-slide-changes-every-round.md 目标不存在
+❌ [evidence-missing] f-bad-window: evidence memory/muse13-window-rate-not-algorithm.md 目标不存在
+❌ [evidence-missing] f-blr-noauth: evidence ds_rescue/test_records/20261110_194300_893-894-qqtime26offset修正-签名指针交换S4d执行流可控.md 目标不存在
+❌ [evidence-missing] f-bplan-rw: evidence ds_rescue/test_records/20261031_032000_B计划RW全通-独立UAF驱动三级跳.md 目标不存在
+❌ [evidence-missing] f-carrier-baseline: evidence /home/guava/.claude/plans/cheeky-munching-conway.md 目标不存在
+❌ [evidence-missing] f-configd-sync: evidence memory/keychain-copier-never-executed-configd.md 目标不存在
+❌ [evidence-missing] f-cs2-read-dead: evidence ds_rescue/test_records/20261114_0440_cr0434-0438_cs2直读窗已死-rdJ仍活.md 目标不存在
+❌ [evidence-missing] f-cs2-read-dead: evidence ds_rescue/test_records/20261114_0450_cr0444-0447_rdJ极稳-cs2直读疑真凶.md 目标不存在
+❌ [evidence-missing] f-cve-window: evidence doc/ios26_research/index.md:6-17 目标不存在
+❌ [evidence-missing] f-cve43445-aat-rootcause: evidence new_muse13:doc/ios26_research/f0-1-coretext-bindiff-20261210.md:7 目标不存在
+❌ [evidence-missing] f-e1c3-closed: evidence /home/guava/.claude/plans/cheeky-munching-conway.md 目标不存在
+❌ [evidence-missing] f-e3-dispatch: evidence memory/ios26-e3-dispatch-capture-gadgets.md 目标不存在
+❌ [evidence-missing] f-element-write: evidence memory/ios26-element-write-vs-named-write.md 目标不存在
+❌ [evidence-missing] f-exfil-boundary: evidence memory/darksword-original-no-classkey.md 目标不存在
+❌ [evidence-missing] f-exfil-boundary: evidence memory/primary-goal-classkey.md 目标不存在
+❌ [evidence-missing] f-frame-format: evidence ds_rescue/analysis/26_msg_frame_format_verification.md 目标不存在
+❌ [evidence-missing] f-frame-format: evidence ds_rescue/test_records/20261115_1143_S64-MIN-rdJ预算耗尽-抓帧战役关闭.md 目标不存在
+❌ [evidence-missing] f-gapi-pac: evidence memory/ios26-muse13-gapis-pac-mask.md 目标不存在
+❌ [evidence-missing] f-gcoff-lever: evidence /home/guava/.claude/plans/cheeky-munching-conway.md 目标不存在
+❌ [evidence-missing] f-gcoff-real: evidence ds_rescue/test_records/20261110_214700_933-934-GCoff真达成-heap加法修正.md 目标不存在
+❌ [evidence-missing] f-gcoff3-claim: evidence ds_rescue/test_records/20261110_022600_GCOFF3-GC关闭成功.md 目标不存在
+❌ [evidence-missing] f-gpu-size-check: evidence ds_rescue/test_records/20261112_0314_同步IPC注入控制组成立-GetBufferSubData尺寸校验.md 目标不存在
+❌ [evidence-missing] f-hostfunc-tag: evidence ds_rescue/test_records/20261111_031000_954-969-IA0终判_JSC-blrab-4911_cxa修正_PH5植类.md 目标不存在
+❌ [evidence-missing] f-imgio-stranchor-falseneg: evidence new_muse13:doc/ios26_research/parse-surface-census-20261210.md:16 目标不存在
+❌ [evidence-missing] f-imtoken-solved: evidence memory/imtoken-mnemonic-solved.md 目标不存在
+❌ [evidence-missing] f-integer-write: evidence memory/ios26-integer-write-primitive-live.md 目标不存在
+❌ [evidence-missing] f-ipint-frame: evidence memory/ipint-entry-argumint-program.md 目标不存在
+❌ [evidence-missing] f-ipint-frame: evidence memory/ipint-frame-on-native-stack.md 目标不存在
+❌ [evidence-missing] f-jitbox-ban: evidence ds_rescue/test_records/20261110_200700_905-P0a参数传递成功-894解读修正-jitbox禁BLR.md 目标不存在
+❌ [evidence-missing] f-kernel-gap: evidence ds_rescue/analysis/ios260_current_line.md:19-20 目标不存在
+❌ [evidence-missing] f-kernel-gap: evidence ds_rescue/analysis/ios260_current_line.md:870-879 目标不存在
+❌ [evidence-missing] f-keybag-complete-required: evidence memory/keybag-upload-was-incomplete.md 目标不存在
+❌ [evidence-missing] f-keychain-classkey-needed: evidence memory/bitpie-keychain-sfauthenticatedciphertext-format.md 目标不存在
+❌ [evidence-missing] f-keychain-classkey-needed: evidence memory/bitpie-offline-crack-requirements.md 目标不存在
+❌ [evidence-missing] f-native-crash: evidence memory/ios26-native-crash-not-catchable.md 目标不存在
+❌ [evidence-missing] f-no-plain-blr: evidence memory/ios26-no-plain-blr-pac-only-calls.md 目标不存在
+❌ [evidence-missing] f-park-cause: evidence ds_rescue/test_records/20261114_0709_cr0709-0711_AB三连_park假设证伪.md 目标不存在
+❌ [evidence-missing] f-park-s5: evidence ds_rescue/test_records/20261111_093600_S5-PARK成立-类轮换PASS对照.md 目标不存在
+❌ [evidence-missing] f-print-channel: evidence ds_rescue/test_records/20261113_154000_★GL对象图探针战役-fetch崩源-print预算.md 目标不存在
+❌ [evidence-missing] f-print-channel: evidence memory/ios26-rdb-3ja-campaign-state.md 目标不存在
+❌ [evidence-missing] f-protectedstack-struct: evidence ds_rescue/test_records/20261114_0619_cr0619-0630_ProtectedStack突破_假死与真死.md 目标不存在
+❌ [evidence-missing] f-pthread-stack-offsets: evidence ds_rescue/test_records/20261114_0430_cr0426_pthread栈界校准+0xE0_读链漂移量化.md 目标不存在
+❌ [evidence-missing] f-rdb-inject: evidence ds_rescue/test_records/20261112_1128_★★★RDB注入成立-worker渲染后端流任意消息进GPU.md 目标不存在
+❌ [evidence-missing] f-rdb-inject: evidence memory/ios26-rdb-ring-real-frames-26.md 目标不存在
+❌ [evidence-missing] f-rdj-budget: evidence ds_rescue/test_records/20261115_1143_S64-MIN-rdJ预算耗尽-抓帧战役关闭.md 目标不存在
+❌ [evidence-missing] f-rdj-budget: evidence memory/ios26-readchain-budget-relink-alternating.md 目标不存在
+❌ [evidence-missing] f-round-crash: evidence memory/ios26-round-stop-webcontent-crash.md 目标不存在
+❌ [evidence-missing] f-samekey-auth: evidence ds_rescue/test_records/20261110_194300_893-894-qqtime26offset修正-签名指针交换S4d执行流可控.md 目标不存在
+❌ [evidence-missing] f-sandbox-not-enough: evidence memory/sandbox-bypass-via-applySandboxEscape.md 目标不存在
+❌ [evidence-missing] f-sbx0-deps: evidence ds_rescue/test_records/20261113_120000_★PureApi三线全灭-989死代码-瓶颈fcall.md 目标不存在
+❌ [evidence-missing] f-securityd-entitlement: evidence memory/securityd-inject-breaks-file-downloader.md 目标不存在
+❌ [evidence-missing] f-securityd-entitlement: evidence memory/securityd-sync-not-deadlock.md 目标不存在
+❌ [evidence-missing] f-securityd-invoker-dead: evidence memory/securityd-invoker-broken.md 目标不存在
+❌ [evidence-missing] f-server-crash: evidence ds_rescue/test_records/20261110_144400_服务器崩溃70分钟-误判环境差.md 目标不存在
+❌ [evidence-missing] f-sfauthtext-format: evidence memory/bitpie-keychain-sfauthenticatedciphertext-format.md 目标不存在
+❌ [evidence-missing] f-slide-parsefloat: evidence memory/ios26-slide-zero-wild-read-formula.md 目标不存在
+❌ [evidence-missing] f-slide-parsefloat: evidence memory/ios26-zero-wildread-slide-leak.md 目标不存在
+❌ [evidence-missing] f-slide-rerandom: evidence memory/ios26-dsc-slide-rerandomized-rootcause.md 目标不存在
+❌ [evidence-missing] f-smr-borrow-panic: evidence memory/a2-write-panic-borrow-amfi-label-fails.md 目标不存在
+❌ [evidence-missing] f-softlink-inert: evidence ds_rescue/test_records/20261110_232500_939监控批次-GCoff前移-软链槽惰性.md 目标不存在
+❌ [evidence-missing] f-ua-freeze: evidence ds_rescue/analysis/ios260_current_line.md:105-116 目标不存在
+❌ [evidence-missing] f-ua-freeze: evidence memory/ios26-ua-freezing-misroutes-victims.md 目标不存在
+❌ [evidence-missing] f-wasm-compile-control: evidence memory/ios26-wasm-bytecode-compile-control.md 目标不存在
+❌ [evidence-missing] f-wasm-compile-control: evidence memory/ipint-metadata-drives-structure-body-operands.md 目标不存在
+⚠ [evidence-not-tracked] exp-260918-gen309: evidence /home/guava/ds_rescue/test_records/20260918_232530_gen309-crashprobe.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-260918-plant: evidence /home/guava/ds_rescue/test_records/20260918_225100_gen305-plant-first.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-260918-plant: evidence /home/guava/ds_rescue/test_records/20260918_231500_gen307-ibdump.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-260918-plant: evidence /home/guava/ds_rescue/test_records/20260918_231800_gen308-sweep.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-260920-dsc-consume: evidence /home/guava/ds_rescue/test_records/20260920_033000_stage2-dsc-consumption-proven.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-260921-fakewin: evidence /home/guava/ds_rescue/test_records/20260921_2115_R275-R291_写原语假胜与修正.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-260921-poison-store: evidence /home/guava/ds_rescue/test_records/20260921_0700_夜战R213-R254_毒写最后一跳.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-260922-poison-value: evidence /home/guava/ds_rescue/test_records/20260922_142500_stage2-poison-restored-value-semantics.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-260923-stage23d: evidence /home/guava/ds_rescue/test_records/20260923_1800_stage23d-read-scan-closure.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-260923-stage24: evidence /home/guava/ds_rescue/test_records/20260923_1822_stage24-consumption-first-evidence.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-260924-p1-scan: evidence /home/guava/ds_rescue/test_records/20260924_1755_stage2-p1-scan-death-bisect.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-260925-d1-mainstack: evidence /home/guava/ds_rescue/test_records/20260925_1505_stage2-d1-mainstack-day1.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-260925-p1-carrier: evidence /home/guava/ds_rescue/test_records/20260925_0215_stage2-p1-carrier-death-and-j4-pivot.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-260926-forge327: evidence /home/guava/ds_rescue/test_records/20260926_0815_forge327-336-anchor-deathzone-rootcause.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-260926-forge337: evidence /home/guava/ds_rescue/test_records/20260926_0850_forge337-346-dsc-read-chain.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-260926-forge337: evidence /home/guava/ds_rescue/test_records/20260926_0855_forge347-348-tl-read-unify.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-260928-ip: evidence /home/guava/ds_rescue/test_records/20260928_2003_ip-stage1-3a-closed.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-260928-juc: evidence /home/guava/ds_rescue/test_records/20260928_1920_juc-write-channel-ok.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261109-atexit-useless: evidence /home/guava/ds_rescue/test_records/20261109_230900_815b跨线程dlopen确认-atexit锁无效定案.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261109-p1: evidence /home/guava/ds_rescue/test_records/20261109_223700_807-809-P1全绿-slide铁证-print预算.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261109-r1: evidence /home/guava/ds_rescue/test_records/20261109_193810_R1侦察全链+slide打通.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261109-s4n: evidence /home/guava/ds_rescue/test_records/20261109_140630_S4N攻城与slide双源.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261110-894: evidence /home/guava/ds_rescue/test_records/20261110_194300_893-894-qqtime26offset修正-签名指针交换S4d执行流可控.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261110-905: evidence /home/guava/ds_rescue/test_records/20261110_200700_905-P0a参数传递成功-894解读修正-jitbox禁BLR.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261110-gcoff-real: evidence /home/guava/ds_rescue/test_records/20261110_214700_933-934-GCoff真达成-heap加法修正.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261110-gcoff3: evidence /home/guava/ds_rescue/test_records/20261110_022600_GCOFF3-GC关闭成功.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261110-got: evidence /home/guava/ds_rescue/test_records/20261110_203000_911-918-JSC-got定位-GOT目标为stub岛.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261110-got: evidence /home/guava/ds_rescue/test_records/20261110_210400_921-929-AUTH_CONST扫-auth_got定位-modifier结构洞察.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261110-server-crash: evidence /home/guava/ds_rescue/test_records/20261110_144400_服务器崩溃70分钟-误判环境差.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261111-jitpage: evidence /home/guava/ds_rescue/test_records/20261111_111700_JIT代码页定位成功-RX不可写-qqtime偏移修正.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261111-park-s5: evidence /home/guava/ds_rescue/test_records/20261111_093600_S5-PARK成立-类轮换PASS对照.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261111-rs-ro: evidence /home/guava/ds_rescue/test_records/20261111_105500_941-TPRO终审-RS只读DSC静态页-多标签页干扰.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261111-sbx0-first: evidence /home/guava/ds_rescue/test_records/20261111_2247_sbx0首次执行-23A341名表验证-PAC全局槽.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261111-sbx0-first: evidence /home/guava/ds_rescue/test_records/20261111_2335_sbx0执行至单例-活slide与安全读.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261112-14174-trigger: evidence /home/guava/ds_rescue/test_records/20261112_0320_★CVE-2025-14174复现成功-ANGLE-staging-OOB触发.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261112-frame: evidence /home/guava/ds_rescue/test_records/20261112_1615_★FillRect-SetCTM真实帧线格式-18.6GPU原语移植前置.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261112-gpu-inject: evidence /home/guava/ds_rescue/test_records/20261112_0232_★★GPU-IPC注入成功-任意消息进GPU进程.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261112-rdb-five: evidence /home/guava/ds_rescue/test_records/20261112_1624_★★★RDB五帧注入全通-SetCTM-FillRect边界成立.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261112-rdb-hang: evidence /home/guava/ds_rescue/test_records/20261113_051000_sh231a字节only画布活-大转折.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261112-rdb-hang: evidence /home/guava/ds_rescue/test_records/20261113_063000_sh247a零flush仍杀-sbx0死.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261112-rdb-inject: evidence /home/guava/ds_rescue/test_records/20261112_1128_★★★RDB注入成立-worker渲染后端流任意消息进GPU.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261112-rdb-inject: evidence /home/guava/ds_rescue/test_records/20261112_1145_RDB武器化第二步-PutPixelBuffer注入-可控像素写入自建ImageBuffer.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261112-rdb-open: evidence /home/guava/ds_rescue/test_records/20261112_0356_★★★RDB通道打通-worker渲染后端流定位.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261113-gl-probe: evidence /home/guava/ds_rescue/test_records/20261113_154000_★GL对象图探针战役-fetch崩源-print预算.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261113-jop-crash: evidence /home/guava/ds_rescue/test_records/20261113_2314_sh343-344_JOP到J1c与data崩点锁定.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261113-jop: evidence /home/guava/ds_rescue/test_records/20261113_2040_★★★真JOP-fcall发现-RLK5稳定.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261113-pureapi: evidence /home/guava/ds_rescue/test_records/20261113_115000_sh252253_14174源码裁决.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261113-pureapi: evidence /home/guava/ds_rescue/test_records/20261113_120000_★PureApi三线全灭-989死代码-瓶颈fcall.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261113-relinkj: evidence /home/guava/ds_rescue/test_records/20261113_1905_★★★post-park读链复活-relinkJ成立.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261114-14174-poc: evidence /home/guava/ds_rescue/test_records/20261114_1142_sh266bc_14174PoC参数实测失败.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261114-env-degrade: evidence /home/guava/ds_rescue/test_records/20261114_0012_★★J0后全灭-环境退化判定与硬重启建议.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261114-frame-fix: evidence /home/guava/ds_rescue/test_records/20261114_1855_★DrawGlyphs-FillRect-26线格式修正+帧封装错位地雷.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261114-jop16: evidence /home/guava/ds_rescue/test_records/20261114_0248_★★★★JOP全块执行16次slow_fcall往返-gadget全签名.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261114-park-ab: evidence /home/guava/ds_rescue/test_records/20261114_0709_cr0709-0711_AB三连_park假设证伪.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261114-s4d-main: evidence /home/guava/ds_rescue/test_records/20261114_0824_cr0824_s4d同key签换主链跑通.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261114-skip-stage2: evidence /home/guava/ds_rescue/test_records/20261113_120000_★PureApi三线全灭-989死代码-瓶颈fcall.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261115-s64: evidence /home/guava/ds_rescue/test_records/20261115_1143_S64-MIN-rdJ预算耗尽-抓帧战役关闭.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261119-wasm-miscompile: evidence new_muse13:test_records/20261119_113500_26.0-v8阶段1-wasm-EH与控制流7构造全绿.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261119-wasm-miscompile: evidence new_muse13:test_records/20261120_230130_wasm-v8-s1.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261120-gpu-mem: evidence new_muse13:test_records/20261120_004500_26.0-GPU进程256MB级分配累积实证.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261120-gpu-mem: evidence new_muse13:test_records/20261120_005200_26.0-GPU进程内存耗尽可被网页杀死.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261121-wasm-k4: evidence new_muse13:test_records/20261121_000510_wasm-v8-1e.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261121-wasm-k4: evidence new_muse13:test_records/20261121_002233_wasm-v8-1f.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261121-wasm-k4: evidence new_muse13:test_records/20261121_003100_wasm-v8-1g.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261122-v10-inject: evidence new_muse13:test_records/20261122_123300_v10-B1-frame-diff.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261122-v10-inject: evidence new_muse13:test_records/20261122_125500_v10-gipcda-drawarrays.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261122-v10-inject: evidence new_muse13:test_records/20261122_125732_v10-multidraw-0x4f5.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261122-v10-inject: evidence new_muse13:test_records/20261122_130429_v10-multidraw-layout.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261122-v10-inject: evidence new_muse13:test_records/20261122_133320_v10-gipcmd-hang.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261122-v10-inject: evidence new_muse13:test_records/20261122_140053_v10-verbatim-frame-hangs.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261122-wasm-k5: evidence new_muse13:test_records/20261122_141557_v9-k5-single-shot.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261122-wasm-k5: evidence new_muse13:test_records/20261122_143237_v9-k5-three-bad-windows.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261122-wasm-k5: evidence new_muse13:test_records/20261122_144413_v9-k4-vs-k5.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261122-wasm-k5: evidence new_muse13:test_records/20261122_145414_v9-k4k5-alternating.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261122-wasm-k5: evidence new_muse13:test_records/20261123_1710_patch验证单发.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261126-alive-mechanism: evidence new_muse13:test_records/20261126_163052_v14-1164-first-match验收.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261126-alive-mechanism: evidence new_muse13:test_records/20261126_211000_机制判读-进程存活定HIT率.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261126-alive-mechanism: evidence new_muse13:test_records/20261126_212200_v15-1165晨班机制启动验收.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261127-4b2-dispatch: evidence new_muse13:test_records/20261127_0817_4b2a参数控制-WZERO清零arg0槽.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261127-4b2-dispatch: evidence new_muse13:test_records/20261127_0818_4b2b两级真派发-fcall能力完成.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261127-b2-gpuconn: evidence new_muse13:test_records/20261127_1131_K1-B2-GPU-connection只读dump-三跳全对.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261127-b2-gpuconn: evidence new_muse13:test_records/20261127_1145_B1早置RDB全通+B2偏移定案.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261127-b2-gpuconn: evidence new_muse13:test_records/20261127_1417_B3VTR3-GPU连接全字段定案.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261127-k1-spray: evidence new_muse13:test_records/20261127_1049_K1-A2-spray02首测-无崩溃无载荷.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261127-k1-spray: evidence new_muse13:test_records/20261127_1144_B2RDBE五发窗口彩票-1命中4坏窗.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261127-s4-chain: evidence new_muse13:test_records/20261127_0725_S1达成-HIT-b214-1188存退通路.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261127-s4-chain: evidence new_muse13:test_records/20261127_0749_S2S3达成-S4W2-rb-ok1-close.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261127-s4-chain: evidence new_muse13:test_records/20261127_0813_S4达成-S4Z-L-m0-WZERO执行.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261128-drawglyphs: evidence new_muse13:test_records/20261128_0112_DrawGlyphs帧原样replay-PASS.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261128-drawglyphs: evidence new_muse13:test_records/20261128_0136_长DrawGlyphs帧捕获-0x500-glyph-id阵列显形.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261128-drawglyphs: evidence new_muse13:test_records/20261128_0200_3字符几何对照-每字符+12B-glyphID显形.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261129-s4z-batch: evidence new_muse13:test_records/20261128_0312_r1-HIT-d0-6615ms.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261129-s4z-batch: evidence new_muse13:test_records/20261129_0007_批8-r7-r12四连S4Zd0.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261129-s4z-batch: evidence new_muse13:test_records/20261129_0139_stale自愈-r77恢复scan1.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261130-pv-oob: evidence new_muse13:test_records/20261130_2231_PV1-provoking-vertex-OOB-实测成立.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261130-pv-oob: evidence new_muse13:test_records/20261130_2253_PV4-精确字节通道成立-越界读零填充.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261130-pv-oob: evidence new_muse13:test_records/20261130_2311_PV8PV9-stale-mip-view-OOB写-26.0实测签名.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261130-pv-oob: evidence new_muse13:test_records/20261130_2340_PV13-PV15-clamp线-控制组-STOP.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261130-pv-oob: evidence new_muse13:test_records/20261130_2345_PV16-写原语同进程差分-STOP.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261130-pv-oob: evidence new_muse13:test_records/20261130_2356_PV17PV18-大uint索引远读原语.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261201-b-gate: evidence new_muse13:test_records/20261201_1322_B发-wasm三门关-链越过K2HI-ST段-g-hold死点.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261201-fbp: evidence new_muse13:test_records/20261201_2111_FBPdone首现-元素写修复生效-链越过FBP到B3S.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261201-fbp: evidence new_muse13:test_records/20261201_2338_FBP轮总表-跨栈-截止2311.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261201-pv-farband: evidence new_muse13:test_records/20261201_0004_PV19PV20-远带全零-自有分配不可见.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261201-pv-farband: evidence new_muse13:test_records/20261201_0022_PV21-23-CVE86950-Safari不可达.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261201-s5-ladder: evidence new_muse13:test_records/20261201_1305_S5阶梯首样本-S5W到200-d100首现-死亡(200,1000).md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261201-s5-ladder: evidence new_muse13:test_records/20261201_1315_S5成立-梯子到8000-页面d400-快轮r21.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261201-s5-ladder: evidence new_muse13:test_records/20261201_1548_S5存活由DONE类决定-3.7s全存活-5.66s全死.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261201-s5-ladder: evidence new_muse13:test_records/20261203_1028_S5成立第一窗-ladder8000+页d9000.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261201-s5-ladder: evidence new_muse13:test_records/20261203_1045_M-S5达成-WC全判据.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261202-1231-park: evidence new_muse13:test_records/20261202_1028_1231首门全通-一杆到park-selfclose首样本.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261202-1231-park: evidence new_muse13:test_records/20261202_1420_r142全门+park第二例-线程表首条真实范围.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261202-1231-park: evidence new_muse13:test_records/20261202_161133_r15_1235首个全门park轮-死点在ph_phlret后.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261202-1231-park: evidence new_muse13:test_records/20261202_161452_r17_1235第二全门park轮-ASC路径开跑+w1槽写落地.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261202-asc-postskip: evidence new_muse13:test_records/20261202_2028_1237静默轮ips取证-GC线程崩B1签名.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261202-asc-postskip: evidence new_muse13:test_records/20261202_2108_1237首个post-SKIP-ASC完整成功-dt114-BL-OK-PAGE-HB活.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261202-asc-postskip: evidence new_muse13:test_records/20261202_2138_1237钳界后ASC全扫描链成功-RLSCANck9bad0-PSb-tok2OK-页面存活.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261203-api-dlopen: evidence new_muse13:test_records/20261203_0150_API触发线首park-pre-payment无post.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261203-api-dlopen: evidence new_muse13:test_records/20261203_0505_park窗hold102实证-主线程midi后悬挂-扫描被重置吞.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261203-capstack: evidence new_muse13:test_records/20261203_1457_H0成立-3参IA0尾调用-2连窗-M-H0.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261203-capstack: evidence new_muse13:test_records/20261203_1534_H1b成立-storePointerAt-任意地址8字节写.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261203-capstack: evidence new_muse13:test_records/20261203_1554_H2成立-TND槽写出缓冲-同窗RB验证-RB8生效.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261203-capstack: evidence new_muse13:test_records/20261203_1806_O2成立-原生2op兜底-同窗双派发.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261203-capstack: evidence new_muse13:test_records/20261203_1858_D1首窗-N=2-4b4b-m6sab.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261203-capstack: evidence new_muse13:test_records/20261203_1920_D2关闭-close唯一触发-d2=2隔离.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261203-capstack: evidence new_muse13:test_records/20261203_2040_D3直读实证-Conn+38写落地_v38=marker.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261203-capstack: evidence new_muse13:test_records/20261203_2048_M1-K2首窗-双触发-R先于W.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261203-capstack: evidence new_muse13:test_records/20261203_2050_M1-K2窗2-写回读成功-r1=marker.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261203-capstack: evidence new_muse13:test_records/20261203_2124_②收口-fcall能力栈定案.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261203-imagebuffer-carrier: evidence new_muse13:test_records/20261203_0050_1238载体AB-bms4两连FAIL-close返回无park-LNSP全空.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261203-imagebuffer-carrier: evidence new_muse13:test_records/20261203_0116_ImageBuffer0x20线停线-三发FAIL-转API-dlopen.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261203-k3r-read: evidence new_muse13:test_records/20261203_1224_GPU结构化读出原语成立-K3R2.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261203-k3r-read: evidence new_muse13:test_records/20261203_1310_K3R3首窗全通-misaligned偏移失效转对齐补齐.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261203-k3r-read: evidence new_muse13:test_records/20261203_1316_K3R4窗B全通-刀期区域=零带+raU拷贝-C2@0x1A00.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261203-k3r-read: evidence new_muse13:test_records/20261203_1340_K3R5窗C-拷贝2KB封顶-邻域GL暂存无指针-出口判停.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261203-lnsp: evidence new_muse13:test_records/20261203_0328_LNSP首通-v48块读器node0-ck9bad0-触发侧转ApplePay.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261203-lnsp: evidence new_muse13:test_records/20261203_0450_顶窗payment构造返回不park-扫描遥测根因sxc.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261203-s4-wx1: evidence new_muse13:test_records/20261203_0628_S4真HIT但no-safe-fake-ad-undefined.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261203-s4-wx1: evidence new_muse13:test_records/20261203_0736_S4全链到ARW后消费者-死于vec链首读.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261203-s4-wx1: evidence new_muse13:test_records/20261203_0845_S4槽写全链执行-fake构建成功-S4Z-ARMED.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261203-s4-wx1: evidence new_muse13:test_records/20261203_0916_S4Z-arm抛出被e5吞-定时器饿死根因-补两处rethrow.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261203-s4-wx1: evidence new_muse13:test_records/20261203_0932_W_X1真target两级派发-任意地址任意值写实证.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261203-t3-scan: evidence new_muse13:test_records/20261203_1440_T3离线终报-T3a真名127k-真bind仅25-IA0仅1-无符号gadget=0-T3c严格=0.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261204-busy-vs-dead: evidence new_muse13:test_records/20261204_1938_busy-vs-dead窗1-采样故障-无CPU数据.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261204-busy-vs-dead: evidence new_muse13:test_records/20261204_2123_存活归因窗4-4样本-等待型.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261204-busy-vs-dead: evidence new_muse13:test_records/20261204_2159_D2心跳窗10轮-正例校准-非武装停摆.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261205-e1-line: evidence new_muse13:test_records/20261205_1055_E1窗1-3收窗与窗4竞态.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261205-e1-line: evidence new_muse13:test_records/20261205_1113_E1第3样本执行证据与ips重分类.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261205-e1-line: evidence new_muse13:test_records/20261207_0735_E1第三格移植窗-1276c-60min.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261205-e1-line: evidence new_muse13:test_records/20261207_1202_常设窗win6-61min.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261205-e1-line: evidence new_muse13:test_records/20261207_2105_新件窗3-66轮-封账轮在窗内.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261205-n-line: evidence new_muse13:test_records/20261205_0208_N1正身臂首轮执行证据.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261205-n-line: evidence new_muse13:test_records/20261205_0240_N1窗级记录-对照3轮+正身5轮.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261205-n-line: evidence new_muse13:test_records/20261205_0311_N2a窗-E1toE5序列.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261205-n-line: evidence new_muse13:test_records/20261205_0525_N3存活战役-3PASS达标.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261205-n-line: evidence new_muse13:test_records/20261205_0725_N2b出参-fstat双样本2of2.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261205-settle: evidence new_muse13:test_records/20261205_0020_结算修复epoch与K2K3K1封卷.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261205-settle: evidence new_muse13:test_records/20261205_1205_1274campaign收窗-K1K4结算与s5obs归因.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261205-settle: evidence new_muse13:test_records/20261205_2305_S4W2-SKIP归因-命中首过vs消费器.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261205-settle: evidence new_muse13:test_records/20261205_2315_preSLLK签名普查-重尾成簇.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261206-carrier: evidence new_muse13:test_records/20261206_0150_载体窗v2收窗-离线表.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261206-carrier: evidence new_muse13:test_records/20261206_0320_观察器窗v3收窗-载体线收线.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261206-clsgate: evidence new_muse13:test_records/20261206_0559_类门资格窗-白名单3500-4500-hold核.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261206-clsgate: evidence new_muse13:test_records/20261206_0709_C臂预装窗-复现表继承.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261206-clsgate: evidence new_muse13:test_records/20261206_0812_A配置只读窗.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261206-clsgate: evidence new_muse13:test_records/20261206_0916_A-K3臂窗.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261206-clsgate: evidence new_muse13:test_records/20261206_1055_1274cur2b对照窗-重启后60min.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261206-gcoff-chain: evidence new_muse13:test_records/20261206_1659_链侧GCoff-v1窗-60min.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261206-gcoff-chain: evidence new_muse13:test_records/20261206_1726_链侧GCoff-v2窗-60min.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261206-gcoff-chain: evidence new_muse13:test_records/20261206_1756_链侧GCoff-v3窗-60min.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261206-gcoff-chain: evidence new_muse13:test_records/20261206_1848_链侧GCoff-v4窗-60min.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261206-gcoff-chain: evidence new_muse13:test_records/20261206_1900_v2延长窗-1274b-k3h-3x60min.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261206-gcoff-chain: evidence new_muse13:test_records/20261206_2309_巩固窗-新默认-gcoffarm升默认-60min.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261208-baseline: evidence new_muse13:test_records/20261207_2341_默认载体窗-75轮-未满n-S5x8.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261208-baseline: evidence new_muse13:test_records/20261208_0100_基线窗2-76轮-ARM17.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261208-baseline: evidence new_muse13:test_records/20261208_0203_基线窗3-80轮-ARM9.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261208-designc: evidence new_muse13:test_records/20261208_1739_L4c3-设计C首发-壳帧callee槽读空-写入跳过安全失败-布局修正待发.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261208-designc: evidence new_muse13:test_records/20261208_1809_L4c6-压缩扫描命中callee-frameSize0xB0坐实-写调用抛String-not-BigInt待诊.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261208-designc: evidence new_muse13:test_records/20261208_2013_L4c15-crash-oracle判决-伪callee未被消费-设计C死亡-IC路径坐实.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261208-l1-l2: evidence new_muse13:test_records/20261208_1059_wasm环境探针-wp1-GATE-OPEN.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261208-l1-l2: evidence new_muse13:test_records/20261208_1254_L1行为探针-6发PAT-NOCELL-越界槽写读往返成立-记录槽身份未证.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261208-l1-l2: evidence new_muse13:test_records/20261208_1307_L1b-HIT-槽身份坐实-消费成立.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261208-l1-l2: evidence new_muse13:test_records/20261208_1318_L2-loop形态-消费成立10of10-结束缺结束点标记.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261208-l1-l2: evidence new_muse13:test_records/20261208_1322_L2b-HIT-双消费点成立.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261208-l3: evidence new_muse13:test_records/20261208_1340_L3-HIT-栈读原语成立.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261208-l3: evidence new_muse13:test_records/20261208_1422_L3c-只读补图-HIT0-载入中断.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261208-l3: evidence new_muse13:test_records/20261208_1454_L3c2-第二窗-4of6有效-栈读地图补全-帧基cfr-0x90坐实.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261208-l4-write: evidence new_muse13:test_records/20261208_1516_L4a2-HIT-同调用回读成立-写落点cfr+0x30坐实.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261208-l4-write: evidence new_muse13:test_records/20261208_1726_L4c2-HIT-任意值写实证-MAGIC同调用回读-4of4有效.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261208-l4-write: evidence new_muse13:test_records/20261208_1943_L4c12-写调用跑通-j20交叉验证成立(low32=3)-T0未中-金丝雀安静-按裁扫sf±0x80.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261208-l4e3-e1: evidence new_muse13:test_records/20261208_2123_L4e3-E1-HIT-调用者帧callee缓存槽c0xD0-可调用替换成立.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261209-e2f: evidence new_muse13:test_records/20261209_0625_E2c非命中-global.get约20-60次后归0-set稳定-堆写2of2.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261209-e2f: evidence new_muse13:test_records/20261209_0717_E2d-HIT-槽内容写tier-up-proof-s2双jit-HIT-full.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261209-e2f: evidence new_muse13:test_records/20261209_0743_E2f非命中-16B槽步长-q+0x8误读s01=0-pre-x3.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261209-e2f: evidence new_muse13:test_records/20261209_0757_E2f-HIT-双槽自指-4000交替-rb8of8-dsc-dyld_v1-slots19of27.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261209-e2f: evidence new_muse13:test_records/20261209_1204_l4e10-HIT-双载入全判据-P11首读x38栈限实证-p70不符预期.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261209-slo: evidence new_muse13:test_records/20261209_1204_l4e10-HIT-双载入全判据-P11首读x38栈限实证-p70不符预期.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261209-slo: evidence new_muse13:test_records/20261209_1332_l4e11窗结-E2f复现HIT2-SLO失败-单槽字节误用.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261209-slo: evidence new_muse13:test_records/20261209_1355_SLO栈限oracle首测成功.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261209-slo: evidence new_muse13:test_records/20261209_1459_l4e14几何自洽窗结.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261209-slo: evidence new_muse13:test_records/20261209_1527_l4e15窗结-control崩.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261209-slo: evidence new_muse13:test_records/20261209_1554_l4e16窗结-b实证HIT.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261209-t1-probe: evidence new_muse13:test_records/20261209_2300_t1probe窗结-页面与worker六测全拒-Type1线判死.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261209-tok-census: evidence new_muse13:test_records/20261209_1825_l4e18普查窗结-TOK零读数-页面同步XHR泵卡死.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261209-tok-census: evidence new_muse13:test_records/20261209_1845_l4e18b窗结-TOK扫描不完整-16稳定token槽.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261209-tok-census: evidence new_muse13:test_records/20261209_1935_l4e18c窗结-TOK全扫完成-done-hits56-join-592表0.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261209-underalloc-v21: evidence new_muse13:test_records/20261209_1725_欠量v21窗结-40000静默.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261209-underalloc: evidence new_muse13:test_records/20261209_1640_欠量v2窗开窗.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261209-underalloc: evidence new_muse13:test_records/20261209_1647_欠量v2窗结-梯未跑完.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261210-14174-diff: evidence new_muse13:test_records/20261210_1700_14174差异表日志扫描-11-22确定性-G5零为判据bug.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261210-c1c2: evidence new_muse13:test_records/20261210_0944_C1探针窗-发1-六变体-dup拒载.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261210-f-canvas: evidence new_muse13:test_records/20261210_0218_F0-3探针v4-镜像kern-canvas负成立-双负结案.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261210-f-coretext: evidence new_muse13:test_records/20261210_0113_F0-3探针v1-AAT kern实证-标定精确-match臂缺口-inconclusive.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261210-f-coretext: evidence new_muse13:test_records/20261210_0145_F0-3探针v2-RTL面-T1不中-实测正确模型-inconclusive.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261210-f-coretext: evidence new_muse13:test_records/20261210_0200_F0-3探针v3-canvas面-RTL视觉序模型精确-无OOB位移.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261210-f-coretext: evidence new_muse13:test_records/20261210_0218_F0-3探针v4-镜像kern-canvas负成立-双负结案.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261210-fcall-3arg-chain: evidence new_muse13:test_records/20261210_1915_FCALL3参链-四门核对-调用计数表-离线.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261210-fcall-wall: evidence new_muse13:test_records/20261210_1815_FCALL候选库-S1墙清单-S2S3槽筛选-离线分析.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261210-font-leak: evidence new_muse13:test_records/20261210_1242_sbit探针发1-正对照blank-inconclusive.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261210-font-leak: evidence new_muse13:test_records/20261210_1249_sbit探针发2-多strike字号扫描-仍全blank.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261210-iv-ebdt-canvas: evidence new_muse13:test_records/20261210_1317_IV仪器验证窗-EBDT未被canvas消费-该面refute限定.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261210-iv2-bmonly: evidence new_muse13:test_records/20261210_1400_IV2窗-alive0-仪器问题-全blank.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261210-parse-census: evidence new_muse13:test_records/20261210_0944_C1探针窗-发1-六变体-dup拒载.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261210-sbit-pc: evidence new_muse13:test_records/20261210_1547_sbit正对照窗-系统字体与网页字体全outline-1bppstrike不消费.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261210-sbit-webgate: evidence new_muse13:test_records/20261210_1400_IV2窗-alive0-仪器问题-全blank.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] exp-261210-slot-screen: evidence new_muse13:test_records/20261210_1815_FCALL候选库-S1墙清单-S2S3槽筛选-离线分析.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-1231-park: evidence new_muse13:test_records/20261202_1028_1231首门全通-一杆到park-selfclose首样本.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-1231-park: evidence new_muse13:test_records/20261202_1420_r142全门+park第二例-线程表首条真实范围.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-14174-bridge: evidence /home/guava/ds_rescue/test_records/20261113_120000_★PureApi三线全灭-989死代码-瓶颈fcall.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-14174-bridge: evidence /home/guava/ds_rescue/test_records/20261114_1142_sh266bc_14174PoC参数实测失败.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-261210-pdf-host-webcontent: evidence new_muse13:test_records/20261210_1818_pdfhost搭车定案-无扩展进程且PDF渲染-回Q1重裁.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-261210-tiff-dup-reject: evidence new_muse13:test_records/20261210_0944_C1探针窗-发1-六变体-dup拒载.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-4b2-dispatch: evidence new_muse13:test_records/20261127_0817_4b2a参数控制-WZERO清零arg0槽.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-4b2-dispatch: evidence new_muse13:test_records/20261127_0818_4b2b两级真派发-fcall能力完成.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-alive-hitrate: evidence new_muse13:test_records/20261126_211000_机制判读-进程存活定HIT率.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-alive-hitrate: evidence new_muse13:test_records/20261126_212200_v15-1165晨班机制启动验收.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-asc-postskip: evidence new_muse13:test_records/20261202_2028_1237静默轮ips取证-GC线程崩B1签名.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-asc-postskip: evidence new_muse13:test_records/20261202_2108_1237首个post-SKIP-ASC完整成功-dt114-BL-OK-PAGE-HB活.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-asc-postskip: evidence new_muse13:test_records/20261202_2138_1237钳界后ASC全扫描链成功-RLSCANck9bad0-PSb-tok2OK-页面存活.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-b2-gpuconn: evidence new_muse13:test_records/20261127_1131_K1-B2-GPU-connection只读dump-三跳全对.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-b2-gpuconn: evidence new_muse13:test_records/20261127_1145_B1早置RDB全通+B2偏移定案.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-b2-gpuconn: evidence new_muse13:test_records/20261127_1417_B3VTR3-GPU连接全字段定案.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-bgate-cross: evidence new_muse13:test_records/20261201_1322_B发-wasm三门关-链越过K2HI-ST段-g-hold死点.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-busy-vs-dead: evidence new_muse13:test_records/20261204_2123_存活归因窗4-4样本-等待型.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-busy-vs-dead: evidence new_muse13:test_records/20261204_2159_D2心跳窗10轮-正例校准-非武装停摆.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-carrier-baseline: evidence new_muse13:test_records/20261207_2341_默认载体窗-75轮-未满n-S5x8.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-carrier-baseline: evidence new_muse13:test_records/20261208_0100_基线窗2-76轮-ARM17.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-carrier-baseline: evidence new_muse13:test_records/20261208_0203_基线窗3-80轮-ARM9.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-carrier-replace: evidence new_muse13:test_records/20261206_0150_载体窗v2收窗-离线表.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-carrier-replace: evidence new_muse13:test_records/20261206_0320_观察器窗v3收窗-载体线收线.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-clsgate: evidence new_muse13:test_records/20261206_0709_C臂预装窗-复现表继承.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-clsgate: evidence new_muse13:test_records/20261206_0812_A配置只读窗.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-clsgate: evidence new_muse13:test_records/20261206_1023_1276复测窗-重启后解封检验.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-clsgate: evidence new_muse13:test_records/20261206_1055_1274cur2b对照窗-重启后60min.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-designc-dead: evidence new_muse13:test_records/20261208_2013_L4c15-crash-oracle判决-伪callee未被消费-设计C死亡-IC路径坐实.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-drawglyphs-replay: evidence new_muse13:test_records/20261128_0112_DrawGlyphs帧原样replay-PASS.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-drawglyphs-replay: evidence new_muse13:test_records/20261128_0136_长DrawGlyphs帧捕获-0x500-glyph-id阵列显形.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-drawglyphs-replay: evidence new_muse13:test_records/20261128_0200_3字符几何对照-每字符+12B-glyphID显形.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-dsc-ro-j4: evidence /home/guava/ds_rescue/test_records/20260928_1920_juc-write-channel-ok.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-e1-callee-slot: evidence new_muse13:test_records/20261208_2123_L4e3-E1-HIT-调用者帧callee缓存槽c0xD0-可调用替换成立.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-e1c3-closed: evidence new_muse13:test_records/20261205_1055_E1窗1-3收窗与窗4竞态.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-e1c3-closed: evidence new_muse13:test_records/20261207_1202_常设窗win6-61min.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-e1c3-closed: evidence new_muse13:test_records/20261207_2105_新件窗3-66轮-封账轮在窗内.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-e2f-portable: evidence new_muse13:test_records/20261209_0717_E2d-HIT-槽内容写tier-up-proof-s2双jit-HIT-full.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-e2f-portable: evidence new_muse13:test_records/20261209_0743_E2f非命中-16B槽步长-q+0x8误读s01=0-pre-x3.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-e2f-portable: evidence new_muse13:test_records/20261209_0757_E2f-HIT-双槽自指-4000交替-rb8of8-dsc-dyld_v1-slots19of27.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-fakedsc-consumed: evidence /home/guava/ds_rescue/test_records/20260920_033000_stage2-dsc-consumption-proven.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-fakedsc-consumed: evidence /home/guava/ds_rescue/test_records/20260923_1822_stage24-consumption-first-evidence.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-fakewin-selfread: evidence /home/guava/ds_rescue/test_records/20260921_2115_R275-R291_写原语假胜与修正.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-fbp-cross: evidence new_muse13:test_records/20261201_2111_FBPdone首现-元素写修复生效-链越过FBP到B3S.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-fbp-cross: evidence new_muse13:test_records/20261201_2338_FBP轮总表-跨栈-截止2311.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-fcall-capstack: evidence new_muse13:test_records/20261203_1534_H1b成立-storePointerAt-任意地址8字节写.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-fcall-capstack: evidence new_muse13:test_records/20261203_2040_D3直读实证-Conn+38写落地_v38=marker.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-fcall-capstack: evidence new_muse13:test_records/20261203_2050_M1-K2窗2-写回读成功-r1=marker.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-fcall-capstack: evidence new_muse13:test_records/20261203_2124_②收口-fcall能力栈定案.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-gcoff-lever: evidence new_muse13:test_records/20261206_1900_v2延长窗-1274b-k3h-3x60min.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-gcoff-lever: evidence new_muse13:test_records/20261206_2309_巩固窗-新默认-gcoffarm升默认-60min.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-gpu-inject: evidence /home/guava/ds_rescue/test_records/20261112_0232_★★GPU-IPC注入成功-任意消息进GPU进程.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-gpu-mem: evidence new_muse13:test_records/20261120_004500_26.0-GPU进程256MB级分配累积实证.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-gpu-mem: evidence new_muse13:test_records/20261120_005200_26.0-GPU进程内存耗尽可被网页杀死.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-ib-plant: evidence /home/guava/ds_rescue/test_records/20260918_225100_gen305-plant-first.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-ib-plant: evidence /home/guava/ds_rescue/test_records/20260918_231500_gen307-ibdump.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-imagebuffer-carrier-dead: evidence new_muse13:test_records/20261203_0050_1238载体AB-bms4两连FAIL-close返回无park-LNSP全空.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-imagebuffer-carrier-dead: evidence new_muse13:test_records/20261203_0116_ImageBuffer0x20线停线-三发FAIL-转API-dlopen.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-interpose-stage1: evidence /home/guava/ds_rescue/test_records/20260928_2003_ip-stage1-3a-closed.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-jop-fcall: evidence /home/guava/ds_rescue/test_records/20261113_2040_★★★真JOP-fcall发现-RLK5稳定.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-k3r-read: evidence new_muse13:test_records/20261203_1224_GPU结构化读出原语成立-K3R2.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-k3r-read: evidence new_muse13:test_records/20261203_1310_K3R3首窗全通-misaligned偏移失效转对齐补齐.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-k3r-read: evidence new_muse13:test_records/20261203_1316_K3R4窗B全通-刀期区域=零带+raU拷贝-C2@0x1A00.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-k3r-read: evidence new_muse13:test_records/20261203_1340_K3R5窗C-拷贝2KB封顶-邻域GL暂存无指针-出口判停.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-l1-l2-oob: evidence new_muse13:test_records/20261208_1254_L1行为探针-6发PAT-NOCELL-越界槽写读往返成立-记录槽身份未证.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-l1-l2-oob: evidence new_muse13:test_records/20261208_1307_L1b-HIT-槽身份坐实-消费成立.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-l1-l2-oob: evidence new_muse13:test_records/20261208_1318_L2-loop形态-消费成立10of10-结束缺结束点标记.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-l1-l2-oob: evidence new_muse13:test_records/20261208_1322_L2b-HIT-双消费点成立.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-l3-stackread: evidence new_muse13:test_records/20261208_1340_L3-HIT-栈读原语成立.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-l3-stackread: evidence new_muse13:test_records/20261208_1454_L3c2-第二窗-4of6有效-栈读地图补全-帧基cfr-0x90坐实.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-l4-arbwrite: evidence new_muse13:test_records/20261208_1516_L4a2-HIT-同调用回读成立-写落点cfr+0x30坐实.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-l4-arbwrite: evidence new_muse13:test_records/20261208_1726_L4c2-HIT-任意值写实证-MAGIC同调用回读-4of4有效.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-l4-arbwrite: evidence new_muse13:test_records/20261208_1943_L4c12-写调用跑通-j20交叉验证成立(low32=3)-T0未中-金丝雀安静-按裁扫sf±0x80.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-lnsp: evidence new_muse13:test_records/20261203_0328_LNSP首通-v48块读器node0-ck9bad0-触发侧转ApplePay.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-n-param: evidence new_muse13:test_records/20261205_0208_N1正身臂首轮执行证据.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-n-param: evidence new_muse13:test_records/20261205_0240_N1窗级记录-对照3轮+正身5轮.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-n-param: evidence new_muse13:test_records/20261205_0311_N2a窗-E1toE5序列.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-n-param: evidence new_muse13:test_records/20261205_0525_N3存活战役-3PASS达标.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-n-param: evidence new_muse13:test_records/20261205_0725_N2b出参-fstat双样本2of2.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-p1-scan: evidence /home/guava/ds_rescue/test_records/20260924_1755_stage2-p1-scan-death-bisect.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-park-api: evidence new_muse13:test_records/20261203_0150_API触发线首park-pre-payment无post.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-park-api: evidence new_muse13:test_records/20261203_0505_park窗hold102实证-主线程midi后悬挂-扫描被重置吞.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-pv-farband: evidence new_muse13:test_records/20261201_0004_PV19PV20-远带全零-自有分配不可见.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-pv-farband: evidence new_muse13:test_records/20261201_0022_PV21-23-CVE86950-Safari不可达.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-pv-oob: evidence new_muse13:test_records/20261130_2231_PV1-provoking-vertex-OOB-实测成立.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-pv-oob: evidence new_muse13:test_records/20261130_2253_PV4-精确字节通道成立-越界读零填充.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-pv-oob: evidence new_muse13:test_records/20261130_2311_PV8PV9-stale-mip-view-OOB写-26.0实测签名.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-pv-oob: evidence new_muse13:test_records/20261130_2356_PV17PV18-大uint索引远读原语.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-relinkj: evidence /home/guava/ds_rescue/test_records/20261113_1905_★★★post-park读链复活-relinkJ成立.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-s4-chain: evidence new_muse13:test_records/20261127_0725_S1达成-HIT-b214-1188存退通路.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-s4-chain: evidence new_muse13:test_records/20261127_0749_S2S3达成-S4W2-rb-ok1-close.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-s4-chain: evidence new_muse13:test_records/20261127_0813_S4达成-S4Z-L-m0-WZERO执行.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-s4-wx1-chain: evidence new_muse13:test_records/20261203_0845_S4槽写全链执行-fake构建成功-S4Z-ARMED.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-s4-wx1-chain: evidence new_muse13:test_records/20261203_0916_S4Z-arm抛出被e5吞-定时器饿死根因-补两处rethrow.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-s4-wx1-chain: evidence new_muse13:test_records/20261203_0932_W_X1真target两级派发-任意地址任意值写实证.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-s5-survival: evidence new_muse13:test_records/20261201_1305_S5阶梯首样本-S5W到200-d100首现-死亡(200,1000).md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-s5-survival: evidence new_muse13:test_records/20261201_1315_S5成立-梯子到8000-页面d400-快轮r21.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-s5-survival: evidence new_muse13:test_records/20261201_1548_S5存活由DONE类决定-3.7s全存活-5.66s全死.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-s5-survival: evidence new_muse13:test_records/20261203_1045_M-S5达成-WC全判据.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-slo-stacklimit: evidence new_muse13:test_records/20261209_1355_SLO栈限oracle首测成功.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-slo-stacklimit: evidence new_muse13:test_records/20261209_1459_l4e14几何自洽窗结.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-slo-stacklimit: evidence new_muse13:test_records/20261209_1527_l4e15窗结-control崩.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-slo-stacklimit: evidence new_muse13:test_records/20261209_1554_l4e16窗结-b实证HIT.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-t3-scan: evidence new_muse13:test_records/20261203_1440_T3离线终报-T3a真名127k-真bind仅25-IA0仅1-无符号gadget=0-T3c严格=0.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-type1-web-font-reject: evidence new_muse13:test_records/20261209_2300_t1probe窗结-页面与worker六测全拒-Type1线判死.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-v10-inject-dead: evidence new_muse13:test_records/20261122_123300_v10-B1-frame-diff.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-v10-inject-dead: evidence new_muse13:test_records/20261122_130429_v10-multidraw-layout.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-v10-inject-dead: evidence new_muse13:test_records/20261122_140053_v10-verbatim-frame-hangs.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-wasm-miscompile-dead: evidence new_muse13:test_records/20261119_113500_26.0-v8阶段1-wasm-EH与控制流7构造全绿.md 指向的 test_records 未 git 入库
+⚠ [evidence-not-tracked] f-wasm-miscompile-dead: evidence new_muse13:test_records/20261120_230130_wasm-v8-s1.md 指向的 test_records 未 git 入库
+⚠ [evidence-unmapped] exp-260621-baseline: evidence CLAUDE.md:48-50 无 evidenceRoots 映射
+⚠ [evidence-unmapped] exp-261101-fcall-budget: evidence findings.md:5-13 无 evidenceRoots 映射
+⚠ [evidence-unmapped] exp-261101-mo-kernel: evidence findings.md:15-18 无 evidenceRoots 映射
+⚠ [evidence-unmapped] exp-261101-pwritev: evidence findings.md:20-23 无 evidenceRoots 映射
+⚠ [evidence-unmapped] exp-261114-skip-stage2: evidence AGENTS.md:70-76 无 evidenceRoots 映射
+⚠ [evidence-unmapped] f-fcall-deadlock: evidence findings.md:5-13 无 evidenceRoots 映射
+⚠ [evidence-unmapped] f-mo-kernel: evidence findings.md:15-18 无 evidenceRoots 映射
+⚠ [evidence-unmapped] f-pwritev-mpd: evidence findings.md:20-23 无 evidenceRoots 映射
+⚠ [evidence-unmapped] f-sbx0-deps: evidence AGENTS.md:70-76 无 evidenceRoots 映射
+⚠ [open-no-method] 18 个 open/blocked 实验缺 method: exp-260707-keybag-route, exp-260707-scanclasskey, exp-260803-migfilter, exp-260827-187-adapt, exp-260828-borrow-sbx, exp-260921-fakewin, exp-260921-poison-store, exp-260925-d1-mainstack, exp-261017-fcall-assembly, exp-261028-structural-gap, exp-261111-e1plus, exp-261111-sbx0-first, exp-261112-sbx0-ipc, exp-261113-jop-crash, exp-261115-s64, exp-261120-rdb-3j, exp-261124-invoker, exp-261128-14174-seal
+⚠ [orphan-hypothesis] h-e2-read-budget: 还没有实验检验它
+有 error 需要修复；warning 不会阻断。
