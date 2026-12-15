@@ -42,7 +42,7 @@ cairn 只做三件事：
 
 **为什么搭：**
 
-1. **职责不重叠**：beads 是「工作队列」，cairn 是「探索路线图」。`bd ready` 给出可领的任务；动工前 `cairn check` 确认不是重走死路。
+1. **职责不重叠**：beads 是「工作队列」，cairn 是「探索路线图」。`bd ready` 给出可领的任务；动工前 `cairn check` 确认不是重走死路。cairn 不认领、不关闭、不排序任务；需要互指时只在实验上记 `bd-…` id，不调用 `bd`。
 2. **都面向 agent、都防合并冲突**：beads 用哈希 id（`bd-a1b2`）与 Dolt 分支/同步；cairn 用随机后缀 id 与一节点一文件。
 3. **闭环**：beads 的 issue 记录「要做 / 正在做」，cairn 的实验记录「做了、判决、证据」。做完一条实验，`cairn log` 归档判决；需要后续动作，在 beads 里建任务。
 4. **各取所长**：需要事务、并发写、跨机同步用 beads/Dolt；需要人可读、可 diff、可进 Git 的知识用 cairn Markdown。
@@ -58,6 +58,18 @@ bd close <bead-id>          # 或保留为后续任务
 ```
 
 两者数据目录互不重叠：`.beads/` 与 `.cairn/` 可以并存在同一个仓库里。
+
+### 也和 planning-with-files 一起用
+
+[planning-with-files](https://github.com/OthmanAdi/planning-with-files) 管**这一轮任务**的工作记忆：`task_plan.md`、`findings.md`、`progress.md`。cairn 管跨会话还成立的判决。**cairn-tree 不替代这三份文件**，它只是 cairn 的人看视图。
+
+| | planning-with-files | cairn |
+|---|---|---|
+| 活多久 | 这一轮任务，做完可以归档 | 随项目留在 Git 里 |
+| 写什么 | 阶段、发现、刚做了什么 | 假设、实验、判决、卡点、证据 |
+| 谁看 | 当前 agent 开工前重读计划 | 下一次开工前 `cairn check` |
+
+复杂任务仍先建这三份计划。试一条研究路线前先 `cairn check`。阶段得出判决后再 `cairn log`。`findings.md` 可以引用 cairn 节点 id，不要把计划文件拷进 `.cairn/`。
 
 ---
 
