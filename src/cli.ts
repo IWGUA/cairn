@@ -289,8 +289,8 @@ const COMMANDS: Record<string, CommandSpec> = {
     flags: { limit: "value" },
   },
   import: {
-    summary: "从 JSONL 回填为未判读实验；已有 id 跳过",
-    usage: "cairn import <file.jsonl>… [--dry-run]",
+    summary: "从 JSONL 回填为未判读实验；- 表示从标准输入读 JSONL；已有 id 跳过",
+    usage: "cairn import <file.jsonl|->… [--dry-run]；- 表示从标准输入读 JSONL",
     flags: { "dry-run": "bool" },
   },
   mcp: {
