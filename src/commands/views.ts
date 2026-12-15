@@ -668,7 +668,9 @@ export function cmdPath(ctx: Ctx): number {
   chain.forEach((item, index) => {
     const state = nodeState(graph, item);
     const prefix = index === 0 ? "  " : "  → ";
-    ctx.out(`${prefix}${item.id}  ${KIND_LABEL[item.kind]} · ${state.label}  ${item.title}`);
+    // 只显示实验 frontmatter 的 bead。空串不出现 bd-，也不读 .beads/、不调用 bd。
+    const bead = item.kind === "experiment" && item.bead ? `  beads: ${item.bead}` : "";
+    ctx.out(`${prefix}${item.id}${bead}  ${KIND_LABEL[item.kind]} · ${state.label}  ${item.title}`);
   });
   return 0;
 }
