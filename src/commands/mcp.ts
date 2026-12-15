@@ -4,6 +4,7 @@ import { existsSync, realpathSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 
 import type { IO } from "../cli.ts";
+import { beadIdError } from "../model.ts";
 import { DATA_DIR, Store } from "../store.ts";
 import { VERSION } from "../version.ts";
 
@@ -73,6 +74,11 @@ const TOOLS: ToolDefinition[] = [
           type: "string",
           description:
             "One sentence naming when a final refute may be retried. Only valid with verdict refute and final. Does not change check's exit code.",
+        },
+        bead: {
+          type: "string",
+          description:
+            "Optional beads issue id: bd- plus letters and digits, dots allowed (bd-a1b2, bd-a3f8.1). Stored on the experiment frontmatter only. Does not call bd, read .beads/, or write evidence.",
         },
         root: ROOT_PROPERTY,
       },
@@ -226,6 +232,9 @@ function toolArgs(name: string, input: Record<string, unknown>, root: string): s
       for (const flag of ["method", "result", "commit", "date", "id", "body", "reopen"]) {
         addString(args, `--${flag}`, input[flag]);
       }
+      if (typeof input.bead === "string" && beadIdError(input.bead) === null) {
+        args.push("--bead", input.bead.trim());
+      }
       break;
     }
     case "verdict": {
@@ -276,7 +285,36 @@ function runCli(args: string[], cwd: string): { code: number; stdout: string; st
   };
 }
 
+/** log 的 bead 与 CLI `--bead` 同一规则。verdict 的 CLI 还不能写 bead，传了就拒绝，不调用命令。 */
+function beadRejection(name: string, input: Record<string, unknown>): string | null {
+  if (!Object.hasOwn(input, "bead")) return null;
+  if (name === "verdict") {
+    return "cairn verdict 还不接受 bead。请在 log 时传入，或用 cairn edit <id> --bead。";
+  }
+  if (name !== "log") return null;
+  const value = input.bead;
+  if (typeof value !== "string") return "bead id 必须是字符串";
+  return beadIdError(value);
+}
+
+function beadToolError(message: string): Record<string, unknown> {
+  const structured = {
+    ok: false,
+    error: {
+      code: "bad-bead",
+      message,
+    },
+  };
+  return {
+    content: [{ type: "text", text: JSON.stringify(structured, null, 2) }],
+    structuredContent: structured,
+    isError: true,
+  };
+}
+
 function toolResult(name: string, input: Record<string, unknown>, root: string): Record<string, unknown> {
+  const rejected = beadRejection(name, input);
+  if (rejected) return beadToolError(rejected);
   const args = toolArgs(name, input, root);
   const result = runCli(args, root);
   let parsed: unknown;
