@@ -247,6 +247,36 @@ export function assertInspirationLink(
   }
 }
 
+/** 复现不能绕回这条实验。已有环由 doctor 报，这里只拦即将写入的那一跳。 */
+export function assertReplicationLink(
+  graph: Graph,
+  experimentId: string,
+  targetIds: readonly string[],
+): void {
+  const next = new Set(targetIds);
+  if (experimentId && next.has(experimentId)) {
+    throw new CairnError("replicates-cycle", "实验不能把自己当复现");
+  }
+  const seen = new Set<string>();
+  const stack = [...targetIds];
+  while (stack.length > 0) {
+    const id = stack.pop()!;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    if (experimentId && id === experimentId) {
+      throw new CairnError(
+        "replicates-cycle",
+        `复现绕回了 ${experimentId}。复现不是 --from，也不能成环`,
+      );
+    }
+    const node = graph.node(id);
+    if (node?.kind !== "experiment") continue;
+    for (const targetId of node.replicates) {
+      if (!seen.has(targetId)) stack.push(targetId);
+    }
+  }
+}
+
 /** 对照不能绕回这条实验。已有环由 doctor 报，这里只拦即将写入的那一跳。 */
 export function assertComparisonLink(
   graph: Graph,

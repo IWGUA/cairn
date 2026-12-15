@@ -75,6 +75,7 @@ describe("mcp", () => {
       expect(tools.tools.map((tool) => tool.name)).toEqual(["check", "log", "verdict", "frontier", "why", "brief"]);
       expect(tools.tools.find((tool) => tool.name === "log")?.inputSchema?.properties).toHaveProperty("reopen");
       expect(tools.tools.find((tool) => tool.name === "log")?.inputSchema?.properties).toHaveProperty("bead");
+      expect(tools.tools.find((tool) => tool.name === "log")?.inputSchema?.properties).toHaveProperty("replicates");
       expect(tools.tools.find((tool) => tool.name === "verdict")?.inputSchema?.properties).toHaveProperty("reopen");
       expect(tools.tools.find((tool) => tool.name === "verdict")?.inputSchema?.properties).toHaveProperty("bead");
       const brief = result.responses[2]!.result as { structuredContent: { command: string; graph: { nodes: number } } };

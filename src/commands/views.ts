@@ -269,6 +269,56 @@ function recordedScope(node: AnyNode): string {
   return node.scope.trim();
 }
 
+function experimentVerdictMark(experiment: ExperimentNode): string {
+  return `${VERDICT_LABEL[experiment.verdict]}${experiment.final ? "·定案" : ""}`;
+}
+
+/** 复现关系。只给 check 看，不改退出码：原节点的判决还是它自己的。 */
+function replicationLines(graph: Ctx["session"]["graph"], node: AnyNode): string[] {
+  const lines: string[] = [];
+  if (node.kind === "experiment" && node.replicates.length > 0) {
+    const bits = node.replicates.map((id) => {
+      const target = graph.node(id);
+      if (target?.kind === "experiment") return `${id}（${experimentVerdictMark(target)}）`;
+      return id;
+    });
+    lines.push(`   复现: ${bits.join(" · ")}`);
+  }
+  if (node.kind === "experiment" || node.kind === "finding") {
+    const incoming = graph.replicatedBy(node.id);
+    if (incoming.length > 0) {
+      lines.push(
+        `   被复现: ${incoming.map((experiment) => `${experiment.id}（${experimentVerdictMark(experiment)}）`).join(" · ")}`,
+      );
+    }
+  }
+  return lines;
+}
+
+function replicationJson(graph: Ctx["session"]["graph"], node: AnyNode): Record<string, unknown> {
+  const extra: Record<string, unknown> = {};
+  if (node.kind === "experiment" && node.replicates.length > 0) {
+    extra.replicates = node.replicates.map((id) => {
+      const target = graph.node(id);
+      if (target?.kind === "experiment") {
+        return { id, kind: "experiment", verdict: target.verdict, final: target.final };
+      }
+      return { id, kind: target?.kind ?? "missing" };
+    });
+  }
+  if (node.kind === "experiment" || node.kind === "finding") {
+    const incoming = graph.replicatedBy(node.id);
+    if (incoming.length > 0) {
+      extra.replicatedBy = incoming.map((experiment) => ({
+        id: experiment.id,
+        verdict: experiment.verdict,
+        final: experiment.final,
+      }));
+    }
+  }
+  return extra;
+}
+
 function checkItemLines(ctx: Ctx, item: CheckItem): string[] {
   const graph = ctx.session.graph;
   const node = item.node;
@@ -282,6 +332,7 @@ function checkItemLines(ctx: Ctx, item: CheckItem): string[] {
     `   命中: field=${fieldLabel}`,
   ];
   if (scope) lines.push(`   范围: ${scope}`);
+  lines.push(...replicationLines(graph, node));
 
   if (node.kind === "experiment") {
     const bits: string[] = [];
@@ -394,6 +445,7 @@ export function cmdCheck(ctx: Ctx): number {
         signals: item.signals,
         ...(item.node.kind === "experiment" && item.node.bead ? { bead: item.node.bead } : {}),
         ...(recordedScope(item.node) ? { scope: recordedScope(item.node) } : {}),
+        ...replicationJson(graph, item.node),
         ...(alternativeReads(graph, item.node).length > 0
           ? { alternatives: alternativeReads(graph, item.node) }
           : {}),
@@ -517,6 +569,13 @@ export function cmdWhy(ctx: Ctx): number {
     pushRefSection(lines, "来源", graph, node.inspiredBy);
     const sparked = graph.inspiredFrom(node.id);
     pushRefSection(lines, "被这些实验当来源", graph, sparked.map((experiment) => experiment.id));
+    pushRefSection(lines, "复现", graph, node.replicates);
+    pushRefSection(
+      lines,
+      "被这些实验复现",
+      graph,
+      graph.replicatedBy(node.id).map((experiment) => experiment.id),
+    );
     const incoming = graph.continuedBy(node.id);
     pushRefSection(lines, "被这些实验接续", graph, incoming.map((experiment) => experiment.id));
     if (incoming.length === 0) lines.push("   被这些实验接续: 无");
@@ -543,6 +602,12 @@ export function cmdWhy(ctx: Ctx): number {
     pushRefSection(lines, "汇总实验", graph, node.gathers);
     pushRefSection(lines, "由实验产出", graph, graph.yieldedBy(node.id).map((experiment) => experiment.id));
     pushRefSection(lines, "被这些实验当来源", graph, graph.inspiredFrom(node.id).map((experiment) => experiment.id));
+    pushRefSection(
+      lines,
+      "被这些实验复现",
+      graph,
+      graph.replicatedBy(node.id).map((experiment) => experiment.id),
+    );
     pushRefSection(lines, "被这些节点依赖", graph, graph.usersOfPremise(node.id).map((user) => user.id));
   } else if (node.kind === "blocker") {
     const blockerState = graph.blockerState(node.id);

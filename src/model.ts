@@ -128,6 +128,12 @@ export interface ExperimentNode extends NodeBase {
   /** 看见谁才做的这次。不是 --from：来源没有产出这次。 */
   inspiredBy: string[];
   /**
+   * 这次在复现谁（实验或结论）。
+   * 不是 --from，也不是对照或来源：复现是把那次主张再做一遍。
+   * 空数组不写入文件，也不参与判决。
+   */
+  replicates: string[];
+  /**
    * 这次实验实际跑过的记录。不是证据，也不是判决：
    * 产物仍在 evidence，跑没跑完记在这里。空数组不写入文件。
    */
@@ -439,6 +445,7 @@ export function newExperiment(id = "", title = ""): ExperimentNode {
     from: [],
     against: [],
     inspiredBy: [],
+    replicates: [],
     runs: [],
     artifacts: [],
     method: "",
@@ -585,6 +592,7 @@ export function validateNode(node: AnyNode): string[] {
       (node.from.includes(node.id) ||
         node.against.includes(node.id) ||
         node.inspiredBy.includes(node.id) ||
+        node.replicates.includes(node.id) ||
         node.hypothesis.includes(node.id) ||
         node.direction.includes(node.id))
     ) {
@@ -820,6 +828,7 @@ const KIND_KEYS: Record<Kind, string[]> = {
     "from",
     "against",
     "inspiredBy",
+    "replicates",
     "runs",
     "artifacts",
     "method",
@@ -946,6 +955,7 @@ export function parseNode(text: string, file?: string): ParseOutcome {
         from: asArray(data.from),
         against: asArray(data.against),
         inspiredBy: asArray(data.inspiredBy),
+        replicates: asArray(data.replicates),
         runs,
         artifacts,
         method: asString(data.method),
@@ -1034,6 +1044,7 @@ function relationGroups(node: AnyNode): RelationGroup[] {
         { label: "接续", ids: node.from },
         { label: "对照", ids: node.against },
         { label: "来源", ids: node.inspiredBy },
+        { label: "复现", ids: node.replicates },
         { label: "撞到卡点", ids: node.hits },
         { label: "产出结论", ids: node.yields },
         { label: "依赖前提", ids: node.assumes },
@@ -1157,6 +1168,7 @@ export function serializeNode(node: AnyNode, options: SerializeOptions = {}): st
       emitList(lines, "from", node.from);
       emitList(lines, "against", node.against);
       emitList(lines, "inspiredBy", node.inspiredBy);
+      emitList(lines, "replicates", node.replicates);
       emitList(lines, "runs", node.runs.map(formatRunRecord));
       emitList(lines, "artifacts", node.artifacts.map(formatArtifactRecord));
       emitString(lines, "method", node.method);

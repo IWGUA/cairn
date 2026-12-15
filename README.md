@@ -268,6 +268,20 @@ cairn log "换一种顺序再量" --id exp-reorder --inspired-by exp-k64 \
 
 cairn-tree 不把 `inspiredBy` 当成树的父子。这条边写在实验节点的「跨边关系」里。
 
+### 复现
+
+这次在把谁再做一遍，用 `replicates` 指那次实验或那条结论。这不是 `--from`：复现没有从它长出下一次。也不是对照，也不是来源。判决、假设状态和重开信号都不看它。原来那次是定案否定，复现成立也不会把它改成没死。
+
+```bash
+cairn log "k=64 已死" --id exp-k64 --verdict refute --final --conditions k=64 --evidence runs://k64
+cairn log "换一台机器再跑 k=64" --id exp-again --replicates exp-k64 \
+  --verdict support --final --conditions host=other --evidence runs://again
+```
+
+`edit --replicates` 追加，`--replicates-remove` 摘除。复现不能绕回自己；已经写进文件的环，`doctor` 报 `replicates-cycle`。`check` 仍按各次实验自己的判决给退出码。命中时会写出对方的判决，免得把两次结果读成同一次。
+
+cairn-tree 不把 `replicates` 当成树的父子。这条边写在实验节点的「跨边关系」里。
+
 ### 跑过
 
 这次实验实际跑过哪几次，用 `runs` 记。一条是 `状态@在哪|指针`，状态是 `running` / `completed` / `failed` / `canceled`。这不是 `evidence`：产物和日志仍用证据指针，跑没跑完记在这里。判决、假设状态和重开信号都不看它。cairn 不启动、也不停任何进程。
@@ -378,15 +392,15 @@ cairn edit exp-seed --poison-by fnd-bad-metric --poison-reason "脚本把合法�
 |---|---|---|---|
 | `direction` 方向 | 一条进攻路线 / 研究方向 | `goal` `needs` `hits` `assumes` | active / paused / dead / done（手填） |
 | `hypothesis` 假设 | 一条可证伪的断言 | `direction` | **派生**：open / supported / refuted / mixed |
-| `experiment` 实验 | 一次具体尝试 | `hypothesis` `direction` `from` `against` `inspiredBy` `runs` `method` `exitCriteria` `scope` `conditions` `result` `verdict` `final` `hits` `yields` `assumes` `evidence` `commit` `reopen`；不可信时才写 `evidenceStatus: poisoned` `poisonedBy` `poisonReason` | 见“判决” |
+| `experiment` 实验 | 一次具体尝试 | `hypothesis` `direction` `from` `against` `inspiredBy` `replicates` `runs` `method` `exitCriteria` `scope` `conditions` `result` `verdict` `final` `hits` `yields` `assumes` `evidence` `commit` `reopen`；不可信时才写 `evidenceStatus: poisoned` `poisonedBy` `poisonReason` | 见“判决” |
 | `blocker` 卡点 | 规范化的障碍（同一堵墙只有一个） | `type` `status` `resolvedBy` | open / resolved |
 | `finding` 结论 | 已立住的一条知识 | `confidence` `scope` `conditions` `supersedes` `assumes` `evidence` `gathers` | 被 `supersedes` 指向即“已作废” |
 
 最小用法：只记 **实验 + 卡点 + 结论** 也能跑；方向 / 假设可选。
 
-### 14 类边
+### 15 类边
 
-`属于`(exp/hyp→dir) · `检验`(exp→hyp) · `接续`(exp→exp) · `对照`(exp→exp) · `来源`(exp→exp/fnd) · `解释`(hyp→exp/dir) · `撞到`(exp/dir→blk) · `产出`(exp→fnd) ·
+`属于`(exp/hyp→dir) · `检验`(exp→hyp) · `接续`(exp→exp) · `对照`(exp→exp) · `来源`(exp→exp/fnd) · `复现`(exp→exp/fnd) · `解释`(hyp→exp/dir) · `撞到`(exp/dir→blk) · `产出`(exp→fnd) ·
 `依赖前提`(→fnd) · `推翻`(fnd→fnd) · `解掉`(exp/fnd→blk) · `需要`(dir→fnd) · `测量问题`(exp→fnd) · `汇总`(fnd→exp)
 
 ### 文件格式

@@ -132,6 +132,7 @@ function refFields(node: AnyNode): RefField[] {
         { field: "from", values: node.from, expect: ["experiment"] },
         { field: "against", values: node.against, expect: ["experiment"] },
         { field: "inspiredBy", values: node.inspiredBy, expect: ["experiment", "finding"] },
+        { field: "replicates", values: node.replicates, expect: ["experiment", "finding"] },
         { field: "hits", values: node.hits, expect: ["blocker"] },
         { field: "yields", values: node.yields, expect: ["finding"] },
         { field: "assumes", values: node.assumes, expect: ["finding"] },
@@ -165,6 +166,7 @@ export class Graph {
     this.flagExplanationCycles();
     this.flagComparisonCycles();
     this.flagInspirationCycles();
+    this.flagReplicationCycles();
     this.flagGatherCycles();
     this.buildSuperseded();
   }
@@ -263,6 +265,53 @@ export class Graph {
             severity: "error",
             code: "inspired-cycle",
             message: `来源绕回了自己: ${[...cycle, cycle[0]!].join(" → ")}。来源不是接续，也不能成环`,
+            ...(node.file ? { file: node.file } : {}),
+          });
+        }
+      }
+      stack.pop();
+      onStack[index] = false;
+      state[index] = 2;
+    };
+
+    for (let index = 0; index < ids.length; index++) {
+      if (state[index] === 0) visit(index);
+    }
+  }
+
+  /** 复现不能绕回自己。复现不是父链，但互相指、或隔着几跳指回来，仍是环。 */
+  private flagReplicationCycles(): void {
+    const ids = [...this.nodes.keys()];
+    const indexOf = new Map(ids.map((id, index) => [id, index]));
+    const outgoing = ids.map((id) => {
+      const node = this.nodes.get(id);
+      if (node?.kind !== "experiment") return [];
+      return [...new Set(node.replicates.filter((target) => indexOf.has(target)))];
+    });
+    const state = new Array<number>(ids.length).fill(0);
+    const stack: number[] = [];
+    const onStack = new Array<boolean>(ids.length).fill(false);
+    const reported = new Set<string>();
+
+    const visit = (index: number): void => {
+      state[index] = 1;
+      stack.push(index);
+      onStack[index] = true;
+      for (const nextId of outgoing[index] ?? []) {
+        const next = indexOf.get(nextId);
+        if (next === undefined) continue;
+        if (state[next] === 0) visit(next);
+        else if (onStack[next]) {
+          const start = stack.indexOf(next);
+          const cycle = stack.slice(start).map((item) => ids[item]!);
+          const key = [...cycle].sort().join(",");
+          if (reported.has(key)) continue;
+          reported.add(key);
+          const node = this.nodes.get(ids[index]!)!;
+          this.issues.push({
+            severity: "error",
+            code: "replicates-cycle",
+            message: `复现绕回了自己: ${[...cycle, cycle[0]!].join(" → ")}。复现不是接续，也不能成环`,
             ...(node.file ? { file: node.file } : {}),
           });
         }
@@ -477,6 +526,13 @@ export class Graph {
   inspiredFrom(sourceId: string): ExperimentNode[] {
     return this.experiments()
       .filter((experiment) => experiment.inspiredBy.includes(sourceId))
+      .sort((left, right) => left.id.localeCompare(right.id));
+  }
+
+  /** 把这个节点再做一遍的实验，按 id 排序。复现不是子节点。 */
+  replicatedBy(targetId: string): ExperimentNode[] {
+    return this.experiments()
+      .filter((experiment) => experiment.replicates.includes(targetId))
       .sort((left, right) => left.id.localeCompare(right.id));
   }
 
@@ -896,7 +952,13 @@ export class Graph {
     }
     for (const experiment of this.experimentsForDirection(direction.id)) {
       ids.add(experiment.id);
-      for (const id of [...experiment.hypothesis, ...experiment.from, ...experiment.against, ...experiment.inspiredBy]) {
+      for (const id of [
+        ...experiment.hypothesis,
+        ...experiment.from,
+        ...experiment.against,
+        ...experiment.inspiredBy,
+        ...experiment.replicates,
+      ]) {
         ids.add(id);
       }
       for (const id of [...experiment.hits, ...experiment.yields, ...experiment.assumes]) ids.add(id);
@@ -924,6 +986,7 @@ export class Graph {
         ...experiment.from,
         ...experiment.against,
         ...experiment.inspiredBy,
+        ...experiment.replicates,
         ...experiment.yields,
         ...experiment.assumes,
       ]) {

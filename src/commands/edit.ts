@@ -27,6 +27,7 @@ import {
   assertExplanationLink,
   assertGatherLink,
   assertInspirationLink,
+  assertReplicationLink,
   findOne,
   nodeState,
   nodeView,
@@ -138,6 +139,8 @@ export function cmdEdit(ctx: Ctx): number {
   const againstRemove = getValues(ctx.args, "against-remove");
   const inspiredAdd = getValues(ctx.args, "inspired-by");
   const inspiredRemove = getValues(ctx.args, "inspired-by-remove");
+  const replicatesAdd = getValues(ctx.args, "replicates");
+  const replicatesRemove = getValues(ctx.args, "replicates-remove");
   const gathersAdd = getValues(ctx.args, "gathers");
   const gathersRemove = getValues(ctx.args, "gathers-remove");
   const ranAdd = getValues(ctx.args, "ran");
@@ -169,6 +172,9 @@ export function cmdEdit(ctx: Ctx): number {
   }
   if ((inspiredAdd.length > 0 || inspiredRemove.length > 0) && node.kind !== "experiment") {
     throw new CairnError("wrong-kind", `--inspired-by 只用于实验节点（${node.id} 是${node.kind}）`);
+  }
+  if ((replicatesAdd.length > 0 || replicatesRemove.length > 0) && node.kind !== "experiment") {
+    throw new CairnError("wrong-kind", `--replicates 只用于实验节点（${node.id} 是${node.kind}）`);
   }
   if ((gathersAdd.length > 0 || gathersRemove.length > 0) && node.kind !== "finding") {
     throw new CairnError("wrong-kind", `--gathers 只用于结论节点（${node.id} 是${node.kind}）`);
@@ -211,6 +217,14 @@ export function cmdEdit(ctx: Ctx): number {
   const inspiredRemoveIds =
     inspiredRemove.length > 0
       ? resolveRefs(ctx, inspiredRemove, { field: "--inspired-by-remove", expect: ["experiment", "finding"] })
+      : [];
+  const replicatesAddIds =
+    replicatesAdd.length > 0
+      ? resolveRefs(ctx, replicatesAdd, { field: "--replicates", expect: ["experiment", "finding"] })
+      : [];
+  const replicatesRemoveIds =
+    replicatesRemove.length > 0
+      ? resolveRefs(ctx, replicatesRemove, { field: "--replicates-remove", expect: ["experiment", "finding"] })
       : [];
   const gathersAddIds =
     gathersAdd.length > 0 ? resolveRefs(ctx, gathersAdd, { field: "--gathers", expect: ["experiment"] }) : [];
@@ -310,6 +324,15 @@ export function cmdEdit(ctx: Ctx): number {
           ]),
         ];
         assertInspirationLink(ctx.session.graph, experiment.id, experiment.inspiredBy);
+      }
+      if (replicatesAddIds.length > 0 || replicatesRemoveIds.length > 0) {
+        experiment.replicates = [
+          ...new Set([
+            ...experiment.replicates.filter((id) => !replicatesRemoveIds.includes(id)),
+            ...replicatesAddIds.filter((id) => !replicatesRemoveIds.includes(id)),
+          ]),
+        ];
+        assertReplicationLink(ctx.session.graph, experiment.id, experiment.replicates);
       }
       if (ranAdded.length > 0 || ranRemoved.length > 0) {
         experiment.runs = mergeRuns(experiment.runs, ranAdded, ranRemoved);

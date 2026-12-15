@@ -134,6 +134,8 @@ export interface ExperimentNode extends NodeBase {
   against: string[];
   /** 看见谁才做的这次。不是父子。空数组表示没有。 */
   inspiredBy: string[];
+  /** 这次在复现谁。不是父子。空数组表示没有。 */
+  replicates: string[];
   /** 这次实验实际跑过的记录。不是证据，也不是判决。空数组表示没有。 */
   runs: TreeRun[];
   /** 这次实验产出的文件。不是证据，也不是跑的记录。空数组表示没有。 */
@@ -481,6 +483,7 @@ const KIND_NODE_KEYS: Record<Kind, string[]> = {
     "from",
     "against",
     "inspiredBy",
+    "replicates",
     "runs",
     "artifacts",
     "method",
@@ -591,6 +594,7 @@ function parseTreeNodeFile(text: string, file: string): AnyNode {
         from: yamlAsArray(data.from),
         against: yamlAsArray(data.against),
         inspiredBy: yamlAsArray(data.inspiredBy),
+        replicates: yamlAsArray(data.replicates),
         runs,
         artifacts,
         method: yamlAsString(data.method),
@@ -662,6 +666,7 @@ function treeRefLists(node: AnyNode): string[][] {
         node.from,
         node.against,
         node.inspiredBy,
+        node.replicates,
         node.hits,
         node.yields,
         node.assumes,
@@ -2112,6 +2117,7 @@ function experimentBody(ctx: RenderCtx, entry: TreeEntry, experiment: Experiment
     ...relationLines(ctx, "from", experiment.from),
     ...relationLines(ctx, "对照", experiment.against),
     ...relationLines(ctx, "来源", experiment.inspiredBy),
+    ...relationLines(ctx, "复现", experiment.replicates),
     ...relationLines(ctx, "hits", experiment.hits),
     ...relationLines(ctx, "被汇总", gatheredBy(ctx.graph, experiment.id).map((finding) => finding.id)),
   ];

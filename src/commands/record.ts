@@ -37,6 +37,7 @@ import {
   assertExplanationLink,
   assertGatherLink,
   assertInspirationLink,
+  assertReplicationLink,
   findOne,
   nodeState,
   nodeView,
@@ -343,6 +344,11 @@ export function cmdLog(ctx: Ctx): number {
     expect: ["experiment", "finding"],
   });
   assertInspirationLink(ctx.session.graph, node.id, node.inspiredBy);
+  node.replicates = resolveRefs(ctx, getValues(ctx.args, "replicates"), {
+    field: "--replicates",
+    expect: ["experiment", "finding"],
+  });
+  assertReplicationLink(ctx.session.graph, node.id, node.replicates);
   node.runs = takeRuns(ctx);
   node.artifacts = takeArtifacts(ctx);
   node.hits = resolveRefs(ctx, node.hits, {
@@ -413,6 +419,7 @@ export function cmdVerdict(ctx: Ctx): number {
     from: [...experiment.from],
     against: [...experiment.against],
     inspiredBy: [...experiment.inspiredBy],
+    replicates: [...experiment.replicates],
     hits: [...experiment.hits],
     yields: [...experiment.yields],
     assumes: [...experiment.assumes],
