@@ -2,10 +2,11 @@
 
 import { relative } from "node:path";
 
-import type { ParsedArgs } from "../args.ts";
+import { getValue, hasValue, type ParsedArgs } from "../args.ts";
 import { CairnError } from "../errors.ts";
 import type { Graph } from "../graph.ts";
 import {
+  beadIdError,
   blankNode,
   BLOCKER_STATUS_LABEL,
   DIRECTION_STATUS_LABEL,
@@ -30,6 +31,15 @@ export interface Ctx {
 
 export function printJson(ctx: Pick<Ctx, "out">, value: unknown): void {
   ctx.out(JSON.stringify(value, null, 2));
+}
+
+/** `--bead` 缺省则不写。给出的值必须是 bd- id；空串拒绝。不调用 bd。 */
+export function takeBead(ctx: Pick<Ctx, "args">): string | undefined {
+  if (!hasValue(ctx.args, "bead")) return undefined;
+  const raw = getValue(ctx.args, "bead") ?? "";
+  const error = beadIdError(raw);
+  if (error) throw new CairnError("bad-bead", error);
+  return raw.trim();
 }
 
 export function nodeView(node: AnyNode, store: Store): Record<string, unknown> {

@@ -128,6 +128,8 @@ export interface ExperimentNode extends NodeBase {
   assumes: string[];
   evidence: string[];
   commit: string;
+  /** beads issue id（`bd-…`）。空串表示未记。不调用 bd，也不算 evidence。 */
+  bead: string;
 }
 
 export interface BlockerNode extends NodeBase {
@@ -168,6 +170,19 @@ export const RELATIONS_START = "<!-- cairn:relations -->";
 export const RELATIONS_END = "<!-- /cairn:relations -->";
 
 export const ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+
+/** beads issue id：`bd-` 加字母数字，点只作分段（bd-a1b2、bd-a3f8.1）。 */
+export const BEAD_ID_RE = /^bd-[A-Za-z0-9]+(?:\.[A-Za-z0-9]+)*$/;
+
+/** 合法返回 null。空串与其它形式都拒绝。不访问 bd。 */
+export function beadIdError(value: string): string | null {
+  const id = value.trim();
+  if (!id) return "bead id 不能为空";
+  if (!BEAD_ID_RE.test(id)) {
+    return `bead id "${id}" 必须是 bd- 加字母数字（可含点），例如 bd-a1b2、bd-a3f8.1`;
+  }
+  return null;
+}
 
 export function isValidId(id: string): boolean {
   return ID_RE.test(id);
@@ -235,6 +250,7 @@ export function newExperiment(id = "", title = ""): ExperimentNode {
     assumes: [],
     evidence: [],
     commit: "",
+    bead: "",
   };
 }
 
@@ -320,6 +336,10 @@ export function validateExperiment(node: ExperimentNode): string[] {
     errors.push("inconclusive 必须写明原因（--result，例：样本不足 / 噪声 / 实现 bug / 环境）");
   }
   errors.push(...conditionListErrors(node.conditions));
+  if (node.bead) {
+    const beadError = beadIdError(node.bead);
+    if (beadError) errors.push(beadError);
+  }
   return errors;
 }
 
@@ -550,6 +570,7 @@ const KIND_KEYS: Record<Kind, string[]> = {
     "assumes",
     "evidence",
     "commit",
+    "bead",
   ],
   blocker: ["type", "status", "resolvedBy", "resolved_by", "resolved-by", "conditions"],
   finding: ["confidence", "conditions", "supersedes", "assumes", "evidence"],
@@ -652,6 +673,7 @@ export function parseNode(text: string, file?: string): ParseOutcome {
         assumes: asArray(data.assumes),
         evidence: asArray(data.evidence),
         commit: asString(data.commit),
+        bead: asString(data.bead).trim(),
         extra,
       };
       break;
@@ -842,6 +864,7 @@ export function serializeNode(node: AnyNode, options: SerializeOptions = {}): st
       emitList(lines, "assumes", node.assumes);
       emitList(lines, "evidence", node.evidence);
       emitString(lines, "commit", node.commit);
+      emitString(lines, "bead", node.bead);
       break;
     case "blocker":
       lines.push(`type: ${node.type}`);

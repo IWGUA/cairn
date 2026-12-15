@@ -52,12 +52,12 @@ bd init                     # 项目里初始化 beads（会写 AGENTS.md）
 bd create "验证缓存键加盐" -p 1
 bd ready                    # 领取前先 cairn check "缓存键加盐"
 cairn check "缓存键加盐"
-cairn log "缓存键加盐实验" --verdict refute --final \
+cairn log "缓存键加盐实验" --verdict refute --final --bead bd-a1b2 \
   --conditions runner=small --evidence runs://2026-12-09/salt.json
-bd close <bead-id>          # 或保留为后续任务
+bd close bd-a1b2            # 或保留为后续任务
 ```
 
-两者数据目录互不重叠：`.beads/` 与 `.cairn/` 可以并存在同一个仓库里。
+两者数据目录互不重叠：`.beads/` 与 `.cairn/` 可以并存在同一个仓库里。`cairn log` / `cairn edit` 的 `--bead bd-a1b2`（可含点，如 `bd-a3f8.1`）只把这个 id 记在实验 frontmatter 的 `bead` 上。cairn 不调用 `bd`，也不把 id 写进 evidence。
 
 ---
 

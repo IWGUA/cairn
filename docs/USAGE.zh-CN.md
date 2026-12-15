@@ -302,9 +302,9 @@ bd init
 bd create "验证缓存键加盐" -p 1
 bd ready                     # 领任务前
 cairn check "缓存键加盐"      # 先确认不是重走死路
-cairn log "缓存键加盐实验" --verdict refute --final \
+cairn log "缓存键加盐实验" --verdict refute --final --bead bd-a1b2 \
   --conditions runner=small --evidence runs://2026-12-09/salt.json
-bd close <bead-id>
+bd close bd-a1b2
 ```
 
 **理由**：
@@ -312,6 +312,8 @@ bd close <bead-id>
 1. 两者不重叠：`bd` 回答「下一步做哪个」，cairn 回答「这条做过吗 / 为什么死 / 还能重开吗」；
 2. `bd ready` 的依赖释放 + cairn 的卡点汇聚，正好覆盖「任务阻塞」与「知识阻塞」两层；
 3. beads 用 Dolt 管事务与同步，cairn 用 Git 里的 Markdown 管人可读知识；`.beads/` 与 `.cairn/` 可并存。
+
+`--bead` 只记 id（`bd-` 加字母数字，可含点）。cairn 不调用 `bd`，不读 `.beads/`，也不把 id 写进 evidence。
 
 ## 7. 常见误区
 

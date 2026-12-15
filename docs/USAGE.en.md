@@ -294,9 +294,9 @@ bd init
 bd create "Verify cache-key salting" -p 1
 bd ready                     # before claiming
 cairn check "cache-key salting"
-cairn log "Cache-key salt experiment" --verdict refute --final \
+cairn log "Cache-key salt experiment" --verdict refute --final --bead bd-a1b2 \
   --conditions runner=small --evidence runs://2026-12-09/salt.json
-bd close <bead-id>
+bd close bd-a1b2
 ```
 
 **Why**:
@@ -304,6 +304,8 @@ bd close <bead-id>
 1. No overlap: `bd` answers “what next?”, cairn answers “was it tried / why did it die / can it reopen?”;
 2. `bd ready` releases blocked work; cairn merges blockers across branches — task-level and knowledge-level blocking;
 3. beads runs on Dolt (transactions, sync); cairn is Git-friendly Markdown. `.beads/` and `.cairn/` coexist.
+
+`--bead` only stores the id (`bd-` plus letters and digits, dots allowed). cairn does not call `bd`, read `.beads/`, or put the id in evidence.
 
 ## 7. Pitfalls
 
