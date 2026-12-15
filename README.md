@@ -156,7 +156,7 @@ cairn frontier                            # ♻ 原实验变为可重试
 | `cairn doctor [--fix-hints]` | 健康检查：悬空引用、缺失证据、未映射 namespace、疑似重复；`--fix-hints` 只打印修复命令 | ✅ M2 |
 | `cairn config get/set` | 读取 / 修改 `config.json`（`evidenceRoots`、`conditions`、`name`），原子写、`~` 展开 | ✅ |
 | `cairn render [--direction D \| --blocker B] [--out file.md]` | 导出 Mermaid 子图；`--out` 写成 GUI 可直接渲染的 Markdown | ✅ M2 |
-| `cairn import …` | 从旧日志 / 提交历史回填为“未判读” | ⏳ M2 |
+| `cairn import <file.jsonl>… [--dry-run]` | 从 JSONL 回填为未判读实验；已有 id 跳过，坏行记错不中断 | ✅ M2 |
 | `cairn brief` | 给新会话 / agent 的 ~1KB 前沿摘要 | ✅ M3 |
 | `cairn mcp` | MCP stdio server：`check` / `log` / `verdict` / `frontier` / `why` / `brief` | ✅ M3 |
 
@@ -413,7 +413,7 @@ Mermaid 输出已用 Mermaid 11 解析器验证：全图、方向子图，以及
 ## 开发
 
 ```bash
-bun test                 # 110 个测试
+bun test                 # 117 个测试
 bun run typecheck        # tsc --noEmit
 bun run bench            # A10：1 万节点加载 / 建图 / 检索
 bun run test:binary      # 编译 host 二进制并冒烟（较慢，单独跑）
@@ -441,7 +441,7 @@ bun run test:binary      # 编译 host 二进制并冒烟（较慢，单独跑�
 ## 路线图
 
 - **M1 内核**：完成。
-- **M2 可视化与回填**：`render` / `stats` / `doctor` 完成；`import` 待做。
+- **M2 可视化与回填**：`render` / `stats` / `doctor` / `import` 完成。
 - **M3 协作与接入**：`brief`、`mcp` 已完成；hook 示例待做。每个项目只读自己的 `.cairn/`。
 - **M4 可选**：交互式 HTML 视图、语义辅助、从日志起草节点。
 

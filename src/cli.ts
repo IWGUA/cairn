@@ -8,6 +8,7 @@ import { getValue, hasFlag, parseArgs, type FlagSpec } from "./args.ts";
 import { cmdEdit } from "./commands/edit.ts";
 import { cmdConfig } from "./commands/config.ts";
 import { cmdMcp } from "./commands/mcp.ts";
+import { cmdImport } from "./commands/import.ts";
 import { cmdInit, cmdCreate, cmdLog, cmdResolve, cmdVerdict } from "./commands/record.ts";
 import { cmdCheck, cmdDoctor, cmdFrontier, cmdLs, cmdPath, cmdStats, cmdWhy } from "./commands/views.ts";
 import { cmdBrief } from "./commands/brief.ts";
@@ -94,6 +95,7 @@ const FLAG_HELP: Record<string, string> = {
   "yields-append": "在现有 yields 后追加",
   "assumes-append": "在现有 assumes 后追加",
   "fix-hints": "doctor 文本输出附带修复命令（只打印，不执行）",
+  "dry-run": "只预览，不写文件",
 };
 
 interface CommandSpec {
@@ -285,6 +287,11 @@ const COMMANDS: Record<string, CommandSpec> = {
     summary: "给新会话 / agent 的 ~1KB 前沿摘要",
     usage: "cairn brief [--limit 5]",
     flags: { limit: "value" },
+  },
+  import: {
+    summary: "从 JSONL 回填为未判读实验；已有 id 跳过",
+    usage: "cairn import <file.jsonl>… [--dry-run]",
+    flags: { "dry-run": "bool" },
   },
   mcp: {
     summary: "MCP stdio server：check / log / verdict / frontier / why / brief",
@@ -495,6 +502,8 @@ export async function main(argv: readonly string[], io: IO = defaultIO): Promise
         return cmdRender(ctx);
       case "brief":
         return cmdBrief(ctx);
+      case "import":
+        return cmdImport(ctx);
       default:
         throw new CairnError("unknown-command", `未知命令: ${commandName}`);
     }

@@ -111,7 +111,7 @@
         <tr><td><code>render</code></td><td>导出 Mermaid 子图，可写成 Markdown 给 GUI 渲染。</td><td class="ok">可用</td></tr>
         <tr><td><code>brief</code></td><td>给新会话或 agent 一份大约 1KB 的前沿摘要。</td><td class="ok">可用</td></tr>
         <tr><td><code>mcp</code></td><td>stdio MCP。工具是 <code>check</code>、<code>log</code>、<code>verdict</code>、<code>frontier</code>、<code>why</code>、<code>brief</code>。启动时钉住一个项目根，不能改去读别的项目。</td><td class="ok">可用</td></tr>
-        <tr><td><code>import</code></td><td>从旧日志或提交历史回填为未判读。</td><td class="wait">还没做</td></tr>
+        <tr><td><code>import</code></td><td>从 JSONL 回填为未判读实验。已有 id 跳过，坏行不挡住其余行。<code>--dry-run</code> 只预览。</td><td class="ok">可用</td></tr>
       </tbody>
     </table>
     <p class="meta">所有命令支持 <code>--json</code>。<code>--root</code> 可以放在命令前后。</p>
@@ -145,7 +145,7 @@
       <ul>
         <li>不是通用知识图谱：没有本体、向量库、Web UI、云同步，也不吞日志原文。</li>
         <li>不跨项目合并多张图。</li>
-        <li><code>import</code> 和 hook 示例还没做。</li>
+        <li>hook 示例还没做。</li>
         <li>查无记录只说明图里没有，不替代日志、笔记和提交历史。</li>
       </ul>
     </section>
