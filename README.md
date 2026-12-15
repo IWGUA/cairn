@@ -295,6 +295,21 @@ cairn log "k=128 还在跑" --id exp-k128 --exit "3 个 seed 的方差稳住，�
 
 cairn-tree 不把这句话当成边。实验正文里有才写一行「收尾」。
 
+### 适用范围
+
+这次结果或这条结论在哪一段成立，用 `scope` 记一句。这不是 `conditions`（轴=值），也不是判决：定案否定仍要条件和证据，进行中仍是 `open`。没写不等于「到处成立」。`check` 能搜到这句话，命中算正文，退出码不看它；命中这个节点时会把这句话一起打出来，免得把一段里的否定读成整条路已死。
+
+```bash
+cairn log "chunked reader 在大文件上爆内存" --id exp-oom \
+  --verdict refute --final --conditions reader=chunked --evidence runs://oom \
+  --scope "只在 chunked reader、文件大于 2GB"
+cairn fnd "chunked reader 不适合大文件" --id fnd-oom --scope "不含 streaming"
+```
+
+`edit --scope` 改这句，`--scope ""` 去掉。已定案也能改，因为这不改 `verdict` / `final`。不进 `verdict`。假设状态和重开信号都不看它。
+
+cairn-tree 不把这句话当成边。实验正文里有才写一行「范围」。结论不进树。
+
 ### 汇总
 
 一条结论收了哪几次实验，用 `gathers` 指那些实验。这不是 `yields`：产出是实验说「这次得出了它」，汇总是结论说「我把这几次收成一条」。判决、假设状态和重开信号都不看它。
@@ -348,9 +363,9 @@ cairn edit exp-seed --poison-by fnd-bad-metric --poison-reason "脚本把合法�
 |---|---|---|---|
 | `direction` 方向 | 一条进攻路线 / 研究方向 | `goal` `needs` `hits` `assumes` | active / paused / dead / done（手填） |
 | `hypothesis` 假设 | 一条可证伪的断言 | `direction` | **派生**：open / supported / refuted / mixed |
-| `experiment` 实验 | 一次具体尝试 | `hypothesis` `direction` `from` `against` `inspiredBy` `runs` `method` `exitCriteria` `conditions` `result` `verdict` `final` `hits` `yields` `assumes` `evidence` `commit` `reopen`；不可信时才写 `evidenceStatus: poisoned` `poisonedBy` `poisonReason` | 见“判决” |
+| `experiment` 实验 | 一次具体尝试 | `hypothesis` `direction` `from` `against` `inspiredBy` `runs` `method` `exitCriteria` `scope` `conditions` `result` `verdict` `final` `hits` `yields` `assumes` `evidence` `commit` `reopen`；不可信时才写 `evidenceStatus: poisoned` `poisonedBy` `poisonReason` | 见“判决” |
 | `blocker` 卡点 | 规范化的障碍（同一堵墙只有一个） | `type` `status` `resolvedBy` | open / resolved |
-| `finding` 结论 | 已立住的一条知识 | `confidence` `conditions` `supersedes` `assumes` `evidence` `gathers` | 被 `supersedes` 指向即“已作废” |
+| `finding` 结论 | 已立住的一条知识 | `confidence` `scope` `conditions` `supersedes` `assumes` `evidence` `gathers` | 被 `supersedes` 指向即“已作废” |
 
 最小用法：只记 **实验 + 卡点 + 结论** 也能跑；方向 / 假设可选。
 

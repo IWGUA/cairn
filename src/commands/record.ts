@@ -82,6 +82,12 @@ export function exitCriteriaArg(ctx: Ctx): string | undefined {
   return (getValue(ctx.args, "exit") ?? "").trim();
 }
 
+/** 未传 --scope 时返回 undefined；传入则 trim，空串表示没有。 */
+export function scopeArg(ctx: Ctx): string | undefined {
+  if (!hasValue(ctx.args, "scope")) return undefined;
+  return (getValue(ctx.args, "scope") ?? "").trim();
+}
+
 function assertReopenAllowed(reopen: string | undefined, verdict: string, final: boolean): void {
   if (reopen === undefined) return;
   if (verdict === "refute" && final) return;
@@ -244,12 +250,14 @@ export function cmdLog(ctx: Ctx): number {
   const reopen = reopenArg(ctx);
   assertReopenAllowed(reopen, verdictRaw, final);
   const exitCriteria = exitCriteriaArg(ctx);
+  const scope = scopeArg(ctx);
 
   const node = newExperiment("", title);
   node.verdict = verdictRaw;
   node.final = final;
   node.method = getValue(ctx.args, "method") ?? "";
   node.exitCriteria = exitCriteria ?? "";
+  node.scope = scope ?? "";
   node.result = getValue(ctx.args, "result") ?? "";
   node.commit = getValue(ctx.args, "commit") ?? "";
   node.conditions = getValues(ctx.args, "conditions");
@@ -548,6 +556,7 @@ export function cmdCreate(ctx: Ctx, kind: Kind): number {
     }
     case "finding": {
       node.confidence = getValue(ctx.args, "confidence") ?? "medium";
+      node.scope = scopeArg(ctx) ?? "";
       node.conditions = getValues(ctx.args, "conditions");
       node.evidence = getValues(ctx.args, "evidence");
       const commit = getValue(ctx.args, "commit");

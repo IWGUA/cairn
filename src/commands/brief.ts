@@ -99,6 +99,7 @@ export function cmdBrief(ctx: Ctx): number {
       verdict: experiment.verdict,
       ...(experiment.bead ? { bead: experiment.bead } : {}),
       ...(experiment.exitCriteria.trim() ? { exitCriteria: experiment.exitCriteria.trim() } : {}),
+      ...(experiment.scope.trim() ? { scope: experiment.scope.trim() } : {}),
     })),
     retryable: retryable.map((node) => ({ id: node.id, kind: node.kind, title: node.title })),
     stale: stale.map((node) => ({
@@ -112,6 +113,7 @@ export function cmdBrief(ctx: Ctx): number {
       title: experiment.title,
       date: experiment.date,
       conditions: experiment.conditions,
+      ...(experiment.scope.trim() ? { scope: experiment.scope.trim() } : {}),
     })),
   };
 
@@ -144,9 +146,10 @@ export function cmdBrief(ctx: Ctx): number {
   for (const experiment of inProgress) {
     const bead = experiment.bead ? ` · beads: ${experiment.bead}` : "";
     const exitCriteria = experiment.exitCriteria.trim() ? ` · 收尾: ${experiment.exitCriteria.trim()}` : "";
+    const scope = experiment.scope.trim() ? ` · 范围: ${experiment.scope.trim()}` : "";
     out.push(
       line(
-        `- ${experiment.id}${experiment.verdict === "untriaged" ? "（未判读）" : ""}${bead}${exitCriteria} ｜ ${experiment.title}`,
+        `- ${experiment.id}${experiment.verdict === "untriaged" ? "（未判读）" : ""}${bead}${exitCriteria}${scope} ｜ ${experiment.title}`,
       ),
     );
   }
@@ -178,7 +181,8 @@ export function cmdBrief(ctx: Ctx): number {
   if (recentDeadEnds.length === 0) out.push("- （无）");
   for (const experiment of recentDeadEnds as ExperimentNode[]) {
     const conditions = experiment.conditions.length > 0 ? ` ［${experiment.conditions.join(", ")}］` : "";
-    out.push(line(`- ${experiment.date || "—"} ${experiment.id} ｜ ${experiment.title}${conditions}`));
+    const scope = experiment.scope.trim() ? ` · 范围: ${experiment.scope.trim()}` : "";
+    out.push(line(`- ${experiment.date || "—"} ${experiment.id} ｜ ${experiment.title}${conditions}${scope}`));
   }
 
   out.push("");

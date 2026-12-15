@@ -139,6 +139,8 @@ export interface ExperimentNode extends NodeBase {
   method: string;
   /** 什么情况算这次做完。不是判决。空串表示没有。 */
   exitCriteria: string;
+  /** 这次结果在哪一段成立。不是判决。空串表示没有，也不表示到处成立。 */
+  scope: string;
   conditions: string[];
   result: string;
   verdict: Verdict;
@@ -165,6 +167,8 @@ export interface BlockerNode extends NodeBase {
 export interface FindingNode extends NodeBase {
   kind: "finding";
   confidence: string;
+  /** 这条结论在哪一段成立。空串表示没有。结论不进树，这句不单独成行。 */
+  scope: string;
   conditions: string[];
   supersedes: string[];
   assumes: string[];
@@ -451,6 +455,7 @@ const KIND_NODE_KEYS: Record<Kind, string[]> = {
     "runs",
     "method",
     "exitCriteria",
+    "scope",
     "conditions",
     "result",
     "verdict",
@@ -465,7 +470,7 @@ const KIND_NODE_KEYS: Record<Kind, string[]> = {
     "poisonReason",
   ],
   blocker: ["type", "status", "resolvedBy", "resolved_by", "resolved-by", "conditions"],
-  finding: ["confidence", "conditions", "supersedes", "assumes", "evidence", "gathers"],
+  finding: ["confidence", "scope", "conditions", "supersedes", "assumes", "evidence", "gathers"],
 };
 
 function parseTreeNodeFile(text: string, file: string): AnyNode {
@@ -557,6 +562,7 @@ function parseTreeNodeFile(text: string, file: string): AnyNode {
         runs,
         method: yamlAsString(data.method),
         exitCriteria: yamlAsString(data.exitCriteria).trim(),
+        scope: yamlAsString(data.scope).trim(),
         conditions: yamlAsArray(data.conditions),
         result: yamlAsString(data.result),
         verdict: verdictRaw,
@@ -590,6 +596,7 @@ function parseTreeNodeFile(text: string, file: string): AnyNode {
         ...common,
         kind: "finding",
         confidence: yamlAsString(data.confidence).trim() || "medium",
+        scope: yamlAsString(data.scope).trim(),
         conditions: yamlAsArray(data.conditions),
         supersedes: yamlAsArray(data.supersedes),
         assumes: yamlAsArray(data.assumes),
@@ -2029,6 +2036,7 @@ function experimentBody(ctx: RenderCtx, entry: TreeEntry, experiment: Experiment
   if (bead) lines.push(`- 对应任务: ${bead}`);
   lines.push(`- method: ${experiment.method || "(未记录)"}`);
   if (experiment.exitCriteria.trim()) lines.push(`- 收尾: ${experiment.exitCriteria.trim()}`);
+  if (experiment.scope.trim()) lines.push(`- 范围: ${experiment.scope.trim()}`);
   lines.push(`- conditions: ${experiment.conditions.length > 0 ? experiment.conditions.join("; ") : "(无)"}`);
   lines.push(`- result: ${experiment.result || "(未记录)"}`);
   if (experiment.runs.length > 0) {

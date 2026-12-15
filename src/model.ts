@@ -138,6 +138,11 @@ export interface ExperimentNode extends NodeBase {
    * 空串表示没写，不写入文件，也不参与 check 退出码。
    */
   exitCriteria: string;
+  /**
+   * 这次结果在哪一段成立。不是 conditions（轴=值），也不是判决：
+   * 空串表示没写，不写入文件，也不表示到处成立。
+   */
+  scope: string;
   conditions: string[];
   result: string;
   verdict: Verdict;
@@ -169,6 +174,11 @@ export interface BlockerNode extends NodeBase {
 export interface FindingNode extends NodeBase {
   kind: "finding";
   confidence: string;
+  /**
+   * 这条结论在哪一段成立。不是 conditions，也不是判决。
+   * 空串表示没写，不写入文件，也不表示到处成立。
+   */
+  scope: string;
   conditions: string[];
   supersedes: string[];
   assumes: string[];
@@ -390,6 +400,7 @@ export function newExperiment(id = "", title = ""): ExperimentNode {
     runs: [],
     method: "",
     exitCriteria: "",
+    scope: "",
     conditions: [],
     result: "",
     verdict: "open",
@@ -423,6 +434,7 @@ export function newFinding(id = "", title = ""): FindingNode {
     ...base("finding", id, title),
     kind: "finding",
     confidence: "medium",
+    scope: "",
     conditions: [],
     supersedes: [],
     assumes: [],
@@ -754,6 +766,7 @@ const KIND_KEYS: Record<Kind, string[]> = {
     "runs",
     "method",
     "exitCriteria",
+    "scope",
     "conditions",
     "result",
     "verdict",
@@ -770,7 +783,7 @@ const KIND_KEYS: Record<Kind, string[]> = {
     "poisonReason",
   ],
   blocker: ["type", "status", "resolvedBy", "resolved_by", "resolved-by", "conditions"],
-  finding: ["confidence", "conditions", "supersedes", "assumes", "evidence", "gathers"],
+  finding: ["confidence", "scope", "conditions", "supersedes", "assumes", "evidence", "gathers"],
 };
 
 const KNOWN_KEYS = Object.fromEntries(
@@ -876,6 +889,7 @@ export function parseNode(text: string, file?: string): ParseOutcome {
         runs,
         method: asString(data.method),
         exitCriteria: asString(data.exitCriteria).trim(),
+        scope: asString(data.scope).trim(),
         conditions: asArray(data.conditions),
         result: asString(data.result),
         verdict: verdictRaw,
@@ -915,6 +929,7 @@ export function parseNode(text: string, file?: string): ParseOutcome {
         ...common,
         kind: "finding",
         confidence: asString(data.confidence).trim() || "medium",
+        scope: asString(data.scope).trim(),
         conditions: asArray(data.conditions),
         supersedes: asArray(data.supersedes),
         assumes: asArray(data.assumes),
@@ -1084,6 +1099,7 @@ export function serializeNode(node: AnyNode, options: SerializeOptions = {}): st
       emitList(lines, "runs", node.runs.map(formatRunRecord));
       emitString(lines, "method", node.method);
       emitString(lines, "exitCriteria", node.exitCriteria.trim());
+      emitString(lines, "scope", node.scope.trim());
       emitList(lines, "conditions", node.conditions);
       emitString(lines, "result", node.result);
       lines.push(`verdict: ${node.verdict}`);
@@ -1109,6 +1125,7 @@ export function serializeNode(node: AnyNode, options: SerializeOptions = {}): st
       break;
     case "finding":
       emitString(lines, "confidence", node.confidence);
+      emitString(lines, "scope", node.scope.trim());
       emitList(lines, "conditions", node.conditions);
       emitList(lines, "supersedes", node.supersedes);
       emitList(lines, "assumes", node.assumes);

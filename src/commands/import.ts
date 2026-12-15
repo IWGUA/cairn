@@ -8,7 +8,7 @@ import { isValidId, newExperiment, validateNode } from "../model.ts";
 import { todayIso } from "../store.ts";
 import { printJson, type Ctx } from "./context.ts";
 
-const STRING_FIELDS = ["id", "title", "date", "method", "result", "exitCriteria", "body"] as const;
+const STRING_FIELDS = ["id", "title", "date", "method", "result", "exitCriteria", "scope", "body"] as const;
 
 interface ImportRecord {
   id?: string;
@@ -17,6 +17,7 @@ interface ImportRecord {
   method?: string;
   result?: string;
   exitCriteria?: string;
+  scope?: string;
   conditions: string[];
   evidence: string[];
   dir: string[];
@@ -147,6 +148,7 @@ export function cmdImport(ctx: Ctx): number {
       node.method = record.method?.trim() ?? "";
       node.result = record.result?.trim() ?? "";
       node.exitCriteria = record.exitCriteria?.trim() ?? "";
+      node.scope = record.scope?.trim() ?? "";
       node.conditions = record.conditions;
       node.evidence = record.evidence;
       node.aliases = record.alias;
