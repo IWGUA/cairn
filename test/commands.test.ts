@@ -712,6 +712,50 @@ describe("查看命令", () => {
     }
   });
 
+  test("ls --bead-bad 只列出 bead 非空且不是 bd- 形式的实验，退出码 0", async () => {
+    const { root, cleanup } = tempDir();
+    try {
+      const init = await runInProcess(["--root", root, "init", "--name", "ls-bead-bad"]);
+      expect(init.code, init.err).toBe(0);
+      const good = await runInProcess([
+        "--root",
+        root,
+        "log",
+        "合法 bead",
+        "--id",
+        "exp-good-bead",
+        "--bead",
+        "bd-a1b2",
+      ]);
+      expect(good.code, good.err).toBe(0);
+      const empty = await runInProcess(["--root", root, "log", "空 bead", "--id", "exp-empty-bead"]);
+      expect(empty.code, empty.err).toBe(0);
+      const bad = await runInProcess(["--root", root, "log", "坏 bead", "--id", "exp-bad-bead"]);
+      expect(bad.code, bad.err).toBe(0);
+
+      const badPath = join(root, ".cairn", "nodes", "exp-bad-bead.md");
+      const before = readFileSync(badPath, "utf8");
+      writeFileSync(badPath, before.replace("verdict: open", "verdict: open\nbead: nope"));
+
+      const listed = await runInProcess(["--root", root, "--json", "ls", "--bead-bad"]);
+      expect(listed.code, listed.err).toBe(0);
+      const data = JSON.parse(listed.out) as { total: number; nodes: { id: string; bead: string }[] };
+      expect(data.total).toBe(1);
+      expect(data.nodes.map((node) => node.id)).toEqual(["exp-bad-bead"]);
+      expect(data.nodes[0]?.bead).toBe("nope");
+
+      const human = await runInProcess(["--root", root, "ls", "--bead-bad"]);
+      expect(human.code, human.err).toBe(0);
+      expect(human.out).toContain("共 1 个节点");
+      expect(human.out).toContain("exp-bad-bead");
+      expect(human.out).not.toContain("exp-good-bead");
+      expect(human.out).not.toContain("exp-empty-bead");
+      expect(readFileSync(badPath, "utf8")).toContain("bead: nope");
+    } finally {
+      cleanup();
+    }
+  });
+
   test("stats 与 doctor 的常规输出", async () => {
     const fixture = copyFixture();
     try {
