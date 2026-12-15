@@ -277,7 +277,8 @@ const COMMANDS: Record<string, CommandSpec> = {
     },
   },
   stats: {
-    summary: "统计、覆盖率、疑似重复与健康问题",
+    summary:
+      "统计、覆盖率、疑似重复与健康问题；输出含 badDate（日期不是合法公历日的节点数）和 experimentsWithBead（记了 bead id 的实验数）",
     usage: "cairn stats",
     flags: {},
   },
