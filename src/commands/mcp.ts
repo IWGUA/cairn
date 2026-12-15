@@ -69,6 +69,11 @@ const TOOLS: ToolDefinition[] = [
             "Observation this new hypothesis explains (experiment or direction). Use with hyp new:<title>. Sibling explanations, not a --from continuation.",
         },
         from: STRING_OR_ARRAY,
+        against: {
+          ...STRING_OR_ARRAY,
+          description:
+            "Experiment this run is compared against. Not a parent and not --from. A comparison cycle is rejected.",
+        },
         hits: STRING_OR_ARRAY,
         yields: STRING_OR_ARRAY,
         assumes: STRING_OR_ARRAY,
@@ -241,7 +246,7 @@ function toolArgs(name: string, input: Record<string, unknown>, root: string): s
       args.push("log", String(input.title ?? ""));
       addString(args, "--verdict", input.verdict);
       addBoolean(args, "--final", input.final);
-      for (const flag of ["dir", "hyp", "of", "from", "hits", "yields", "assumes", "conditions", "evidence", "alias"]) {
+      for (const flag of ["dir", "hyp", "of", "from", "against", "hits", "yields", "assumes", "conditions", "evidence", "alias"]) {
         addList(args, `--${flag}`, input[flag]);
       }
       for (const flag of ["method", "result", "commit", "date", "id", "body", "reopen"]) {

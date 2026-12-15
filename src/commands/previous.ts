@@ -60,6 +60,7 @@ const LIST_FIELDS = [
   "direction",
   "hypothesis",
   "from",
+  "against",
   "yields",
   "evidence",
   "resolvedBy",

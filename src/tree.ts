@@ -130,6 +130,8 @@ export interface ExperimentNode extends NodeBase {
   direction: string[];
   hypothesis: string[];
   from: string[];
+  /** 对照的实验。不是父子。空数组表示没有。 */
+  against: string[];
   method: string;
   conditions: string[];
   result: string;
@@ -396,6 +398,7 @@ const KIND_NODE_KEYS: Record<Kind, string[]> = {
     "direction",
     "hypothesis",
     "from",
+    "against",
     "method",
     "conditions",
     "result",
@@ -492,6 +495,7 @@ function parseTreeNodeFile(text: string, file: string): AnyNode {
         direction: yamlAsArray(data.direction),
         hypothesis: yamlAsArray(data.hypothesis),
         from: yamlAsArray(data.from),
+        against: yamlAsArray(data.against),
         method: yamlAsString(data.method),
         conditions: yamlAsArray(data.conditions),
         result: yamlAsString(data.result),
@@ -551,7 +555,16 @@ function treeRefLists(node: AnyNode): string[][] {
     case "hypothesis":
       return [node.direction, node.of];
     case "experiment":
-      return [node.direction, node.hypothesis, node.from, node.hits, node.yields, node.assumes, node.poisonedBy];
+      return [
+        node.direction,
+        node.hypothesis,
+        node.from,
+        node.against,
+        node.hits,
+        node.yields,
+        node.assumes,
+        node.poisonedBy,
+      ];
     case "blocker":
       return [node.resolvedBy];
     case "finding":
@@ -1972,6 +1985,7 @@ function experimentBody(ctx: RenderCtx, entry: TreeEntry, experiment: Experiment
     ...relationLines(ctx, "direction", experiment.direction),
     ...relationLines(ctx, "hypothesis", experiment.hypothesis),
     ...relationLines(ctx, "from", experiment.from),
+    ...relationLines(ctx, "对照", experiment.against),
     ...relationLines(ctx, "hits", experiment.hits),
   ];
   lines.push(...(cross.length > 0 ? cross : ["- （无）"]));

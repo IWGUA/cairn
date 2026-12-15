@@ -186,6 +186,36 @@ export function resolveRefs(ctx: Ctx, rawValues: readonly string[], options: Res
   return [...new Set(ids)];
 }
 
+/** 对照不能绕回这条实验。已有环由 doctor 报，这里只拦即将写入的那一跳。 */
+export function assertComparisonLink(
+  graph: Graph,
+  experimentId: string,
+  baselineIds: readonly string[],
+): void {
+  const next = new Set(baselineIds);
+  if (experimentId && next.has(experimentId)) {
+    throw new CairnError("compares-cycle", "实验不能把自己当成对照");
+  }
+  const seen = new Set<string>();
+  const stack = [...baselineIds];
+  while (stack.length > 0) {
+    const id = stack.pop()!;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    if (experimentId && id === experimentId) {
+      throw new CairnError(
+        "compares-cycle",
+        `对照绕回了 ${experimentId}。对照不是 --from，也不能成环`,
+      );
+    }
+    const node = graph.node(id);
+    if (node?.kind !== "experiment") continue;
+    for (const baselineId of node.against) {
+      if (!seen.has(baselineId)) stack.push(baselineId);
+    }
+  }
+}
+
 /** 实验不能既检验一条假设、又被这条假设当成要解释的观察。 */
 export function assertExplanationLink(
   graph: Graph,

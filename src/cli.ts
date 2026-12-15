@@ -62,6 +62,8 @@ const FLAG_HELP: Record<string, string> = {
   dir: "方向引用（可重复）",
   hyp: "假设引用（可重复）",
   from: "接续的实验（可重复）",
+  against: "这次比的是哪次实验（可重复）。不是 --from：对照不是父节点",
+  "against-remove": "edit 摘除对照实验（可重复）",
   hits: "撞到的卡点（可重复；new:<标题> 新建）",
   yields: "产出的结论（可重复；new:<标题> 新建）",
   assumes: "依赖的前提结论（可重复）",
@@ -133,7 +135,7 @@ const COMMANDS: Record<string, CommandSpec> = {
   log: {
     summary: "记录一次实验，可一步到定案",
     usage:
-      'cairn log "<标题>" [--verdict …] [--final] [--reopen "<一句>"] [--of <观察>] [--hyp new:<解释>] [--bead bd-…] [--hits …] [--yields …] …',
+      'cairn log "<标题>" [--verdict …] [--final] [--reopen "<一句>"] [--of <观察>] [--hyp new:<解释>] [--against <实验>] [--bead bd-…] [--hits …] [--yields …] …',
     flags: {
       verdict: "value",
       final: "bool",
@@ -142,6 +144,7 @@ const COMMANDS: Record<string, CommandSpec> = {
       dir: "value",
       hyp: "value",
       from: "value",
+      against: "value",
       of: "value",
       hits: "value",
       yields: "value",
@@ -184,7 +187,7 @@ const COMMANDS: Record<string, CommandSpec> = {
   edit: {
     summary: "编辑节点（不改已定案 verdict）；可追加 evidence，可用 --hyp/--dir 事后补挂，可标测量不可信",
     usage:
-      'cairn edit <id> [--title …] [--bead …] [--hyp …] [--dir …] [--of …] [--of-remove …] [--poison-by …] [--poison-reason …] [--poison-clear] [--alias +a/−a …] [--status …] [--type …] [--conditions-append …]',
+      'cairn edit <id> [--title …] [--bead …] [--hyp …] [--dir …] [--of …] [--of-remove …] [--against …] [--against-remove …] [--poison-by …] [--poison-reason …] [--poison-clear] [--alias +a/−a …] [--status …] [--type …] [--conditions-append …]',
     flags: {
       title: "value",
       bead: "value",
@@ -194,6 +197,8 @@ const COMMANDS: Record<string, CommandSpec> = {
       "dir-remove": "value",
       of: "value",
       "of-remove": "value",
+      against: "value",
+      "against-remove": "value",
       "poison-by": "value",
       "poison-reason": "value",
       "poison-clear": "bool",

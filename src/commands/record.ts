@@ -29,6 +29,7 @@ import {
 } from "../model.ts";
 import { Store, todayIso } from "../store.ts";
 import {
+  assertComparisonLink,
   assertExplanationLink,
   findOne,
   nodeState,
@@ -288,6 +289,11 @@ export function cmdLog(ctx: Ctx): number {
     field: "--from",
     expect: ["experiment"],
   });
+  node.against = resolveRefs(ctx, getValues(ctx.args, "against"), {
+    field: "--against",
+    expect: ["experiment"],
+  });
+  assertComparisonLink(ctx.session.graph, node.id, node.against);
   node.hits = resolveRefs(ctx, node.hits, {
     field: "--hits",
     expect: ["blocker"],
@@ -354,6 +360,7 @@ export function cmdVerdict(ctx: Ctx): number {
     direction: [...experiment.direction],
     hypothesis: [...experiment.hypothesis],
     from: [...experiment.from],
+    against: [...experiment.against],
     hits: [...experiment.hits],
     yields: [...experiment.yields],
     assumes: [...experiment.assumes],

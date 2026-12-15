@@ -83,6 +83,7 @@ cairn log "关闭 sourcemap 能否缩短构建" \
 - `blocked`：必须 `--hits` 指向卡点（不存在时用 `new:<卡点标题>` 新建）；
 - `inconclusive`：`--result` 必须写明原因（样本不足、噪声、实现 bug、环境等）；
 - 已定案（`final`）的实验**不可再用 `verdict` 改写**；推翻结论用新实验 `--from` 或新结论 `--supersedes`。
+- 这次比的是哪次实验，用 `--against <实验>`。这不是 `--from`：对照不是父节点，也不改 `check` 的退出码。对照不能绕回自己；已经写进文件的环，`doctor` 报 `compares-cycle`。事后用 `edit --against` 追加、`--against-remove` 摘除。
 - 新建和 `import` 拒绝不存在的公历日，例如 `2026-13-01`、`2026-02-30`；闰年 `2024-02-29` 接受。已经写在文件里的坏日期，`doctor` 报 `bad-date`，不自动改。
 
 给**已有、未定案**实验定判：

@@ -130,6 +130,7 @@ function refFields(node: AnyNode): RefField[] {
         { field: "direction", values: node.direction, expect: ["direction"] },
         { field: "hypothesis", values: node.hypothesis, expect: ["hypothesis"] },
         { field: "from", values: node.from, expect: ["experiment"] },
+        { field: "against", values: node.against, expect: ["experiment"] },
         { field: "hits", values: node.hits, expect: ["blocker"] },
         { field: "yields", values: node.yields, expect: ["finding"] },
         { field: "assumes", values: node.assumes, expect: ["finding"] },
@@ -160,6 +161,7 @@ export class Graph {
     this.buildIndexes();
     this.canonicalizeRefs();
     this.flagExplanationCycles();
+    this.flagComparisonCycles();
     this.buildSuperseded();
   }
 
@@ -222,6 +224,52 @@ export class Graph {
     if (candidates.size === 1) return { status: "unique", id: [...candidates][0]! };
     if (candidates.size > 1) return { status: "ambiguous", ids: [...candidates] };
     return { status: "missing" };
+  }
+
+  /** 对照不能绕回自己。对照不是父链，但互相指、或隔着几跳指回来，仍是环。 */
+  private flagComparisonCycles(): void {
+    const experiments = this.experiments();
+    const ids = experiments.map((experiment) => experiment.id);
+    const indexOf = new Map(ids.map((id, index) => [id, index]));
+    const outgoing = experiments.map((experiment) =>
+      [...new Set(experiment.against.filter((id) => indexOf.has(id)))],
+    );
+    const state = new Array<number>(ids.length).fill(0);
+    const stack: number[] = [];
+    const onStack = new Array<boolean>(ids.length).fill(false);
+    const reported = new Set<string>();
+
+    const visit = (index: number): void => {
+      state[index] = 1;
+      stack.push(index);
+      onStack[index] = true;
+      for (const nextId of outgoing[index] ?? []) {
+        const next = indexOf.get(nextId);
+        if (next === undefined) continue;
+        if (state[next] === 0) visit(next);
+        else if (onStack[next]) {
+          const start = stack.indexOf(next);
+          const cycle = stack.slice(start).map((item) => ids[item]!);
+          const key = [...cycle].sort().join(",");
+          if (reported.has(key)) continue;
+          reported.add(key);
+          const node = experiments[index]!;
+          this.issues.push({
+            severity: "error",
+            code: "compares-cycle",
+            message: `对照绕回了自己: ${[...cycle, cycle[0]!].join(" → ")}。对照不是接续，也不能成环`,
+            ...(node.file ? { file: node.file } : {}),
+          });
+        }
+      }
+      stack.pop();
+      onStack[index] = false;
+      state[index] = 2;
+    };
+
+    for (let index = 0; index < ids.length; index++) {
+      if (state[index] === 0) visit(index);
+    }
   }
 
   /** 观察和检验不能是同一个实验：那会把「要解释的现象」和「对解释的检验」缠成环。 */
@@ -307,6 +355,13 @@ export class Graph {
 
   supersededBy(id: string): string[] {
     return [...(this.supersededIndex.get(id) ?? [])];
+  }
+
+  /** 把这次实验当成对照的实验，按 id 排序。对照不是子节点。 */
+  comparedBy(experimentId: string): ExperimentNode[] {
+    return this.experiments()
+      .filter((experiment) => experiment.against.includes(experimentId))
+      .sort((left, right) => left.id.localeCompare(right.id));
   }
 
   /** 把这个观察当成要解释的对象的假设，按 id 排序。 */
@@ -725,7 +780,7 @@ export class Graph {
     }
     for (const experiment of this.experimentsForDirection(direction.id)) {
       ids.add(experiment.id);
-      for (const id of [...experiment.hypothesis, ...experiment.from]) ids.add(id);
+      for (const id of [...experiment.hypothesis, ...experiment.from, ...experiment.against]) ids.add(id);
       for (const id of [...experiment.hits, ...experiment.yields, ...experiment.assumes]) ids.add(id);
     }
     for (const id of [...direction.hits, ...direction.needs, ...direction.assumes]) ids.add(id);
@@ -749,6 +804,7 @@ export class Graph {
         ...experiment.direction,
         ...experiment.hypothesis,
         ...experiment.from,
+        ...experiment.against,
         ...experiment.yields,
         ...experiment.assumes,
       ]) {

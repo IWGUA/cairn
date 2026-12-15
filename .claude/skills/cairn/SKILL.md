@@ -78,6 +78,8 @@ cairn log "<标题>" --verdict refute --final --conditions runner=small --eviden
 cairn log "<实验>" --of <观察> --hyp "new:<解释>" --verdict refute --final --conditions runner=small --evidence runs://...
 # 测量不可信：不改判决。check 从 exit 3 变 4。--from 的新实验不继承。
 cairn edit <实验> --poison-by <结论> --poison-reason "<为什么这次测量不算>"
+# 对照不是接续。--against 只记比的是哪次，不改 check 的退出码。
+cairn log "<这次>" --against <对照实验> --verdict support --final --conditions k=128 --evidence runs://...
 cairn resolve "<卡点>" --by <节点>
 cairn frontier --conditions ios=26.0
 cairn edit <id> --alias +别名 --evidence-append path:line
@@ -115,6 +117,7 @@ cairn-tree --direction <方向> --out <目录>         # 单方向全量导出�
 - `cairn-tree/` 根下 `.obsidian/` 等非生成文件不碰；插件中文界面首次默认节点文件夹叫「研究樹」，需手动改成 `Research Tree`。
 - 生成文件带 `<!-- GENERATED ... -->`，除人工 `next` 外重新生成会被覆盖；改状态/记录实验仍用 cairn 命令，别在 Obsidian 里改。
 - 假设的 `of`（要解释的观察）不是树的父子。单亲树仍按方向挂假设，`of` 只出现在假设节点的「跨边关系」里。
+- 实验的 `against`（对照的是哪次实验）也不是树的父子。它只出现在实验节点的「跨边关系」里。
 
 ## 4. 不要做什么
 

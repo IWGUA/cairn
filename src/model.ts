@@ -123,6 +123,8 @@ export interface ExperimentNode extends NodeBase {
   direction: string[];
   hypothesis: string[];
   from: string[];
+  /** 这次比的是哪次实验。不是 --from：对照不是父节点。 */
+  against: string[];
   method: string;
   conditions: string[];
   result: string;
@@ -297,6 +299,7 @@ export function newExperiment(id = "", title = ""): ExperimentNode {
     direction: [],
     hypothesis: [],
     from: [],
+    against: [],
     method: "",
     conditions: [],
     result: "",
@@ -425,7 +428,13 @@ export function validateNode(node: AnyNode): string[] {
   if (dateError) errors.push(dateError);
   if (node.kind === "experiment") {
     errors.push(...validateExperiment(node));
-    if (node.id && (node.from.includes(node.id) || node.hypothesis.includes(node.id) || node.direction.includes(node.id))) {
+    if (
+      node.id &&
+      (node.from.includes(node.id) ||
+        node.against.includes(node.id) ||
+        node.hypothesis.includes(node.id) ||
+        node.direction.includes(node.id))
+    ) {
       errors.push("实验不能引用自己");
     }
   } else if (node.kind === "finding") {
@@ -631,6 +640,7 @@ const KIND_KEYS: Record<Kind, string[]> = {
     "direction",
     "hypothesis",
     "from",
+    "against",
     "method",
     "conditions",
     "result",
@@ -743,6 +753,7 @@ export function parseNode(text: string, file?: string): ParseOutcome {
         direction: asArray(data.direction),
         hypothesis: asArray(data.hypothesis),
         from: asArray(data.from),
+        against: asArray(data.against),
         method: asString(data.method),
         conditions: asArray(data.conditions),
         result: asString(data.result),
@@ -823,6 +834,7 @@ function relationGroups(node: AnyNode): RelationGroup[] {
         { label: "属于方向", ids: node.direction },
         { label: "检验假设", ids: node.hypothesis },
         { label: "接续", ids: node.from },
+        { label: "对照", ids: node.against },
         { label: "撞到卡点", ids: node.hits },
         { label: "产出结论", ids: node.yields },
         { label: "依赖前提", ids: node.assumes },
@@ -943,6 +955,7 @@ export function serializeNode(node: AnyNode, options: SerializeOptions = {}): st
       emitList(lines, "direction", node.direction);
       emitList(lines, "hypothesis", node.hypothesis);
       emitList(lines, "from", node.from);
+      emitList(lines, "against", node.against);
       emitString(lines, "method", node.method);
       emitList(lines, "conditions", node.conditions);
       emitString(lines, "result", node.result);

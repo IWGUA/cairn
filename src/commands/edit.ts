@@ -17,6 +17,7 @@ import {
   type HypothesisNode,
 } from "../model.ts";
 import {
+  assertComparisonLink,
   assertExplanationLink,
   findOne,
   nodeState,
@@ -80,6 +81,8 @@ export function cmdEdit(ctx: Ctx): number {
   const dirRemove = getValues(ctx.args, "dir-remove");
   const ofAdd = getValues(ctx.args, "of");
   const ofRemove = getValues(ctx.args, "of-remove");
+  const againstAdd = getValues(ctx.args, "against");
+  const againstRemove = getValues(ctx.args, "against-remove");
   const poisonBy = getValues(ctx.args, "poison-by");
   const poisonReason = hasValue(ctx.args, "poison-reason") ? (getValue(ctx.args, "poison-reason") ?? "").trim() : undefined;
   const poisonClear = hasFlag(ctx.args, "poison-clear");
@@ -100,6 +103,9 @@ export function cmdEdit(ctx: Ctx): number {
   if ((ofAdd.length > 0 || ofRemove.length > 0) && node.kind !== "hypothesis") {
     throw new CairnError("wrong-kind", `--of 只用于假设节点（${node.id} 是${node.kind}）`);
   }
+  if ((againstAdd.length > 0 || againstRemove.length > 0) && node.kind !== "experiment") {
+    throw new CairnError("wrong-kind", `--against 只用于实验节点（${node.id} 是${node.kind}）`);
+  }
   const hypAddIds = hypAdd.length > 0 ? resolveRefs(ctx, hypAdd, { field: "--hyp", expect: ["hypothesis"] }) : [];
   const hypRemoveIds = hypRemove.length > 0 ? resolveRefs(ctx, hypRemove, { field: "--hyp-remove", expect: ["hypothesis"] }) : [];
   const dirAddIds = dirAdd.length > 0 ? resolveRefs(ctx, dirAdd, { field: "--dir", expect: ["direction"] }) : [];
@@ -107,6 +113,12 @@ export function cmdEdit(ctx: Ctx): number {
   const ofAddIds = ofAdd.length > 0 ? resolveRefs(ctx, ofAdd, { field: "--of", expect: ["experiment", "direction"] }) : [];
   const ofRemoveIds =
     ofRemove.length > 0 ? resolveRefs(ctx, ofRemove, { field: "--of-remove", expect: ["experiment", "direction"] }) : [];
+  const againstAddIds =
+    againstAdd.length > 0 ? resolveRefs(ctx, againstAdd, { field: "--against", expect: ["experiment"] }) : [];
+  const againstRemoveIds =
+    againstRemove.length > 0
+      ? resolveRefs(ctx, againstRemove, { field: "--against-remove", expect: ["experiment"] })
+      : [];
   if (node.kind === "experiment" && node.final && (hasValue(ctx.args, "verdict") || hasFlag(ctx.args, "final"))) {
     throw new CairnError(
       "immutable",
@@ -181,6 +193,15 @@ export function cmdEdit(ctx: Ctx): number {
           ...experiment.direction.filter((id) => !dirRemoveIds.includes(id)),
           ...dirAddIds.filter((id) => !dirRemoveIds.includes(id)),
         ])];
+      }
+      if (againstAddIds.length > 0 || againstRemoveIds.length > 0) {
+        experiment.against = [
+          ...new Set([
+            ...experiment.against.filter((id) => !againstRemoveIds.includes(id)),
+            ...againstAddIds.filter((id) => !againstRemoveIds.includes(id)),
+          ]),
+        ];
+        assertComparisonLink(ctx.session.graph, experiment.id, experiment.against);
       }
       if (hasValue(ctx.args, "result")) experiment.result = getValue(ctx.args, "result") ?? "";
       if (hasValue(ctx.args, "method")) experiment.method = getValue(ctx.args, "method") ?? "";
