@@ -84,6 +84,8 @@ cairn log "<这次>" --against <对照实验> --verdict support --final --condit
 cairn log "<这次>" --inspired-by <实验或结论> --verdict support --final --conditions order=fixed --evidence runs://...
 # 复现不是接续，也不是对照。--replicates 只记这次在把谁再做一遍，不改原来那次的判决，也不改 check 的退出码。
 cairn log "<这次>" --replicates <实验或结论> --verdict support --final --conditions host=other --evidence runs://...
+# 用过不是前提。--uses 只记这次用了谁的结果，对方作废也不重开，也不改 check 的退出码。
+cairn log "<这次>" --uses <实验或结论> --verdict support --final --conditions tail=long --evidence runs://...
 # 汇总不是产出。--gathers 只记这条结论收了哪几次，不改 check 的退出码。
 cairn fnd "<结论>" --gathers <实验> --gathers <另一次> --evidence runs://...
 # 异议不是推翻。--objects 只记哪次实验对这条提过还没回答的反对，不把结论作废，也不改 check 的退出码。
@@ -137,6 +139,7 @@ cairn-tree --direction <方向> --out <目录>         # 单方向全量导出�
 - 实验的 `against`（对照的是哪次实验）也不是树的父子。它只出现在实验节点的「跨边关系」里。
 - 实验的 `inspiredBy`（看见谁才做的）也不是树的父子。它只出现在实验节点的「跨边关系」里。
 - 实验的 `replicates`（这次在把谁再做一遍）也不是树的父子。它只出现在实验节点的「跨边关系」里。
+- 实验的 `uses`（这次用了谁的结果）也不是树的父子。它只出现在实验节点的「跨边关系」里。对方作废也不重开。
 - 结论的 `gathers`（收了哪几次实验）也不是树的父子。结论不进树；实验节点的「跨边关系」里写一行「被汇总」。
 - 结论的 `objects`（哪次实验提过还没回答的反对）也不是树的父子。结论不进树；实验节点的「跨边关系」里写一行「被记为异议」。它不把结论作废。
 - 实验的 `runs`（跑过哪几次）不是边。实验正文里写一节「跑过」，一行一条 `状态@在哪 指针`。

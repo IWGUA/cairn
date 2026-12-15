@@ -84,6 +84,11 @@ const TOOLS: ToolDefinition[] = [
           description:
             "Experiment or finding whose claim this run reproduces. Not a parent, not a comparison, and not what sparked it. Does not change the verdict or check's exit code. A replication cycle is rejected.",
         },
+        uses: {
+          ...STRING_OR_ARRAY,
+          description:
+            "Experiment or finding whose result this run used. Not a premise: the other side being superseded does not reopen this run, and check's exit code stays the same. A usage cycle is rejected.",
+        },
         ran: {
           ...STRING_OR_ARRAY,
           description:
@@ -281,6 +286,7 @@ function toolArgs(name: string, input: Record<string, unknown>, root: string): s
       }
       addList(args, "--inspired-by", input.inspiredBy);
       addList(args, "--replicates", input.replicates);
+      addList(args, "--uses", input.uses);
       addList(args, "--ran", input.ran);
       addList(args, "--artifact", input.artifact);
       for (const flag of ["method", "result", "commit", "date", "id", "body", "reopen", "exit", "scope"]) {

@@ -134,6 +134,12 @@ export interface ExperimentNode extends NodeBase {
    */
   replicates: string[];
   /**
+   * 这次用了谁的结果（实验或结论）。
+   * 不是 assumes：用过不是前提，对方作废也不会让这次重开。
+   * 空数组不写入文件，也不参与判决。
+   */
+  uses: string[];
+  /**
    * 这次实验实际跑过的记录。不是证据，也不是判决：
    * 产物仍在 evidence，跑没跑完记在这里。空数组不写入文件。
    */
@@ -452,6 +458,7 @@ export function newExperiment(id = "", title = ""): ExperimentNode {
     against: [],
     inspiredBy: [],
     replicates: [],
+    uses: [],
     runs: [],
     artifacts: [],
     method: "",
@@ -601,6 +608,7 @@ export function validateNode(node: AnyNode): string[] {
         node.against.includes(node.id) ||
         node.inspiredBy.includes(node.id) ||
         node.replicates.includes(node.id) ||
+        node.uses.includes(node.id) ||
         node.hypothesis.includes(node.id) ||
         node.direction.includes(node.id))
     ) {
@@ -837,6 +845,7 @@ const KIND_KEYS: Record<Kind, string[]> = {
     "against",
     "inspiredBy",
     "replicates",
+    "uses",
     "runs",
     "artifacts",
     "method",
@@ -964,6 +973,7 @@ export function parseNode(text: string, file?: string): ParseOutcome {
         against: asArray(data.against),
         inspiredBy: asArray(data.inspiredBy),
         replicates: asArray(data.replicates),
+        uses: asArray(data.uses),
         runs,
         artifacts,
         method: asString(data.method),
@@ -1054,6 +1064,7 @@ function relationGroups(node: AnyNode): RelationGroup[] {
         { label: "对照", ids: node.against },
         { label: "来源", ids: node.inspiredBy },
         { label: "复现", ids: node.replicates },
+        { label: "用过", ids: node.uses },
         { label: "撞到卡点", ids: node.hits },
         { label: "产出结论", ids: node.yields },
         { label: "依赖前提", ids: node.assumes },
@@ -1179,6 +1190,7 @@ export function serializeNode(node: AnyNode, options: SerializeOptions = {}): st
       emitList(lines, "against", node.against);
       emitList(lines, "inspiredBy", node.inspiredBy);
       emitList(lines, "replicates", node.replicates);
+      emitList(lines, "uses", node.uses);
       emitList(lines, "runs", node.runs.map(formatRunRecord));
       emitList(lines, "artifacts", node.artifacts.map(formatArtifactRecord));
       emitString(lines, "method", node.method);
