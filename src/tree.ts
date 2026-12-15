@@ -8,6 +8,8 @@
  * - FIELDS（必填带 *）：motivation.problem* / evidence；
  *   constraint.items*(list) / origin；objective.metric* / direction*(higher|lower) / baseline；
  *   method.idea* / hypothesis；experiment.setup / result* / verdict*(supports|refutes|inconclusive)。
+ * - 汇出论文大纲只认正文 `## Paper paragraph`（或 `## 論文段落`）到下一个同级及以上标题之间的文字；
+ *   缺这一节时主线全标「待写」。每个生成笔记都写这一节，内容只用节点已有文字，没有就写「待补」。
  * - STATUSES = exploring / main / validated / abandoned；兄弟排序 rank: main=0, validated=0,
  *   exploring=1, abandoned=2，再按创建时间。collect() 只按 parent 链接建树，不校验类型链，
  *   因此下述偏离可以渲染（只是插件 UI 的“新增子节点”菜单不提供该组合）：
@@ -964,6 +966,16 @@ export function firstSentence(text: string): string {
   return first.trim();
 }
 
+/** 第一段：按空行分段，取第一个非空块（块内换行保留）。没有空行时整段都算第一段。 */
+export function firstParagraph(text: string): string {
+  const blocks = text.trim().split(/\n\s*\n/);
+  for (const block of blocks) {
+    const paragraph = block.trim();
+    if (paragraph) return paragraph;
+  }
+  return "";
+}
+
 function yamlScalar(value: string): string {
   if (value === "") return '""';
   if (/^\s|\s$/.test(value)) return JSON.stringify(value);
@@ -1119,6 +1131,32 @@ export interface TreeEntry {
   folder: string;
   relPath: string;
   children: TreeEntry[];
+}
+
+/**
+ * thesis-tree 「汇出论文大纲」认的正文节。只复用节点里已有的文字，不编造：
+ * - motivation：方向 goal 的第一段；
+ * - experiment：result；
+ * - 其余：标题，或 idea / metric 的第一句（二者相同时只写一次）。
+ * 都没有就写「待补」。不填 objective.direction（higher/lower），也不编 method.hypothesis。
+ */
+export const PAPER_PARAGRAPH_PLACEHOLDER = "待补";
+
+export function paperParagraph(entry: TreeEntry): string {
+  const node = entry.node;
+  if (entry.thesisType === "motivation") {
+    const goal = node?.kind === "direction" ? firstParagraph(node.goal) : "";
+    return goal || PAPER_PARAGRAPH_PLACEHOLDER;
+  }
+  if (entry.thesisType === "experiment") {
+    const result = node?.kind === "experiment" ? node.result.trim() : "";
+    return result || PAPER_PARAGRAPH_PLACEHOLDER;
+  }
+  const idea = typeof entry.fields.idea === "string" ? firstSentence(entry.fields.idea) : "";
+  const metric = typeof entry.fields.metric === "string" ? firstSentence(entry.fields.metric) : "";
+  const title = entry.title.trim();
+  if (title && title !== idea && title !== metric) return title;
+  return idea || metric || title || PAPER_PARAGRAPH_PLACEHOLDER;
 }
 
 export interface TreeProjectSummary {
@@ -1858,6 +1896,9 @@ export function renderEntry(entry: TreeEntry, ctx: RenderCtx, effectiveNext: str
   }
   lines.push(`- 状态: ${entry.status}${entry.reason ? `（${entry.reason}）` : ""}`);
   lines.push(...entryBody(ctx, entry));
+  // 插件大纲只收这一节到下一个同级及以上标题之间的文字。放在正文最后，
+  // 前面的 ## 说明不会被卷进来，后面也没有同级标题把它截断。
+  lines.push("", "## Paper paragraph", "", paperParagraph(entry));
   return `${lines.join("\n")}\n`;
 }
 

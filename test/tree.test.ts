@@ -20,6 +20,7 @@ import {
   frontmatterField,
   isPlanDirection,
   loadTreeGraph,
+  PAPER_PARAGRAPH_PLACEHOLDER,
   sanitizeName,
   setPlanMarker,
   type TreeEntry,
@@ -356,6 +357,8 @@ describe("tree: 输出文件", () => {
       expect(frontmatterField(exp.text, "result")).toBe("2.8 分钟");
       expect(frontmatterField(exp.text, "verdict")).toBe("supports");
       expect(frontmatterField(exp.text, "status_date")).toBe("2026-12-02");
+      expect(exp.text).toContain("## Paper paragraph");
+      expect(exp.text).toContain("2.8 分钟");
       expect(exp.text).toContain("## 产出结论/前提");
       expect(exp.text).toContain("fnd-out");
 
@@ -385,6 +388,62 @@ describe("tree: 输出文件", () => {
           expect(basenames.has(match![1]!)).toBe(true);
         }
       }
+    } finally {
+      fixture.cleanup();
+    }
+  });
+
+  test("Paper paragraph：实验用 result，方向用 goal 第一段，其余用已有标题或首句，缺文字写待补", () => {
+    const { fixture, byCairn } = exportFixture();
+    try {
+      const draftOf = (text: string): string => {
+        const lines = text.replace(/^---\n[\s\S]*?\n---\n?/, "").split("\n");
+        let level = 0;
+        const out: string[] = [];
+        for (const line of lines) {
+          const heading = /^(#{1,6})\s+(.*?)\s*$/.exec(line);
+          if (!level) {
+            if (heading && (heading[2] === "Paper paragraph" || heading[2] === "論文段落")) level = heading[1]!.length;
+            continue;
+          }
+          if (heading && heading[1]!.length <= level) break;
+          out.push(line);
+        }
+        return out.join("\n").trim();
+      };
+
+      const supported = byCairn.get("exp-hyp-supported")!;
+      expect(supported.text).toContain("## Paper paragraph");
+      expect(draftOf(supported.text)).toBe("2.8 分钟");
+      expect(draftOf(supported.text)).not.toContain("连续跑 5 次");
+
+      const open = byCairn.get("exp-open-main")!;
+      expect(open.text).toContain("## Paper paragraph");
+      expect(draftOf(open.text)).toBe(PAPER_PARAGRAPH_PLACEHOLDER);
+
+      const motivation = byCairn.get("dir-main")!;
+      expect(draftOf(motivation.text)).toBe("把构建压到 5 分钟以内。后续说明不进 metric");
+
+      const method = byCairn.get("hyp-supported")!;
+      expect(draftOf(method.text)).toBe("假设-已支持");
+      expect(frontmatterField(method.text, "hypothesis")).toBe("");
+
+      const objective = byCairn.get("synthetic:objective:dir-main")!;
+      expect(draftOf(objective.text)).toBe("主线方向 · 目标");
+      expect(frontmatterField(objective.text, "direction")).toBe("");
+      expect(objective.text).not.toMatch(/higher|lower/);
+
+      const bucket = [...byCairn.values()].find((file) => frontmatterField(file.text, "cairn_id")?.startsWith("synthetic:bucket:"));
+      expect(bucket).toBeDefined();
+      expect(draftOf(bucket!.text)).toBe("未挂假设的实验");
+
+      const blocker = byCairn.get("blk-open")!;
+      expect(draftOf(blocker.text)).toBe("配额上限卡点");
+
+      const unowned = byCairn.get("synthetic:unowned")!;
+      expect(draftOf(unowned.text)).toBe(PAPER_PARAGRAPH_PLACEHOLDER);
+      const unownedObjective = byCairn.get("synthetic:objective:__unowned__")!;
+      expect(draftOf(unownedObjective.text)).toBe("未归属方向 · 目标");
     } finally {
       fixture.cleanup();
     }
