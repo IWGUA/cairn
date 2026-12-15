@@ -327,11 +327,12 @@ describe("改进 B3–B8", () => {
       const stats = await runInProcess(["--root", project.root, "stats", "--json"]);
       const doctorJson = JSON.parse(doctor.out) as {
         errors: unknown[];
-        warnings: unknown[];
+        warnings: Array<{ code?: string }>;
         evidenceIssues: Array<{ evidence: string; code: string; reason: string; field: string; repo: string; suggestedCommand: string | null }>;
         health: { currentBlockingErrors: number; nonBlockingIssues: number };
       };
       const statsJson = JSON.parse(stats.out) as {
+        badDate: number;
         issues: { errors: number; warnings: number };
         health: { currentBlockingErrors: number; nonBlockingIssues: number };
       };
@@ -362,6 +363,7 @@ describe("改进 B3–B8", () => {
       expect(doctorJson.health.currentBlockingErrors).toBe(doctorJson.errors.length);
       expect(statsJson.issues).toEqual({ errors: doctorJson.errors.length, warnings: doctorJson.warnings.length });
       expect(statsJson.health).toEqual(doctorJson.health);
+      expect(statsJson.badDate).toBe(doctorJson.warnings.filter((item) => item.code === "bad-date").length);
       expect(stats.code).toBe(doctor.code);
     } finally {
       project.cleanup();

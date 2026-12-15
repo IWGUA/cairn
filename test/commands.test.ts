@@ -1557,14 +1557,60 @@ describe("beads id", () => {
 
       const json = await runInProcess(["--root", root, "--json", "stats"]);
       expect(json.code, json.err).toBe(0);
-      const data = JSON.parse(json.out) as { experimentsWithBead: number };
+      const data = JSON.parse(json.out) as { experimentsWithBead: number; badDate: number };
       expect(data.experimentsWithBead).toBe(1);
+      expect(data.badDate).toBe(0);
       expect(json.out).not.toContain("bd-a1b2");
 
       const human = await runInProcess(["--root", root, "stats"]);
       expect(human.code, human.err).toBe(0);
       expect(human.out).toContain("记了 beads id: 1");
+      expect(human.out).toContain("日期不是合法公历日: 0");
       expect(human.out).not.toContain("bd-a1b2");
+    } finally {
+      cleanup();
+    }
+  });
+
+  test("stats 把非法公历日单独计数，零也列出，不改节点", async () => {
+    const { root, cleanup } = tempDir();
+    try {
+      const init = await runInProcess(["--root", root, "init", "--name", "stats-date"]);
+      expect(init.code, init.err).toBe(0);
+      const badDay = await runInProcess(["--root", root, "log", "二月三十", "--id", "exp-bad-day"]);
+      expect(badDay.code, badDay.err).toBe(0);
+      const badMonth = await runInProcess(["--root", root, "log", "十三月", "--id", "exp-bad-month"]);
+      expect(badMonth.code, badMonth.err).toBe(0);
+      const leap = await runInProcess(["--root", root, "log", "闰日", "--id", "exp-leap", "--date", "2024-02-29"]);
+      expect(leap.code, leap.err).toBe(0);
+
+      const dayPath = join(root, ".cairn", "nodes", "exp-bad-day.md");
+      const monthPath = join(root, ".cairn", "nodes", "exp-bad-month.md");
+      const leapPath = join(root, ".cairn", "nodes", "exp-leap.md");
+      writeFileSync(dayPath, readFileSync(dayPath, "utf8").replace(/^date: .*$/m, "date: 2026-02-30"));
+      writeFileSync(monthPath, readFileSync(monthPath, "utf8").replace(/^date: .*$/m, "date: 2026-13-01"));
+      const dayBefore = readFileSync(dayPath, "utf8");
+      const monthBefore = readFileSync(monthPath, "utf8");
+      const leapBefore = readFileSync(leapPath, "utf8");
+
+      const json = await runInProcess(["--root", root, "--json", "stats"]);
+      expect(json.code, json.err).toBe(0);
+      const data = JSON.parse(json.out) as {
+        badDate: number;
+        issues: { errors: number; warnings: number };
+      };
+      expect(data.badDate).toBe(2);
+      expect(data.badDate).toBeLessThanOrEqual(data.issues.warnings);
+      // open 且没写 method 的实验另有一条警告，非法日期是在这之上的 2。
+      expect(data.issues.warnings).toBe(data.badDate + 1);
+
+      const human = await runInProcess(["--root", root, "stats"]);
+      expect(human.code, human.err).toBe(0);
+      expect(human.out).toContain("日期不是合法公历日: 2");
+      expect(human.out).toContain(`数据问题: 0 error · ${data.issues.warnings} warning`);
+      expect(readFileSync(dayPath, "utf8")).toBe(dayBefore);
+      expect(readFileSync(monthPath, "utf8")).toBe(monthBefore);
+      expect(readFileSync(leapPath, "utf8")).toBe(leapBefore);
     } finally {
       cleanup();
     }
