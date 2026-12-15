@@ -199,6 +199,7 @@ function checkItemLines(ctx: Ctx, item: CheckItem): string[] {
 
   if (node.kind === "experiment") {
     const bits: string[] = [];
+    if (node.bead) bits.push(`beads: ${node.bead}`);
     if (node.conditions.length > 0) bits.push(`条件: ${node.conditions.join(" · ")}`);
     bits.push(`证据 ${evidencePointers(node).length} 条`);
     if (node.assumes.length > 0) {
@@ -300,6 +301,7 @@ export function cmdCheck(ctx: Ctx): number {
         score: item.score,
         field: item.field,
         signals: item.signals,
+        ...(item.node.kind === "experiment" && item.node.bead ? { bead: item.node.bead } : {}),
       })),
       summary,
       exitCode,
