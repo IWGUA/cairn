@@ -116,6 +116,12 @@ const TOOLS: ToolDefinition[] = [
           description:
             "One sentence: where this result applies. Not a condition axis and not a verdict. Leaving it empty is not a claim that it applies everywhere. Does not change check's exit code.",
         },
+        confidence: {
+          type: "string",
+          enum: ["low", "medium", "high"],
+          description:
+            "How strongly this result is held. Not a verdict. Omitting it is not medium, and it does not change check's exit code. Findings still default to medium; this field is only the experiment.",
+        },
         commit: { type: "string" },
         date: { type: "string" },
         id: { type: "string" },
@@ -289,7 +295,7 @@ function toolArgs(name: string, input: Record<string, unknown>, root: string): s
       addList(args, "--uses", input.uses);
       addList(args, "--ran", input.ran);
       addList(args, "--artifact", input.artifact);
-      for (const flag of ["method", "result", "commit", "date", "id", "body", "reopen", "exit", "scope"]) {
+      for (const flag of ["method", "result", "commit", "date", "id", "body", "reopen", "exit", "scope", "confidence"]) {
         addString(args, `--${flag}`, input[flag]);
       }
       addBead(args, input);

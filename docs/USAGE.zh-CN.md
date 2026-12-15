@@ -93,6 +93,7 @@ cairn log "关闭 sourcemap 能否缩短构建" \
 - 这次产出了哪些文件，用 `--artifact 产物|指针`。这不是 `--evidence`，也不是 `--ran`：只记文件在哪，不改判决，也不改 `check` 的退出码。事后用 `edit --artifact` 追加、`--artifact-remove` 按同一行摘除。缺产物名或指针的行写不进去；手写的坏行会让整份节点读不进来。
 - 什么情况算这次做完，用 `--exit "<一句>"`，写进 `exitCriteria`。这不是判决，也不改 `check` 的退出码；搜到这句话只是正文命中。事后用 `edit --exit` 改，`--exit ""` 去掉。已定案也能改。不进 `verdict`。
 - 这次结果或这条结论在哪一段成立，用 `--scope "<一句>"`，写进 `scope`。这不是 `conditions`（轴=值），也不改 `check` 的退出码；没写不等于到处成立。搜到这句话只是正文命中，命中该节点时会带上这句。实验用 `log --scope`，结论用 `fnd --scope`。事后用 `edit --scope` 改，`--scope ""` 去掉。已定案也能改。不进 `verdict`。
+- 这次结果有多把握，用 `--confidence low|medium|high`，写进实验的 `confidence`。这不是判决，也不是结论的缺省 medium：实验没写不等于 medium。不改 `check` 的退出码，假设状态也不看它。搜到这个词只是正文命中，命中该实验时会带上这句。事后用 `edit --confidence` 改，`--confidence ""` 去掉。已定案也能改。不进 `verdict`。别的词写不进去。
 - 坏测量落在哪一段，用 `edit --poison-scope "<一句>"`，写进 `poisonScope`。这不是 `scope`：只能记在已经标成测量不可信的实验上，不改 `check` 的退出码；没写不等于坏测量到处都算数，写了也不把 exit 4 变回 3。搜到这句话只是正文命中。`--poison-scope ""` 只去掉这句，`--poison-clear` 连标记一起去掉。
 - 新建和 `import` 拒绝不存在的公历日，例如 `2026-13-01`、`2026-02-30`；闰年 `2024-02-29` 接受。已经写在文件里的坏日期，`doctor` 报 `bad-date`，不自动改。
 

@@ -100,6 +100,7 @@ export function cmdBrief(ctx: Ctx): number {
       ...(experiment.bead ? { bead: experiment.bead } : {}),
       ...(experiment.exitCriteria.trim() ? { exitCriteria: experiment.exitCriteria.trim() } : {}),
       ...(experiment.scope.trim() ? { scope: experiment.scope.trim() } : {}),
+      ...(experiment.confidence.trim() ? { confidence: experiment.confidence.trim() } : {}),
     })),
     retryable: retryable.map((node) => ({ id: node.id, kind: node.kind, title: node.title })),
     stale: stale.map((node) => ({
@@ -114,6 +115,7 @@ export function cmdBrief(ctx: Ctx): number {
       date: experiment.date,
       conditions: experiment.conditions,
       ...(experiment.scope.trim() ? { scope: experiment.scope.trim() } : {}),
+      ...(experiment.confidence.trim() ? { confidence: experiment.confidence.trim() } : {}),
     })),
   };
 
@@ -147,9 +149,10 @@ export function cmdBrief(ctx: Ctx): number {
     const bead = experiment.bead ? ` · beads: ${experiment.bead}` : "";
     const exitCriteria = experiment.exitCriteria.trim() ? ` · 收尾: ${experiment.exitCriteria.trim()}` : "";
     const scope = experiment.scope.trim() ? ` · 范围: ${experiment.scope.trim()}` : "";
+    const confidence = experiment.confidence.trim() ? ` · 置信度: ${experiment.confidence.trim()}` : "";
     out.push(
       line(
-        `- ${experiment.id}${experiment.verdict === "untriaged" ? "（未判读）" : ""}${bead}${exitCriteria}${scope} ｜ ${experiment.title}`,
+        `- ${experiment.id}${experiment.verdict === "untriaged" ? "（未判读）" : ""}${bead}${exitCriteria}${scope}${confidence} ｜ ${experiment.title}`,
       ),
     );
   }
@@ -182,7 +185,8 @@ export function cmdBrief(ctx: Ctx): number {
   for (const experiment of recentDeadEnds as ExperimentNode[]) {
     const conditions = experiment.conditions.length > 0 ? ` ［${experiment.conditions.join(", ")}］` : "";
     const scope = experiment.scope.trim() ? ` · 范围: ${experiment.scope.trim()}` : "";
-    out.push(line(`- ${experiment.date || "—"} ${experiment.id} ｜ ${experiment.title}${conditions}${scope}`));
+    const confidence = experiment.confidence.trim() ? ` · 置信度: ${experiment.confidence.trim()}` : "";
+    out.push(line(`- ${experiment.date || "—"} ${experiment.id} ｜ ${experiment.title}${conditions}${scope}${confidence}`));
   }
 
   out.push("");

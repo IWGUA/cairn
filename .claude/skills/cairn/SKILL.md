@@ -102,6 +102,8 @@ cairn log "<标题>" --exit "3 个 seed 方差稳住"
 # 适用范围不是条件，也不是判决。--scope 只划定在哪一段成立，不改 check 的退出码。没写不等于到处成立。
 cairn log "<标题>" --scope "只在 chunked reader、文件大于 2GB"
 cairn fnd "<结论>" --scope "不含 streaming"
+# 把握不是判决。实验的 --confidence 只记 low、medium 或 high，不改 check 的退出码。没写不等于 medium。
+cairn log "<标题>" --confidence low --verdict refute --final --conditions k=64 --evidence runs://k64
 cairn resolve "<卡点>" --by <节点>
 cairn frontier --conditions ios=26.0
 cairn edit <id> --alias +别名 --evidence-append path:line
@@ -149,6 +151,7 @@ cairn-tree --direction <方向> --out <目录>         # 单方向全量导出�
 - 实验的 `artifacts`（产出了哪些文件）也不是边。实验正文里写一节「产物」，一行一条 `产物 指针`。
 - 实验的 `exitCriteria`（什么情况算做完）不是边，也不是判决。实验正文里有才写一行「收尾」。
 - 实验的 `scope`（结果在哪一段成立）不是边，也不是判决。实验正文里有才写一行「范围」。结论的 `scope` 不进树。没写不等于到处成立。
+- 实验的 `confidence`（这次结果的把握：low / medium / high）不是边，也不是判决。实验正文里有才写一行「置信度」。没写不等于 medium，写了也不改 check 的退出码。结论的置信度不进树。
 - 实验的 `poisonScope`（坏测量落在哪一段）不是边，也不是结果的 `scope`。测量不可信那一行下面，有才写一行「测量范围」。没写不等于坏测量到处都算数，写了也不改 check 的退出码。
 
 ## 4. 不要做什么

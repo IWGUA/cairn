@@ -269,6 +269,12 @@ function recordedScope(node: AnyNode): string {
   return node.scope.trim();
 }
 
+/** 实验写下的把握。空串表示没写，也不表示 medium。结论的置信度不从这里走。 */
+function recordedConfidence(node: AnyNode): string {
+  if (node.kind !== "experiment") return "";
+  return node.confidence.trim();
+}
+
 function experimentVerdictMark(experiment: ExperimentNode): string {
   return `${VERDICT_LABEL[experiment.verdict]}${experiment.final ? "·定案" : ""}`;
 }
@@ -412,12 +418,14 @@ function checkItemLines(ctx: Ctx, item: CheckItem): string[] {
   const fieldLabel =
     item.field === "mixed" ? "mixed" : item.field === "alias" ? "alias" : item.field;
   const scope = recordedScope(node);
+  const confidence = recordedConfidence(node);
   const lines: string[] = [
     `${roleIcon(ctx, item)} ${node.id}  ${ctx.session.store.label(node.kind)} · ${state.label}${node.date ? ` · ${node.date}` : ""}`,
     `   ${node.title}`,
     `   命中: field=${fieldLabel}`,
   ];
   if (scope) lines.push(`   范围: ${scope}`);
+  if (confidence) lines.push(`   置信度: ${confidence}`);
   const poisonScope = item.signals.poisonedEvidence?.poisonScope?.trim() ?? "";
   if (poisonScope) lines.push(`   测量范围: ${poisonScope}`);
   lines.push(...voidedRunLines(node));
@@ -536,6 +544,7 @@ export function cmdCheck(ctx: Ctx): number {
         signals: item.signals,
         ...(item.node.kind === "experiment" && item.node.bead ? { bead: item.node.bead } : {}),
         ...(recordedScope(item.node) ? { scope: recordedScope(item.node) } : {}),
+        ...(recordedConfidence(item.node) ? { confidence: recordedConfidence(item.node) } : {}),
         ...(item.signals.poisonedEvidence?.poisonScope
           ? { poisonScope: item.signals.poisonedEvidence.poisonScope }
           : {}),
@@ -646,6 +655,7 @@ export function cmdWhy(ctx: Ctx): number {
     if (node.method) lines.push(`   方法: ${node.method}`);
     if (node.exitCriteria.trim()) lines.push(`   收尾: ${node.exitCriteria.trim()}`);
     if (node.scope.trim()) lines.push(`   范围: ${node.scope.trim()}`);
+    if (node.confidence.trim()) lines.push(`   置信度: ${node.confidence.trim()}`);
     if (node.poisonScope.trim()) lines.push(`   测量范围: ${node.poisonScope.trim()}`);
     if (node.result) lines.push(`   结果: ${node.result}`);
     if (node.conditions.length > 0) lines.push(`   条件: ${node.conditions.join(" · ")}`);
@@ -904,6 +914,7 @@ export function cmdFrontier(ctx: Ctx): number {
         ...(experiment.bead ? { bead: experiment.bead } : {}),
         ...(experiment.exitCriteria.trim() ? { exitCriteria: experiment.exitCriteria.trim() } : {}),
         ...(experiment.scope.trim() ? { scope: experiment.scope.trim() } : {}),
+        ...(experiment.confidence.trim() ? { confidence: experiment.confidence.trim() } : {}),
       })),
       retryable: retryable.map((node) => ({ id: node.id, kind: node.kind, title: node.title })),
       stale: stale.map((node) => ({
@@ -981,6 +992,7 @@ export function cmdFrontier(ctx: Ctx): number {
     ctx.out(`  ${experiment.verdict === "untriaged" ? "◻" : "▶"} ${experiment.id}${bead}  ${experiment.title}${badDate}`);
     if (experiment.exitCriteria.trim()) ctx.out(`     收尾: ${experiment.exitCriteria.trim()}`);
     if (experiment.scope.trim()) ctx.out(`     范围: ${experiment.scope.trim()}`);
+    if (experiment.confidence.trim()) ctx.out(`     置信度: ${experiment.confidence.trim()}`);
   }
 
   ctx.out("");

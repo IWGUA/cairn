@@ -162,6 +162,11 @@ export interface ExperimentNode extends NodeBase {
    * 空串表示没写，不写入文件，也不表示到处成立。
    */
   scope: string;
+  /**
+   * 这次结果的把握：low / medium / high。
+   * 不是判决，也不是结论的缺省 medium。空串表示没写，不写入文件。
+   */
+  confidence: string;
   conditions: string[];
   result: string;
   verdict: Verdict;
@@ -457,6 +462,10 @@ export function isBlockerStatusValue(value: unknown): value is BlockerStatus {
   return typeof value === "string" && (BLOCKER_STATUSES as readonly string[]).includes(value);
 }
 
+export function isConfidenceValue(value: unknown): value is Confidence {
+  return typeof value === "string" && (CONFIDENCES as readonly string[]).includes(value);
+}
+
 // ---------------------------------------------------------------------------
 // 空节点构造器
 // ---------------------------------------------------------------------------
@@ -498,6 +507,7 @@ export function newExperiment(id = "", title = ""): ExperimentNode {
     method: "",
     exitCriteria: "",
     scope: "",
+    confidence: "",
     conditions: [],
     result: "",
     verdict: "open",
@@ -599,6 +609,9 @@ export function validateExperiment(node: ExperimentNode): string[] {
   }
   if (node.verdict === "inconclusive" && !node.result.trim() && !stripHeading(node.body)) {
     errors.push("inconclusive 必须写明原因（--result，例：样本不足 / 噪声 / 实现 bug / 环境）");
+  }
+  if (node.confidence && !isConfidenceValue(node.confidence)) {
+    errors.push(`置信度 "${node.confidence}" 不是 low / medium / high`);
   }
   errors.push(...conditionListErrors(node.conditions));
   if (node.bead) {
@@ -886,6 +899,7 @@ const KIND_KEYS: Record<Kind, string[]> = {
     "method",
     "exitCriteria",
     "scope",
+    "confidence",
     "conditions",
     "result",
     "verdict",
@@ -992,6 +1006,10 @@ export function parseNode(text: string, file?: string): ParseOutcome {
       if (!isEvidenceStatusValue(evidenceStatusRaw)) {
         return { node: null, error: `${id}: 无效的 evidenceStatus "${evidenceStatusRaw}"` };
       }
+      const confidenceRaw = asString(data.confidence).trim();
+      if (confidenceRaw && !isConfidenceValue(confidenceRaw)) {
+        return { node: null, error: `${id}: 无效的 confidence "${confidenceRaw}"` };
+      }
       let runs: RunRecord[];
       let artifacts: ArtifactRecord[];
       try {
@@ -1015,6 +1033,7 @@ export function parseNode(text: string, file?: string): ParseOutcome {
         method: asString(data.method),
         exitCriteria: asString(data.exitCriteria).trim(),
         scope: asString(data.scope).trim(),
+        confidence: confidenceRaw,
         conditions: asArray(data.conditions),
         result: asString(data.result),
         verdict: verdictRaw,
@@ -1233,6 +1252,7 @@ export function serializeNode(node: AnyNode, options: SerializeOptions = {}): st
       emitString(lines, "method", node.method);
       emitString(lines, "exitCriteria", node.exitCriteria.trim());
       emitString(lines, "scope", node.scope.trim());
+      emitString(lines, "confidence", node.confidence.trim());
       emitList(lines, "conditions", node.conditions);
       emitString(lines, "result", node.result);
       lines.push(`verdict: ${node.verdict}`);

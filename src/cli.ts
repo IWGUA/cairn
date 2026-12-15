@@ -111,12 +111,13 @@ const FLAG_HELP: Record<string, string> = {
   reopen: "定案否定的人写重开条件（一句）。空字符串等于没有；不改变 check 退出码",
   exit: "收尾标准（一句）：什么情况算这次做完。空字符串等于没有；不改判决，也不改 check 退出码",
   scope: "适用范围（一句）：这次结果或这条结论在哪一段成立。空字符串等于没有；不是条件轴，不改判决，也不改 check 退出码。没写不等于到处成立",
+  confidence:
+    "置信度 low/medium/high。结论在 fnd 时缺省 medium。实验不缺省：没写不等于 medium，也不改判决和 check 退出码；空字符串等于没写",
   goal: "方向目标",
   status: "状态（方向: active/paused/dead/done；卡点: open/resolved）",
   needs: "前置结论（可重复）",
   type: "卡点类型: mechanism/environment/resource/tooling/knowledge/unknown",
   by: "解掉卡点的节点（可重复）",
-  confidence: "置信度 low/medium/high（默认 medium）",
   supersedes: "被新结论推翻的旧结论（可重复）",
   kind: "按类型过滤",
   direction: "按方向过滤 / 渲染方向子图",
@@ -156,13 +157,14 @@ const COMMANDS: Record<string, CommandSpec> = {
   log: {
     summary: "记录一次实验，可一步到定案",
     usage:
-      'cairn log "<标题>" [--verdict …] [--final] [--reopen "<一句>"] [--exit "<一句>"] [--scope "<一句>"] [--of <观察>] [--hyp new:<解释>] [--against <实验>] [--inspired-by <实验或结论>] [--replicates <实验或结论>] [--uses <实验或结论>] [--ran 状态@在哪|指针] [--artifact 产物|指针] [--bead bd-…] [--hits …] [--yields …] …',
+      'cairn log "<标题>" [--verdict …] [--final] [--reopen "<一句>"] [--exit "<一句>"] [--scope "<一句>"] [--confidence low|medium|high] [--of <观察>] [--hyp new:<解释>] [--against <实验>] [--inspired-by <实验或结论>] [--replicates <实验或结论>] [--uses <实验或结论>] [--ran 状态@在哪|指针] [--artifact 产物|指针] [--bead bd-…] [--hits …] [--yields …] …',
     flags: {
       verdict: "value",
       final: "bool",
       reopen: "value",
       exit: "value",
       scope: "value",
+      confidence: "value",
       bead: "value",
       dir: "value",
       hyp: "value",
@@ -215,7 +217,7 @@ const COMMANDS: Record<string, CommandSpec> = {
   edit: {
     summary: "编辑节点（不改已定案 verdict）；可追加 evidence，可用 --hyp/--dir 事后补挂，可标测量不可信",
     usage:
-      'cairn edit <id> [--title …] [--bead …] [--exit "<一句>"] [--scope "<一句>"] [--hyp …] [--dir …] [--of …] [--of-remove …] [--against …] [--against-remove …] [--inspired-by …] [--inspired-by-remove …] [--replicates …] [--replicates-remove …] [--uses …] [--uses-remove …] [--gathers …] [--gathers-remove …] [--objects …] [--objects-remove …] [--ran …] [--ran-remove …] [--artifact …] [--artifact-remove …] [--poison-by …] [--poison-reason …] [--poison-scope "<一句>"] [--poison-clear] [--alias +a/−a …] [--status …] [--type …] [--conditions-append …]',
+      'cairn edit <id> [--title …] [--bead …] [--exit "<一句>"] [--scope "<一句>"] [--confidence low|medium|high] [--hyp …] [--dir …] [--of …] [--of-remove …] [--against …] [--against-remove …] [--inspired-by …] [--inspired-by-remove …] [--replicates …] [--replicates-remove …] [--uses …] [--uses-remove …] [--gathers …] [--gathers-remove …] [--objects …] [--objects-remove …] [--ran …] [--ran-remove …] [--artifact …] [--artifact-remove …] [--poison-by …] [--poison-reason …] [--poison-scope "<一句>"] [--poison-clear] [--alias +a/−a …] [--status …] [--type …] [--conditions-append …]',
     flags: {
       title: "value",
       bead: "value",
@@ -254,6 +256,7 @@ const COMMANDS: Record<string, CommandSpec> = {
       method: "value",
       exit: "value",
       scope: "value",
+      confidence: "value",
       commit: "value",
       conditions: "value",
       "conditions-append": "value",

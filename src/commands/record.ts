@@ -6,6 +6,7 @@ import { CairnError } from "../errors.ts";
 import {
   BLOCKER_STATUSES,
   BLOCKER_TYPES,
+  CONFIDENCES,
   blankNode,
   bodyWithHeading,
   calendarDateError,
@@ -14,6 +15,7 @@ import {
   HYPOTHESIS_STATUS_LABEL,
   isBlockerStatusValue,
   isBlockerTypeValue,
+  isConfidenceValue,
   isDirectionStatusValue,
   isValidId,
   isVerdictValue,
@@ -91,6 +93,19 @@ export function exitCriteriaArg(ctx: Ctx): string | undefined {
 export function scopeArg(ctx: Ctx): string | undefined {
   if (!hasValue(ctx.args, "scope")) return undefined;
   return (getValue(ctx.args, "scope") ?? "").trim();
+}
+
+/** 未传 --confidence 时返回 undefined；传入则 trim。空串表示没写。不是 low/medium/high 就拒绝。 */
+export function confidenceArg(ctx: Ctx): string | undefined {
+  if (!hasValue(ctx.args, "confidence")) return undefined;
+  const value = (getValue(ctx.args, "confidence") ?? "").trim();
+  if (value !== "" && !isConfidenceValue(value)) {
+    throw new CairnError(
+      "bad-confidence",
+      `无效的置信度: ${value}（可选: ${CONFIDENCES.join(" / ")}，或空字符串表示没写）`,
+    );
+  }
+  return value;
 }
 
 function assertReopenAllowed(reopen: string | undefined, verdict: string, final: boolean): void {
@@ -267,6 +282,7 @@ export function cmdLog(ctx: Ctx): number {
   assertReopenAllowed(reopen, verdictRaw, final);
   const exitCriteria = exitCriteriaArg(ctx);
   const scope = scopeArg(ctx);
+  const confidence = confidenceArg(ctx);
 
   const node = newExperiment("", title);
   node.verdict = verdictRaw;
@@ -274,6 +290,7 @@ export function cmdLog(ctx: Ctx): number {
   node.method = getValue(ctx.args, "method") ?? "";
   node.exitCriteria = exitCriteria ?? "";
   node.scope = scope ?? "";
+  node.confidence = confidence ?? "";
   node.result = getValue(ctx.args, "result") ?? "";
   node.commit = getValue(ctx.args, "commit") ?? "";
   node.conditions = getValues(ctx.args, "conditions");

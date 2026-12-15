@@ -354,6 +354,20 @@ cairn fnd "chunked reader 不适合大文件" --id fnd-oom --scope "不含 strea
 
 cairn-tree 不把这句话当成边。实验正文里有才写一行「范围」。结论不进树。
 
+### 置信度
+
+这次结果有多把握，用 `confidence` 记 `low` / `medium` / `high`。这不是判决，也不是结论上的那一格：结论缺省 `medium`，实验不缺省。没写不等于 medium，也不等于高把握。定案否定仍要条件和证据。`check` 能搜到这个词，命中算正文，退出码不看它；命中这个实验时会把这句一起打出来，免得把一次没把握的否定读成已经坐实。
+
+```bash
+cairn log "k=64 看起来不行" --id exp-k64 \
+  --verdict refute --final --conditions k=64 --evidence runs://k64 \
+  --confidence low
+```
+
+`edit --confidence` 改，`--confidence ""` 去掉。已定案也能改，因为这不改 `verdict` / `final`。不进 `verdict`。写了 `low` 也不把 exit 3 变成 4，假设状态也不看它。不是这三个词的值写不进去；已经写进文件的坏值会让整份节点读不进来。
+
+cairn-tree 不把这句话当成边。实验正文里有才写一行「置信度」。
+
 ### 汇总
 
 一条结论收了哪几次实验，用 `gathers` 指那些实验。这不是 `yields`：产出是实验说「这次得出了它」，汇总是结论说「我把这几次收成一条」。判决、假设状态和重开信号都不看它。
@@ -423,7 +437,7 @@ cairn edit exp-seed --poison-by fnd-bad-metric --poison-reason "脚本把合法�
 |---|---|---|---|
 | `direction` 方向 | 一条进攻路线 / 研究方向 | `goal` `needs` `hits` `assumes` | active / paused / dead / done（手填） |
 | `hypothesis` 假设 | 一条可证伪的断言 | `direction` | **派生**：open / supported / refuted / mixed |
-| `experiment` 实验 | 一次具体尝试 | `hypothesis` `direction` `from` `against` `inspiredBy` `replicates` `uses` `runs` `method` `exitCriteria` `scope` `conditions` `result` `verdict` `final` `hits` `yields` `assumes` `evidence` `commit` `reopen`；不可信时才写 `evidenceStatus: poisoned` `poisonedBy` `poisonReason` `poisonScope` | 见“判决” |
+| `experiment` 实验 | 一次具体尝试 | `hypothesis` `direction` `from` `against` `inspiredBy` `replicates` `uses` `runs` `method` `exitCriteria` `scope` `confidence` `conditions` `result` `verdict` `final` `hits` `yields` `assumes` `evidence` `commit` `reopen`；不可信时才写 `evidenceStatus: poisoned` `poisonedBy` `poisonReason` `poisonScope` | 见“判决” |
 | `blocker` 卡点 | 规范化的障碍（同一堵墙只有一个） | `type` `status` `resolvedBy` | open / resolved |
 | `finding` 结论 | 已立住的一条知识 | `confidence` `scope` `conditions` `supersedes` `assumes` `evidence` `gathers` `objects` | 被 `supersedes` 指向即“已作废” |
 

@@ -147,6 +147,8 @@ export interface ExperimentNode extends NodeBase {
   exitCriteria: string;
   /** 这次结果在哪一段成立。不是判决。空串表示没有，也不表示到处成立。 */
   scope: string;
+  /** 这次结果的把握。不是判决。空串表示没写，也不表示 medium。 */
+  confidence: string;
   conditions: string[];
   result: string;
   verdict: Verdict;
@@ -521,6 +523,7 @@ const KIND_NODE_KEYS: Record<Kind, string[]> = {
     "method",
     "exitCriteria",
     "scope",
+    "confidence",
     "conditions",
     "result",
     "verdict",
@@ -611,6 +614,10 @@ function parseTreeNodeFile(text: string, file: string): AnyNode {
       if (evidenceStatusRaw !== "clean" && evidenceStatusRaw !== "poisoned") {
         return fail(`${id}: 无效的 evidenceStatus "${evidenceStatusRaw}"`);
       }
+      const confidenceRaw = yamlAsString(data.confidence).trim();
+      if (confidenceRaw !== "" && confidenceRaw !== "low" && confidenceRaw !== "medium" && confidenceRaw !== "high") {
+        return fail(`${id}: 无效的 confidence "${confidenceRaw}"`);
+      }
       let runs: TreeRun[];
       let artifacts: TreeArtifact[];
       try {
@@ -634,6 +641,7 @@ function parseTreeNodeFile(text: string, file: string): AnyNode {
         method: yamlAsString(data.method),
         exitCriteria: yamlAsString(data.exitCriteria).trim(),
         scope: yamlAsString(data.scope).trim(),
+        confidence: confidenceRaw,
         conditions: yamlAsArray(data.conditions),
         result: yamlAsString(data.result),
         verdict: verdictRaw,
@@ -2120,6 +2128,7 @@ function experimentBody(ctx: RenderCtx, entry: TreeEntry, experiment: Experiment
   lines.push(`- method: ${experiment.method || "(未记录)"}`);
   if (experiment.exitCriteria.trim()) lines.push(`- 收尾: ${experiment.exitCriteria.trim()}`);
   if (experiment.scope.trim()) lines.push(`- 范围: ${experiment.scope.trim()}`);
+  if (experiment.confidence.trim()) lines.push(`- 置信度: ${experiment.confidence.trim()}`);
   lines.push(`- conditions: ${experiment.conditions.length > 0 ? experiment.conditions.join("; ") : "(无)"}`);
   lines.push(`- result: ${experiment.result || "(未记录)"}`);
   if (experiment.runs.length > 0) {
