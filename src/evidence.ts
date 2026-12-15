@@ -373,7 +373,14 @@ export function evidenceIssues(nodes: Iterable<AnyNode>, options: EvidenceCheckO
           ? `git -C ${shellQuote(repo)} log -1 ${shellQuote(sha)}`
           : undefined;
         issues.push(
-          issue(node, "warning", "evidence-commit-missing", pointer, "commit-not-in-repo", "提交不在仓库", {
+          issue(
+            node,
+            "warning",
+            "evidence-commit-missing",
+            pointer,
+            "commit-not-in-repo",
+            "提交不在仓库。指针名不改，只核对目标。",
+            {
             repo,
             ...(suggestedCommand ? { suggestedCommand } : {}),
           }),
@@ -407,7 +414,7 @@ export function evidenceIssues(nodes: Iterable<AnyNode>, options: EvidenceCheckO
         continue;
       }
       issues.push(
-        issue(node, "error", "evidence-missing", pointer, "target-missing", "目标不存在", {
+        issue(node, "error", "evidence-missing", pointer, "target-missing", "目标不存在。指针名不改，只核对目标。", {
           resolvedPath: resolved.path,
           repo: repoForPath(resolved.path ?? projectRoot, projectRoot),
           suggestedCommand: missingEvidenceCommand(node, pointer),

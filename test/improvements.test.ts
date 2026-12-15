@@ -540,6 +540,16 @@ describe("改进 B3–B8", () => {
       expect(hints.out).toContain(`fix: ${command}`);
       expect(hints.out).toContain("目标不存在");
 
+      const plain = await runInProcess(["--root", project.root, "doctor"]);
+      expect(plain.out).toContain("docs/gone.md");
+      expect(plain.out).toContain("指针名不改，只核对目标。");
+      const missingJson = JSON.parse(doctor.out) as {
+        evidenceIssues: Array<{ evidence: string; message: string; suggestedCommand: string | null }>;
+      };
+      const missingMessage = missingJson.evidenceIssues.find((item) => item.evidence === "docs/gone.md");
+      expect(missingMessage?.message).toContain("指针名不改，只核对目标。");
+      expect(missingMessage?.suggestedCommand).toBe(command);
+
       const corrected = "docs/back.md";
       writeFileSync(join(project.root, corrected), "back\n");
       const tokens = splitShellWords(command).map((token) => (token === placeholder ? corrected : token));
