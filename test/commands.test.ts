@@ -491,6 +491,51 @@ describe("查看命令", () => {
     }
   });
 
+  test("why 列出 from 指向它的实验，没有就写无", async () => {
+    const { root, cleanup } = tempDir("cairn-why-incoming-");
+    try {
+      expect((await runInProcess(["--root", root, "init"])).code).toBe(0);
+      const earlier = await runInProcess([
+        "--root",
+        root,
+        "log",
+        "先做的实验",
+        "--id",
+        "exp-b",
+        "--date",
+        "2026-12-15",
+      ]);
+      expect(earlier.code, earlier.err).toBe(0);
+      const later = await runInProcess([
+        "--root",
+        root,
+        "log",
+        "接续它的实验",
+        "--id",
+        "exp-a",
+        "--date",
+        "2026-12-15",
+        "--from",
+        "exp-b",
+      ]);
+      expect(later.code, later.err).toBe(0);
+
+      const whyEarlier = await runInProcess(["--root", root, "why", "exp-b"]);
+      expect(whyEarlier.code, whyEarlier.err).toBe(0);
+      const incomingEarlier = whyEarlier.out.split("被这些实验接续:")[1] ?? "";
+      expect(incomingEarlier).toContain("exp-a");
+      expect(incomingEarlier).toContain("接续它的实验");
+
+      const whyLater = await runInProcess(["--root", root, "why", "exp-a"]);
+      expect(whyLater.code, whyLater.err).toBe(0);
+      const incomingLater = (whyLater.out.split("被这些实验接续:")[1] ?? "").trimStart();
+      expect(incomingLater.startsWith("无")).toBe(true);
+      expect(incomingLater.split("──")[0]).not.toContain("exp-b");
+    } finally {
+      cleanup();
+    }
+  });
+
   test("why 对已作废结论显示推翻者与依赖者", async () => {
     const fixture = copyFixture();
     try {

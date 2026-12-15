@@ -33,6 +33,12 @@ describe("graph: fixture 派生状态", () => {
     expect(graph.isSuperseded("fnd-timeout-15")).toBe(false);
   });
 
+  test("continuedBy 列出 from 指向它的实验", () => {
+    expect(graph.continuedBy("exp-261205-04").map((experiment) => experiment.id)).toEqual(["exp-261206-06"]);
+    expect(graph.continuedBy("exp-261203-04").map((experiment) => experiment.id)).toEqual(["exp-261206-05"]);
+    expect(graph.continuedBy("exp-261206-06")).toEqual([]);
+  });
+
   test("前提被推翻 -> stalePremises", () => {
     const signals = graph.reopenSignals(graph.require("exp-261205-02"));
     expect(signals.stalePremises).toEqual([

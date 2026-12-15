@@ -291,6 +291,11 @@ export class Graph {
     return this.experiments().filter((experiment) => experiment.yields.includes(findingId));
   }
 
+  /** from 指向这条实验的实验（接续入边）。 */
+  continuedBy(experimentId: string): ExperimentNode[] {
+    return this.experiments().filter((experiment) => experiment.from.includes(experimentId));
+  }
+
   usersOfPremise(findingId: string): AnyNode[] {
     return [...this.nodes.values()].filter((node) => {
       if (node.kind === "experiment" || node.kind === "finding" || node.kind === "direction") {
