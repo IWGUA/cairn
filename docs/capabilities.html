@@ -125,6 +125,7 @@
         <li><code>inconclusive</code> 必须写原因。</li>
         <li>已定案的判决不改写。反转要新建实验或新结论。</li>
       </ul>
+      <p>新建和 <code>import</code> 拒绝不存在的公历日，例如 <code>2026-13-01</code>、<code>2026-02-30</code>。<code>2024-02-29</code> 接受。文件里已有的坏日期，<code>doctor</code> 报 <code>bad-date</code>，不自动改。</p>
       <p>退出码：0 没有定案否定；3 命中定案否定；4 只命中可重开的否定；1 出错。人写的重开句子不把 3 变成 4。</p>
     </section>
 
