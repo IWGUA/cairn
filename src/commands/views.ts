@@ -410,8 +410,10 @@ export function cmdWhy(ctx: Ctx): number {
   const node = findOne(ctx, refText);
   const graph = ctx.session.graph;
   const state = nodeState(graph, node);
+  // 只标非法公历日。空串表示未填，calendarDateError 认为合法，不加。不改节点。
+  const badDate = node.date && calendarDateError(node.date) ? "  日期无效" : "";
   const lines: string[] = [
-    `${node.kind === "experiment" ? "🧪" : node.kind === "finding" ? "📌" : node.kind === "blocker" ? "🧱" : node.kind === "direction" ? "🎯" : "💭"} ${node.id}  ${KIND_LABEL[node.kind]} · ${state.label}${node.date ? ` · ${node.date}` : ""}`,
+    `${node.kind === "experiment" ? "🧪" : node.kind === "finding" ? "📌" : node.kind === "blocker" ? "🧱" : node.kind === "direction" ? "🎯" : "💭"} ${node.id}  ${KIND_LABEL[node.kind]} · ${state.label}${node.date ? ` · ${node.date}` : ""}${badDate}`,
     `   ${node.title}`,
   ];
 

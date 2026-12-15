@@ -616,6 +616,51 @@ describe("查看命令", () => {
     }
   });
 
+  test("why 节点日期不是合法公历日时在日期后标日期无效，闰日不加，不改节点", async () => {
+    const { root, cleanup } = tempDir("cairn-why-date-");
+    try {
+      expect((await runInProcess(["--root", root, "init"])).code).toBe(0);
+      const leap = await runInProcess([
+        "--root",
+        root,
+        "log",
+        "闰日合法",
+        "--id",
+        "exp-leap",
+        "--date",
+        "2024-02-29",
+      ]);
+      expect(leap.code, leap.err).toBe(0);
+      const bad = await runInProcess(["--root", root, "log", "占位", "--id", "exp-bad-date"]);
+      expect(bad.code, bad.err).toBe(0);
+
+      const badPath = join(root, ".cairn", "nodes", "exp-bad-date.md");
+      const before = readFileSync(badPath, "utf8");
+      writeFileSync(badPath, before.replace(/^date: .*\n/m, "date: 2026-02-30\n"));
+
+      const whyBad = await runInProcess(["--root", root, "why", "exp-bad-date"]);
+      expect(whyBad.code, whyBad.err).toBe(0);
+      const badDateLine = whyBad.out.split("\n").find((text) => text.includes("2026-02-30"));
+      expect(badDateLine).toBeDefined();
+      expect(badDateLine!.trimEnd().endsWith("日期无效")).toBe(true);
+      expect(whyBad.out).toContain("日期无效");
+
+      const whyLeap = await runInProcess(["--root", root, "why", "exp-leap"]);
+      expect(whyLeap.code, whyLeap.err).toBe(0);
+      expect(whyLeap.out).toContain("2024-02-29");
+      expect(whyLeap.out).not.toContain("日期无效");
+
+      const json = await runInProcess(["--root", root, "why", "exp-bad-date", "--json"]);
+      expect(json.code, json.err).toBe(0);
+      const payload = JSON.parse(json.out) as { node: Record<string, unknown> };
+      expect(payload.node.date).toBe("2026-02-30");
+      expect(JSON.stringify(payload)).not.toContain("日期无效");
+      expect(readFileSync(badPath, "utf8")).toContain("date: 2026-02-30");
+    } finally {
+      cleanup();
+    }
+  });
+
   test("why 列出 from 指向它的实验，没有就写无", async () => {
     const { root, cleanup } = tempDir("cairn-why-incoming-");
     try {
