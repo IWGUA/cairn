@@ -1773,6 +1773,8 @@ interface RenderCtx {
   graph: TreeGraph;
   date: string;
   basenameById: Map<string, string>;
+  /** 项目根。正文 References 只用它判断相对路径是否存在。 */
+  projectRoot: string;
 }
 
 function refText(ctx: RenderCtx, id: string): string {
@@ -1795,10 +1797,49 @@ function bodyOf(node: AnyNode | null): string {
 /**
  * 正文「## References」：每行一个已有证据指针（与 frontmatter `sources` 同序）。
  * 没有指针就不写这一节。不编「已知 / 新」，也不把指针拷进 sources 以外的新字段。
+ *
+ * 相对项目根的普通路径，文件不存在时在这一行末尾加「（缺失）」。
+ * runs://、commit:、namespace:、绝对路径不判断。行号（path:12、path:12-30）先去掉再看文件。
+ * 标记只出现在正文；frontmatter 的 sources 仍是原始指针。
+ * 不读 evidenceRoots：首段命中外部根的相对路径仍按项目根查，可能误标。
  */
-function referenceLines(sources: readonly string[]): string[] {
+const REFERENCE_URI_RE = /^[a-z][a-z0-9+.-]*:\/\//i;
+const REFERENCE_NAMESPACE_RE = /^[A-Za-z][A-Za-z0-9+._-]*$/;
+const REFERENCE_LOCATOR_RE = /^(\d+(?:-\d+)?)$/;
+
+/** 去掉末尾合法行号（:12 或 :12-30）。非法行号留在路径里，不当作文件名的一部分剥掉。 */
+function stripReferenceLocator(value: string): string {
+  const match = /:(\d+(?:-\d+)?)$/.exec(value);
+  if (!match) return value;
+  const startText = match[1]!.split("-", 1)[0]!;
+  const endText = match[1]!.includes("-") ? match[1]!.slice(match[1]!.indexOf("-") + 1) : startText;
+  const start = Number(startText);
+  const end = Number(endText);
+  if (!Number.isInteger(start) || !Number.isInteger(end) || start < 1 || end < start) return value;
+  return value.slice(0, match.index);
+}
+
+function referenceDisplay(projectRoot: string, source: string): string {
+  const raw = source.trim();
+  if (REFERENCE_URI_RE.test(raw) || raw.startsWith("commit:")) return source;
+
+  const colon = raw.indexOf(":");
+  const suffix = colon > 0 ? raw.slice(colon + 1) : "";
+  const bareLocator = colon > 0 && REFERENCE_LOCATOR_RE.test(suffix) && !/[\\/]/.test(suffix);
+  if (colon > 0 && !bareLocator) {
+    const namespace = raw.slice(0, colon);
+    const rest = raw.slice(colon + 1);
+    if (REFERENCE_NAMESPACE_RE.test(namespace) && rest && !isAbsolute(rest)) return source;
+  }
+
+  const path = stripReferenceLocator(raw);
+  if (!path || isAbsolute(path)) return source;
+  return existsSync(resolve(projectRoot, path)) ? source : `${source}（缺失）`;
+}
+
+function referenceLines(projectRoot: string, sources: readonly string[]): string[] {
   if (sources.length === 0) return [];
-  return ["", "## References", "", ...sources.map((source) => source)];
+  return ["", "## References", "", ...sources.map((source) => referenceDisplay(projectRoot, source))];
 }
 
 /**
@@ -1830,7 +1871,7 @@ function experimentBody(ctx: RenderCtx, entry: TreeEntry, experiment: Experiment
     ...relationLines(ctx, "前提", experiment.assumes),
   ];
   lines.push(...(produced.length > 0 ? produced : ["- （无）"]));
-  lines.push(...referenceLines(entry.sources));
+  lines.push(...referenceLines(ctx.projectRoot, entry.sources));
   lines.push("", "## 跨边关系", "");
   const cross = [
     ...relationLines(ctx, "direction", experiment.direction),
@@ -2204,7 +2245,7 @@ export function exportTree(graph: TreeGraph, options: ExportOptions): TreeSummar
     if (effective.preserved) preservedNext++;
     contents.set(
       entry.relPath,
-      renderEntry(entry, { graph, date, basenameById }, effective.next),
+      renderEntry(entry, { graph, date, basenameById, projectRoot }, effective.next),
     );
   }
   for (const entry of plan.entries) {

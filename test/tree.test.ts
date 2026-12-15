@@ -483,6 +483,63 @@ describe("tree: 输出文件", () => {
     }
   });
 
+  test("References 只给项目根下不存在的相对路径加（缺失）", () => {
+    const fixture = buildFixture();
+    try {
+      const present = join(fixture.root, "notes", "present.md");
+      mkdirSync(join(fixture.root, "notes"), { recursive: true });
+      writeFileSync(present, "here\n");
+      const nodePath = join(fixture.root, ".cairn", "nodes", "exp-open-main.md");
+      const evidence = [
+        "notes/present.md",
+        "notes/present.md:12",
+        "notes/gone.md",
+        "notes/gone.md:4-9",
+        "runs://supported.json",
+        "commit:abcdef1",
+        "tickets://fix-1",
+        "notes:missing.md",
+        "/tmp/cairn-missing-ref-absolute.md",
+      ];
+      writeFileSync(
+        nodePath,
+        readFileSync(nodePath, "utf8").replace(
+          "\nverdict: open\n",
+          `\nverdict: open\nevidence:\n${evidence.map((item) => `  - ${item}\n`).join("")}`,
+        ),
+      );
+
+      const out = join(fixture.root, "out-missing-ref");
+      exportTree(loadTreeGraph(fixture.root), { outDir: out, projectRoot: fixture.root, date: FIXED_DATE });
+      const note = [...walkFiles(out).values()].find((text) => frontmatterField(text, "cairn_id") === "exp-open-main");
+      expect(note).toBeDefined();
+      const lines = note!.split("\n");
+      const start = lines.indexOf("## References");
+      const body: string[] = [];
+      for (const line of lines.slice(start + 1)) {
+        if (line.startsWith("## ")) break;
+        if (line.trim() !== "") body.push(line);
+      }
+      expect(body).toEqual([
+        "notes/present.md",
+        "notes/present.md:12",
+        "notes/gone.md（缺失）",
+        "notes/gone.md:4-9（缺失）",
+        "runs://supported.json",
+        "commit:abcdef1",
+        "tickets://fix-1",
+        "notes:missing.md",
+        "/tmp/cairn-missing-ref-absolute.md",
+      ]);
+      const sourcesBlock = note!.slice(note!.indexOf("sources:"), note!.indexOf("setup:"));
+      expect(sourcesBlock).toContain("  - notes/present.md\n");
+      expect(sourcesBlock).toContain("  - notes/gone.md\n");
+      expect(sourcesBlock).not.toContain("（缺失）");
+    } finally {
+      fixture.cleanup();
+    }
+  });
+
   test("实验有 bead 字段才在正文写对应任务；没有就不加，也不写进 evidence", () => {
     const fixture = buildFixture();
     try {
