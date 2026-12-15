@@ -767,6 +767,79 @@ describe("查看命令", () => {
     }
   });
 
+  test("check 定案否定带 bead 才显示 id，退出码仍是 3", async () => {
+    const { root, cleanup } = tempDir();
+    try {
+      const init = await runInProcess(["--root", root, "init", "--name", "check-bead"]);
+      expect(init.code, init.err).toBe(0);
+      const withBead = await runInProcess([
+        "--root",
+        root,
+        "log",
+        "盐实验定案否定",
+        "--id",
+        "exp-with-bead",
+        "--bead",
+        "bd-a1b2",
+        "--verdict",
+        "refute",
+        "--final",
+        "--conditions",
+        "runner=small",
+        "--evidence",
+        "runs://salt",
+      ]);
+      expect(withBead.code, withBead.err).toBe(0);
+      const withoutBead = await runInProcess([
+        "--root",
+        root,
+        "log",
+        "盐实验没有 bead",
+        "--id",
+        "exp-no-bead",
+        "--verdict",
+        "refute",
+        "--final",
+        "--conditions",
+        "runner=small",
+        "--evidence",
+        "runs://plain",
+      ]);
+      expect(withoutBead.code, withoutBead.err).toBe(0);
+
+      const human = await runInProcess(["--root", root, "check", "盐实验"]);
+      expect(human.code, human.err).toBe(3);
+      expect(human.out).toContain("beads: bd-a1b2");
+      const noBeadLines = human.out.split("\n");
+      const start = noBeadLines.findIndex((text) => text.includes("exp-no-bead"));
+      expect(start).toBeGreaterThanOrEqual(0);
+      const block: string[] = [];
+      for (let index = start; index < noBeadLines.length; index++) {
+        const text = noBeadLines[index]!;
+        if (index > start && text.length > 0 && !text.startsWith(" ")) break;
+        block.push(text);
+      }
+      expect(block.join("\n")).not.toContain("bd-");
+      expect(block.join("\n")).not.toContain("beads:");
+
+      const json = await runInProcess(["--root", root, "--json", "check", "盐实验"]);
+      expect(json.code, json.err).toBe(3);
+      const data = JSON.parse(json.out) as {
+        exitCode: number;
+        hits: { id: string; bead?: string }[];
+      };
+      expect(data.exitCode).toBe(3);
+      const tagged = data.hits.find((item) => item.id === "exp-with-bead");
+      const plain = data.hits.find((item) => item.id === "exp-no-bead");
+      expect(tagged?.bead).toBe("bd-a1b2");
+      expect(plain).toBeDefined();
+      expect(plain && "bead" in plain).toBe(false);
+      expect(JSON.stringify(plain)).not.toContain("bd-");
+    } finally {
+      cleanup();
+    }
+  });
+
   test("render 输出 Mermaid 子图", async () => {
     const fixture = copyFixture();
     try {
