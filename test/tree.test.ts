@@ -450,6 +450,56 @@ describe("tree: 输出文件", () => {
     }
   });
 
+  test("实验有 bead 字段才在正文写对应任务；没有就不加，也不写进 evidence", () => {
+    const fixture = buildFixture();
+    try {
+      const nodesDir = join(fixture.root, ".cairn", "nodes");
+      const withBead = join(nodesDir, "exp-open-main.md");
+      const text = readFileSync(withBead, "utf8").replace(
+        "\nverdict: open\n",
+        "\nverdict: open\nbead: bd-a3f8.1\n",
+      );
+      writeFileSync(withBead, text);
+      const badBead = join(nodesDir, "exp-untriaged.md");
+      writeFileSync(
+        badBead,
+        readFileSync(badBead, "utf8").replace("\nverdict: untriaged\n", "\nverdict: untriaged\nbead: not-a-bead\n"),
+      );
+      const listBead = join(nodesDir, "exp-inconclusive.md");
+      writeFileSync(
+        listBead,
+        readFileSync(listBead, "utf8").replace(
+          "\nverdict: inconclusive\n",
+          "\nverdict: inconclusive\nbead:\n  - bd-list\n",
+        ),
+      );
+
+      const out = join(fixture.root, "out-bead");
+      exportTree(loadTreeGraph(fixture.root), { outDir: out, projectRoot: fixture.root, date: FIXED_DATE });
+      const files = walkFiles(out);
+      const byCairn = new Map<string, string>();
+      for (const [, note] of files) {
+        if (!note.startsWith("---")) continue;
+        const id = frontmatterField(note, "cairn_id");
+        if (id) byCairn.set(id, note);
+      }
+
+      const open = byCairn.get("exp-open-main")!;
+      expect(open).toContain("- 对应任务: bd-a3f8.1");
+      expect(open.indexOf("- 对应任务: bd-a3f8.1")).toBeLessThan(open.indexOf("- method:"));
+      expect(open).not.toContain("sources:\n  - bd-a3f8.1");
+      expect(frontmatterField(open, "bead")).toBeNull();
+
+      const plain = byCairn.get("exp-hyp-supported")!;
+      expect(plain).not.toContain("对应任务");
+      expect(byCairn.get("exp-untriaged")).not.toContain("对应任务");
+      expect(byCairn.get("exp-inconclusive")).not.toContain("对应任务");
+      expect(byCairn.get("dir-main")).not.toContain("对应任务");
+    } finally {
+      fixture.cleanup();
+    }
+  });
+
   test("重名标题：全局唯一 basename，后缀 cairn id，子节点 parent 指向实际文件", () => {
     const { fixture, byCairn } = exportFixture();
     try {
