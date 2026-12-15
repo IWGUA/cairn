@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { readdirSync } from "node:fs";
+import { readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { calendarDateError, newExperiment, validateNode } from "../src/model.ts";
@@ -115,3 +115,55 @@ describe("log --date", () => {
     }
   });
 });
+
+describe("doctor bad-date", () => {
+  test("warns on a hand-edited impossible date and not on a leap day", async () => {
+    const project = tempDir("cairn-doctor-date-");
+    try {
+      const init = await runInProcess(["--root", project.root, "init", "--name", "doctor-date"]);
+      expect(init.code, init.err).toBe(0);
+
+      const badDay = await runInProcess(["--root", project.root, "log", "二月三十", "--id", "exp-bad-day"]);
+      expect(badDay.code, badDay.err).toBe(0);
+      const badMonth = await runInProcess(["--root", project.root, "log", "十三月", "--id", "exp-bad-month"]);
+      expect(badMonth.code, badMonth.err).toBe(0);
+      const leap = await runInProcess([
+        "--root",
+        project.root,
+        "log",
+        "闰日",
+        "--id",
+        "exp-leap",
+        "--date",
+        "2024-02-29",
+      ]);
+      expect(leap.code, leap.err).toBe(0);
+
+      const dayPath = rewriteDate(project.root, "exp-bad-day", "2026-02-30");
+      rewriteDate(project.root, "exp-bad-month", "2026-13-01");
+
+      const doctor = await runInProcess(["--root", project.root, "doctor", "--json"]);
+      expect(doctor.code, doctor.err).toBe(0);
+      const parsed = JSON.parse(doctor.out) as {
+        warnings: Array<{ code: string; id?: string; message?: string; details?: { id?: string } }>;
+      };
+      const dateWarnings = parsed.warnings.filter((item) => item.code === "bad-date");
+      const ids = dateWarnings.map((item) => item.id ?? item.details?.id);
+      expect(new Set(ids)).toEqual(new Set(["exp-bad-day", "exp-bad-month"]));
+      expect(dateWarnings.find((item) => item.id === "exp-bad-day")?.message).toContain("2026-02-30");
+      expect(dateWarnings.find((item) => item.id === "exp-bad-month")?.message).toContain("2026-13-01");
+      expect(readFileSync(dayPath, "utf8")).toContain("date: 2026-02-30");
+    } finally {
+      project.cleanup();
+    }
+  });
+});
+
+function rewriteDate(root: string, id: string, date: string): string {
+  const path = join(root, ".cairn", "nodes", `${id}.md`);
+  const before = readFileSync(path, "utf8");
+  const after = before.replace(/^date: .*$/m, `date: ${date}`);
+  if (after === before) throw new Error(`没有替换 ${id} 的 date 行`);
+  writeFileSync(path, after);
+  return path;
+}

@@ -4,6 +4,7 @@ import { getValue, getValues, hasFlag, hasValue } from "../args.ts";
 import { CairnError } from "../errors.ts";
 import {
   BEAD_ID_RE,
+  calendarDateError,
   BLOCKER_TYPE_LABEL,
   DIRECTION_STATUS_LABEL,
   evidencePointers,
@@ -117,9 +118,22 @@ export function collectHealth(graph: Ctx["session"]["graph"], evidenceOptions: E
       ...(experiment.file ? { file: experiment.file } : {}),
       details: { id: experiment.id, field: "bead", reason: "bead-format" },
     }));
+  // 手改文件里的非法公历日只警告，不改节点。空串表示未填，不报。
+  const dateWarnings: LoadIssue[] = [];
+  for (const node of graph.nodes.values()) {
+    const dateError = calendarDateError(node.date);
+    if (!dateError) continue;
+    dateWarnings.push({
+      severity: "warning",
+      code: "bad-date",
+      message: `${node.id}: ${dateError}`,
+      ...(node.file ? { file: node.file } : {}),
+      details: { id: node.id, field: "date", reason: "bad-date" },
+    });
+  }
 
   const seen = new Set<string>();
-  const issues = [...graph.issues, ...graph.invariantIssues(), ...evidence, ...methodWarnings, ...beadWarnings]
+  const issues = [...graph.issues, ...graph.invariantIssues(), ...evidence, ...methodWarnings, ...beadWarnings, ...dateWarnings]
     .filter((item) => {
       const key = `${item.code}\u0000${item.message}`;
       if (seen.has(key)) return false;
