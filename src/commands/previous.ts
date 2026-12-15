@@ -72,6 +72,7 @@ const LIST_FIELDS = [
   "resolvedBy",
   "supersedes",
   "gathers",
+  "objects",
 ] as const;
 
 const SHORT_FIELD_SET = new Set<string>(SHORT_FIELDS);

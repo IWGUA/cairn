@@ -179,6 +179,8 @@ export interface FindingNode extends NodeBase {
   evidence: string[];
   /** 这条结论收进来的实验。不是产出，也不是树的父子。空数组表示没有。 */
   gathers: string[];
+  /** 这条结论还没回答的反对意见，指向提出它的实验。不是推翻，也不是树的父子。空数组表示没有。 */
+  objects: string[];
 }
 
 export type AnyNode = DirectionNode | HypothesisNode | ExperimentNode | BlockerNode | FindingNode;
@@ -503,7 +505,7 @@ const KIND_NODE_KEYS: Record<Kind, string[]> = {
     "poisonReason",
   ],
   blocker: ["type", "status", "resolvedBy", "resolved_by", "resolved-by", "conditions"],
-  finding: ["confidence", "scope", "conditions", "supersedes", "assumes", "evidence", "gathers"],
+  finding: ["confidence", "scope", "conditions", "supersedes", "assumes", "evidence", "gathers", "objects"],
 };
 
 function parseTreeNodeFile(text: string, file: string): AnyNode {
@@ -639,6 +641,7 @@ function parseTreeNodeFile(text: string, file: string): AnyNode {
         assumes: yamlAsArray(data.assumes),
         evidence: yamlAsArray(data.evidence),
         gathers: yamlAsArray(data.gathers),
+        objects: yamlAsArray(data.objects),
       };
   }
 }
@@ -675,7 +678,7 @@ function treeRefLists(node: AnyNode): string[][] {
     case "blocker":
       return [node.resolvedBy];
     case "finding":
-      return [node.supersedes, node.assumes, node.gathers];
+      return [node.supersedes, node.assumes, node.gathers, node.objects];
   }
 }
 
@@ -2020,6 +2023,13 @@ function gatheredBy(graph: TreeGraph, experimentId: string): FindingNode[] {
     .sort((left, right) => left.id.localeCompare(right.id));
 }
 
+function objectedBy(graph: TreeGraph, experimentId: string): FindingNode[] {
+  return graph
+    .findings()
+    .filter((finding) => finding.objects.includes(experimentId))
+    .sort((left, right) => left.id.localeCompare(right.id));
+}
+
 function relationLines(ctx: RenderCtx, label: string, ids: readonly string[]): string[] {
   if (ids.length === 0) return [];
   return ids.map((id) => `- ${label}: ${refText(ctx, id)}`);
@@ -2120,6 +2130,7 @@ function experimentBody(ctx: RenderCtx, entry: TreeEntry, experiment: Experiment
     ...relationLines(ctx, "复现", experiment.replicates),
     ...relationLines(ctx, "hits", experiment.hits),
     ...relationLines(ctx, "被汇总", gatheredBy(ctx.graph, experiment.id).map((finding) => finding.id)),
+    ...relationLines(ctx, "被记为异议", objectedBy(ctx.graph, experiment.id).map((finding) => finding.id)),
   ];
   lines.push(...(cross.length > 0 ? cross : ["- （无）"]));
   return lines;

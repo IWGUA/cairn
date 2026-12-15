@@ -36,6 +36,7 @@ import {
   assertComparisonLink,
   assertExplanationLink,
   assertGatherLink,
+  assertObjectionLink,
   assertInspirationLink,
   assertReplicationLink,
   findOne,
@@ -595,6 +596,11 @@ export function cmdCreate(ctx: Ctx, kind: Kind): number {
         expect: ["experiment"],
       });
       assertGatherLink(ctx.session.graph, node.id, node.gathers);
+      node.objects = resolveRefs(ctx, getValues(ctx.args, "objects"), {
+        field: "--objects",
+        expect: ["experiment"],
+      });
+      assertObjectionLink(ctx.session.graph, node.id, node.objects);
       break;
     }
   }

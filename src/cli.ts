@@ -71,6 +71,9 @@ const FLAG_HELP: Record<string, string> = {
   "replicates-remove": "edit 摘除复现（可重复）",
   gathers: "这条结论收进来的实验（可重复）。不是 --yields：汇总不是产出，不改判决",
   "gathers-remove": "edit 摘除汇总的实验（可重复）",
+  objects:
+    "这条结论还没回答的反对意见，指向提出它的实验（可重复）。不是 --supersedes：异议不把结论作废，也不改 check 退出码",
+  "objects-remove": "edit 摘除异议（可重复）",
   ran: "一次跑的存档，格式 状态@在哪|指针（可重复）。只记记录，不启动进程，也不改判决",
   "ran-remove": "edit 摘除一条跑的记录（可重复，须与写入时同一行）",
   artifact: "一份产物，格式 产物|指针（可重复）。不是 --evidence：只记文件在哪，不改判决",
@@ -206,7 +209,7 @@ const COMMANDS: Record<string, CommandSpec> = {
   edit: {
     summary: "编辑节点（不改已定案 verdict）；可追加 evidence，可用 --hyp/--dir 事后补挂，可标测量不可信",
     usage:
-      'cairn edit <id> [--title …] [--bead …] [--exit "<一句>"] [--scope "<一句>"] [--hyp …] [--dir …] [--of …] [--of-remove …] [--against …] [--against-remove …] [--inspired-by …] [--inspired-by-remove …] [--replicates …] [--replicates-remove …] [--gathers …] [--gathers-remove …] [--ran …] [--ran-remove …] [--artifact …] [--artifact-remove …] [--poison-by …] [--poison-reason …] [--poison-clear] [--alias +a/−a …] [--status …] [--type …] [--conditions-append …]',
+      'cairn edit <id> [--title …] [--bead …] [--exit "<一句>"] [--scope "<一句>"] [--hyp …] [--dir …] [--of …] [--of-remove …] [--against …] [--against-remove …] [--inspired-by …] [--inspired-by-remove …] [--replicates …] [--replicates-remove …] [--gathers …] [--gathers-remove …] [--objects …] [--objects-remove …] [--ran …] [--ran-remove …] [--artifact …] [--artifact-remove …] [--poison-by …] [--poison-reason …] [--poison-clear] [--alias +a/−a …] [--status …] [--type …] [--conditions-append …]',
     flags: {
       title: "value",
       bead: "value",
@@ -224,6 +227,8 @@ const COMMANDS: Record<string, CommandSpec> = {
       "replicates-remove": "value",
       gathers: "value",
       "gathers-remove": "value",
+      objects: "value",
+      "objects-remove": "value",
       ran: "value",
       "ran-remove": "value",
       artifact: "value",
@@ -294,7 +299,7 @@ const COMMANDS: Record<string, CommandSpec> = {
   fnd: {
     summary: "新建结论",
     usage:
-      'cairn fnd "<标题>" [--confidence high] [--scope "<一句>"] [--conditions …] [--evidence …] [--supersedes …] [--gathers <实验>]',
+      'cairn fnd "<标题>" [--confidence high] [--scope "<一句>"] [--conditions …] [--evidence …] [--supersedes …] [--gathers <实验>] [--objects <实验>]',
     flags: {
       confidence: "value",
       scope: "value",
@@ -304,6 +309,7 @@ const COMMANDS: Record<string, CommandSpec> = {
       supersedes: "value",
       assumes: "value",
       gathers: "value",
+      objects: "value",
       date: "value",
       id: "value",
       alias: "value",

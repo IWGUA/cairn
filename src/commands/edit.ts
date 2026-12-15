@@ -26,6 +26,7 @@ import {
   assertComparisonLink,
   assertExplanationLink,
   assertGatherLink,
+  assertObjectionLink,
   assertInspirationLink,
   assertReplicationLink,
   findOne,
@@ -143,6 +144,8 @@ export function cmdEdit(ctx: Ctx): number {
   const replicatesRemove = getValues(ctx.args, "replicates-remove");
   const gathersAdd = getValues(ctx.args, "gathers");
   const gathersRemove = getValues(ctx.args, "gathers-remove");
+  const objectsAdd = getValues(ctx.args, "objects");
+  const objectsRemove = getValues(ctx.args, "objects-remove");
   const ranAdd = getValues(ctx.args, "ran");
   const ranRemove = getValues(ctx.args, "ran-remove");
   const artifactAdd = getValues(ctx.args, "artifact");
@@ -178,6 +181,9 @@ export function cmdEdit(ctx: Ctx): number {
   }
   if ((gathersAdd.length > 0 || gathersRemove.length > 0) && node.kind !== "finding") {
     throw new CairnError("wrong-kind", `--gathers 只用于结论节点（${node.id} 是${node.kind}）`);
+  }
+  if ((objectsAdd.length > 0 || objectsRemove.length > 0) && node.kind !== "finding") {
+    throw new CairnError("wrong-kind", `--objects 只用于结论节点（${node.id} 是${node.kind}）`);
   }
   if ((ranAdd.length > 0 || ranRemove.length > 0) && node.kind !== "experiment") {
     throw new CairnError("wrong-kind", `--ran 只用于实验节点（${node.id} 是${node.kind}）`);
@@ -231,6 +237,12 @@ export function cmdEdit(ctx: Ctx): number {
   const gathersRemoveIds =
     gathersRemove.length > 0
       ? resolveRefs(ctx, gathersRemove, { field: "--gathers-remove", expect: ["experiment"] })
+      : [];
+  const objectsAddIds =
+    objectsAdd.length > 0 ? resolveRefs(ctx, objectsAdd, { field: "--objects", expect: ["experiment"] }) : [];
+  const objectsRemoveIds =
+    objectsRemove.length > 0
+      ? resolveRefs(ctx, objectsRemove, { field: "--objects-remove", expect: ["experiment"] })
       : [];
   if (node.kind === "experiment" && node.final && (hasValue(ctx.args, "verdict") || hasFlag(ctx.args, "final"))) {
     throw new CairnError(
@@ -391,6 +403,15 @@ export function cmdEdit(ctx: Ctx): number {
           ]),
         ];
         assertGatherLink(ctx.session.graph, finding.id, finding.gathers);
+      }
+      if (objectsAddIds.length > 0 || objectsRemoveIds.length > 0) {
+        finding.objects = [
+          ...new Set([
+            ...finding.objects.filter((id) => !objectsRemoveIds.includes(id)),
+            ...objectsAddIds.filter((id) => !objectsRemoveIds.includes(id)),
+          ]),
+        ];
+        assertObjectionLink(ctx.session.graph, finding.id, finding.objects);
       }
       if (hasValue(ctx.args, "conditions") || hasValue(ctx.args, "conditions-append")) {
         finding.conditions = applyListField(finding.conditions, ctx, "conditions", force);

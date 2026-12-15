@@ -86,6 +86,8 @@ cairn log "<这次>" --inspired-by <实验或结论> --verdict support --final -
 cairn log "<这次>" --replicates <实验或结论> --verdict support --final --conditions host=other --evidence runs://...
 # 汇总不是产出。--gathers 只记这条结论收了哪几次，不改 check 的退出码。
 cairn fnd "<结论>" --gathers <实验> --gathers <另一次> --evidence runs://...
+# 异议不是推翻。--objects 只记哪次实验对这条提过还没回答的反对，不把结论作废，也不改 check 的退出码。
+cairn edit <结论> --objects <实验>
 # 跑过不是证据。--ran 只记这次实际跑了没有，不改判决，也不启动进程。
 cairn log "<标题>" --ran completed@runner|runs://id --verdict refute --final --conditions k=64 --evidence runs://verdict
 # 产物不是证据，也不是跑的记录。--artifact 只记这次产出的文件在哪，不改判决。
@@ -136,6 +138,7 @@ cairn-tree --direction <方向> --out <目录>         # 单方向全量导出�
 - 实验的 `inspiredBy`（看见谁才做的）也不是树的父子。它只出现在实验节点的「跨边关系」里。
 - 实验的 `replicates`（这次在把谁再做一遍）也不是树的父子。它只出现在实验节点的「跨边关系」里。
 - 结论的 `gathers`（收了哪几次实验）也不是树的父子。结论不进树；实验节点的「跨边关系」里写一行「被汇总」。
+- 结论的 `objects`（哪次实验提过还没回答的反对）也不是树的父子。结论不进树；实验节点的「跨边关系」里写一行「被记为异议」。它不把结论作废。
 - 实验的 `runs`（跑过哪几次）不是边。实验正文里写一节「跑过」，一行一条 `状态@在哪 指针`。
 - 实验的 `artifacts`（产出了哪些文件）也不是边。实验正文里写一节「产物」，一行一条 `产物 指针`。
 - 实验的 `exitCriteria`（什么情况算做完）不是边，也不是判决。实验正文里有才写一行「收尾」。

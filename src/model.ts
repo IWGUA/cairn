@@ -199,6 +199,12 @@ export interface FindingNode extends NodeBase {
    * 不是产出：实验的 yields 说「这次产出了它」，gathers 说「它把这几次收成一条」。
    */
   gathers: string[];
+  /**
+   * 这条结论还没回答的反对意见，指向提出它的实验。
+   * 不是推翻：supersedes 说「新结论把旧结论作废」，objects 说「这次实验提出了还没解决的异议」。
+   * 空数组不写入文件，也不参与判决、假设状态和重开。
+   */
+  objects: string[];
 }
 
 export type AnyNode = DirectionNode | HypothesisNode | ExperimentNode | BlockerNode | FindingNode;
@@ -490,6 +496,7 @@ export function newFinding(id = "", title = ""): FindingNode {
     assumes: [],
     evidence: [],
     gathers: [],
+    objects: [],
   };
 }
 
@@ -576,6 +583,7 @@ export function validateFinding(node: FindingNode): string[] {
   if (node.id && node.supersedes.includes(node.id)) errors.push("结论不能推翻自己");
   if (node.id && node.assumes.includes(node.id)) errors.push("结论不能依赖自己");
   if (node.id && node.gathers.includes(node.id)) errors.push("结论不能汇总自己");
+  if (node.id && node.objects.includes(node.id)) errors.push("结论不能反对自己");
   return errors;
 }
 
@@ -850,7 +858,7 @@ const KIND_KEYS: Record<Kind, string[]> = {
     "poisonReason",
   ],
   blocker: ["type", "status", "resolvedBy", "resolved_by", "resolved-by", "conditions"],
-  finding: ["confidence", "scope", "conditions", "supersedes", "assumes", "evidence", "gathers"],
+  finding: ["confidence", "scope", "conditions", "supersedes", "assumes", "evidence", "gathers", "objects"],
 };
 
 const KNOWN_KEYS = Object.fromEntries(
@@ -1006,6 +1014,7 @@ export function parseNode(text: string, file?: string): ParseOutcome {
         assumes: asArray(data.assumes),
         evidence: asArray(data.evidence),
         gathers: asArray(data.gathers),
+        objects: asArray(data.objects),
         extra,
       };
       break;
@@ -1057,6 +1066,7 @@ function relationGroups(node: AnyNode): RelationGroup[] {
         { label: "推翻", ids: node.supersedes },
         { label: "依赖前提", ids: node.assumes },
         { label: "汇总", ids: node.gathers },
+        { label: "异议", ids: node.objects },
       ];
   }
 }
@@ -1205,6 +1215,7 @@ export function serializeNode(node: AnyNode, options: SerializeOptions = {}): st
       emitList(lines, "assumes", node.assumes);
       emitList(lines, "evidence", node.evidence);
       emitList(lines, "gathers", node.gathers);
+      emitList(lines, "objects", node.objects);
       break;
   }
 

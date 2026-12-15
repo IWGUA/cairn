@@ -217,6 +217,37 @@ export function assertGatherLink(graph: Graph, findingId: string, experimentIds:
   }
 }
 
+/**
+ * 异议不能绕回这条结论。
+ * 结论指向提出异议的实验，实验的 yields 又产出结论；顺着这两条边走回自己就是环。
+ * 已有环由 doctor 报，这里只拦即将写入的那一跳。
+ */
+export function assertObjectionLink(graph: Graph, findingId: string, experimentIds: readonly string[]): void {
+  const seen = new Set<string>();
+  const stack = [...experimentIds];
+  while (stack.length > 0) {
+    const id = stack.pop()!;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    if (findingId && id === findingId) {
+      throw new CairnError(
+        "objects-cycle",
+        `异议绕回了 ${findingId}。异议不是推翻，也不能成环`,
+      );
+    }
+    const node = graph.node(id);
+    if (node?.kind === "experiment") {
+      for (const finding of node.yields) {
+        if (!seen.has(finding)) stack.push(finding);
+      }
+    } else if (node?.kind === "finding") {
+      for (const experimentId of node.objects) {
+        if (!seen.has(experimentId)) stack.push(experimentId);
+      }
+    }
+  }
+}
+
 /** 来源不能绕回这条实验。已有环由 doctor 报，这里只拦即将写入的那一跳。 */
 export function assertInspirationLink(
   graph: Graph,

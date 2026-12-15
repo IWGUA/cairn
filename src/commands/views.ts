@@ -273,6 +273,44 @@ function experimentVerdictMark(experiment: ExperimentNode): string {
   return `${VERDICT_LABEL[experiment.verdict]}${experiment.final ? "·定案" : ""}`;
 }
 
+/** 异议。只给 check 看，不改退出码：结论还在，提出异议的实验也按它自己的判决算。 */
+function objectionLines(graph: Ctx["session"]["graph"], node: AnyNode): string[] {
+  const lines: string[] = [];
+  if (node.kind === "finding" && node.objects.length > 0) {
+    const bits = node.objects.map((id) => {
+      const target = graph.node(id);
+      if (target?.kind === "experiment") return `${id}（${experimentVerdictMark(target)}）`;
+      return id;
+    });
+    lines.push(`   异议: ${bits.join(" · ")}`);
+  }
+  if (node.kind === "experiment") {
+    const incoming = graph.objectedBy(node.id);
+    if (incoming.length > 0) {
+      lines.push(`   被记为异议: ${incoming.map((finding) => finding.id).join(" · ")}`);
+    }
+  }
+  return lines;
+}
+
+function objectionJson(graph: Ctx["session"]["graph"], node: AnyNode): Record<string, unknown> {
+  const extra: Record<string, unknown> = {};
+  if (node.kind === "finding" && node.objects.length > 0) {
+    extra.objects = node.objects.map((id) => {
+      const target = graph.node(id);
+      if (target?.kind === "experiment") {
+        return { id, kind: "experiment", verdict: target.verdict, final: target.final };
+      }
+      return { id, kind: target?.kind ?? "missing" };
+    });
+  }
+  if (node.kind === "experiment") {
+    const incoming = graph.objectedBy(node.id);
+    if (incoming.length > 0) extra.objectedBy = incoming.map((finding) => finding.id);
+  }
+  return extra;
+}
+
 /** 复现关系。只给 check 看，不改退出码：原节点的判决还是它自己的。 */
 function replicationLines(graph: Ctx["session"]["graph"], node: AnyNode): string[] {
   const lines: string[] = [];
@@ -333,6 +371,7 @@ function checkItemLines(ctx: Ctx, item: CheckItem): string[] {
   ];
   if (scope) lines.push(`   范围: ${scope}`);
   lines.push(...replicationLines(graph, node));
+  lines.push(...objectionLines(graph, node));
 
   if (node.kind === "experiment") {
     const bits: string[] = [];
@@ -446,6 +485,7 @@ export function cmdCheck(ctx: Ctx): number {
         ...(item.node.kind === "experiment" && item.node.bead ? { bead: item.node.bead } : {}),
         ...(recordedScope(item.node) ? { scope: recordedScope(item.node) } : {}),
         ...replicationJson(graph, item.node),
+        ...objectionJson(graph, item.node),
         ...(alternativeReads(graph, item.node).length > 0
           ? { alternatives: alternativeReads(graph, item.node) }
           : {}),
@@ -583,6 +623,7 @@ export function cmdWhy(ctx: Ctx): number {
     pushRefSection(lines, "撞到卡点", graph, node.hits);
     pushRefSection(lines, "产出结论", graph, node.yields);
     pushRefSection(lines, "被这些结论汇总", graph, graph.gatheredBy(node.id).map((finding) => finding.id));
+    pushRefSection(lines, "被这些结论记为异议", graph, graph.objectedBy(node.id).map((finding) => finding.id));
     lines.push(...alternativeLines(graph, node));
   } else if (node.kind === "finding") {
     lines.push(`   置信度: ${node.confidence}`);
@@ -600,6 +641,7 @@ export function cmdWhy(ctx: Ctx): number {
     pushRefSection(lines, "推翻", graph, node.supersedes);
     pushRefSection(lines, "依赖前提", graph, node.assumes);
     pushRefSection(lines, "汇总实验", graph, node.gathers);
+    pushRefSection(lines, "异议", graph, node.objects);
     pushRefSection(lines, "由实验产出", graph, graph.yieldedBy(node.id).map((experiment) => experiment.id));
     pushRefSection(lines, "被这些实验当来源", graph, graph.inspiredFrom(node.id).map((experiment) => experiment.id));
     pushRefSection(
