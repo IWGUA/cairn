@@ -21,6 +21,7 @@ import {
   TreeError,
   errorMessage,
   isPlanDirection,
+  RECENT_FINISHED_EXPERIMENTS,
   loadTreeGraph,
   defaultTreeOutDir,
   defaultVaultDir,
@@ -207,7 +208,9 @@ function printHelp(io: IO): void {
   io.out("  plan   把方向标记为「开发计划」（节点 frontmatter 写 plan: true）并刷新；默认视图只导出它");
   io.out("  unplan 取消「开发计划」标记并刷新");
   io.out("  （无子命令）默认目录只产出开发进度：有 plan 标记 → 只导出开发计划方向；没有 → 全部 active 方向；");
-  io.out("             两者都只含未收尾节点。显式 --out 则导出全量。");
+  io.out(
+    `             两者都含全部未收尾节点，并额外保留每个方向最近 ${RECENT_FINISHED_EXPERIMENTS} 条已收尾实验。显式 --out 则导出全量。`,
+  );
   io.out("");
   io.out("选项:");
   io.out("  --root <值>        项目根目录（默认向上查找 .cairn/）");
@@ -259,7 +262,7 @@ function printTextSummary(summary: TreeSummary, io: IO): void {
     io.out(
       `进度视图过滤: 方向 ${summary.filtered.directions} 个, 假设 ${summary.filtered.hypotheses} 个, ` +
         `实验 ${summary.filtered.experiments} 个, 卡点 ${summary.filtered.blockers} 个` +
-        `（只含${summary.selection === "plan" ? "开发计划方向" : " active 方向"}及其未收尾节点；全量用显式 --out）`,
+        `（${summary.selection === "plan" ? "只含开发计划方向" : "只含 active 方向"}的未收尾节点，另保留每方向最近 ${RECENT_FINISHED_EXPERIMENTS} 条已收尾实验；全量用显式 --out）`,
     );
   } else {
     io.out(`实验无方向归属: ${summary.orphans.experimentsWithoutDirection} 个`);

@@ -19,6 +19,7 @@ import {
   firstSentence,
   frontmatterField,
   isPlanDirection,
+  RECENT_FINISHED_EXPERIMENTS,
   loadTreeGraph,
   sanitizeName,
   setPlanMarker,
@@ -569,7 +570,7 @@ describe("tree: 独立 loader（脱离 cairn 底层依赖）", () => {
 });
 
 describe("tree: 进度视图", () => {
-  test("progress scope 只含 active 方向及未收尾节点；full 保留全量", () => {
+  test("progress scope 只含 active 方向，未收尾全留并额外保留每方向最近 5 条已收尾实验；full 保留全量", () => {
     const fixture = buildFixture();
     try {
       const full = buildTreePlan(fixture.graph);
@@ -585,10 +586,7 @@ describe("tree: 进度视图", () => {
       expect(ids.has("dir-dead")).toBe(false);
       expect(ids.has("dir-done")).toBe(false);
       expect(ids.has("synthetic:unowned")).toBe(false);
-      // 已完成/已废弃的节点过滤；进行中/卡住/不确定等未收尾节点保留
-      expect(ids.has("exp-hyp-supported")).toBe(false);
-      expect(ids.has("exp-refuted-early")).toBe(false);
-      expect(ids.has("exp-refuted-late")).toBe(false);
+      // 未收尾实验全部保留；已收尾实验只额外留该方向日期最新的 5 条（同日按 id 倒序）
       expect(ids.has("exp-multidir")).toBe(false);
       expect(ids.has("exp-nodir")).toBe(false);
       expect(ids.has("blk-resolved")).toBe(false);
@@ -597,8 +595,29 @@ describe("tree: 进度视图", () => {
       expect(ids.has("exp-blocked")).toBe(true);
       expect(ids.has("blk-open")).toBe(true);
       expect(ids.has("blk-dubious")).toBe(true);
-      // 仍有未收尾实验的假设作为父节点保留（即使自身已定案）
+      const keptFinished = progress.entries
+        .filter(
+          (entry) =>
+            entry.projectKey === "dir-main" &&
+            entry.node?.kind === "experiment" &&
+            (entry.status === "validated" || entry.status === "abandoned"),
+        )
+        .map((entry) => entry.cairnId)
+        .sort();
+      expect(keptFinished).toEqual(
+        [
+          "exp-mixed-refute",
+          "exp-mixed-support",
+          "exp-nohyp",
+          "exp-refuted-early",
+          "exp-refuted-late",
+        ].sort(),
+      );
+      expect(ids.has("exp-hyp-supported")).toBe(false);
+      expect(entryById(progress.entries, "exp-nohyp").parentCairnId).toBe("synthetic:bucket:dir-main");
+      // 仍有未收尾实验、或名下有被保留的已收尾实验时，假设作为父节点留下
       expect(ids.has("hyp-supported")).toBe(true);
+      expect(ids.has("hyp-refuted")).toBe(true);
       expect(ids.has("exp-crossblocked")).toBe(true);
       // 单亲不变量仍成立
       const realIds = progress.entries.filter((entry) => !entry.synthetic).map((entry) => entry.cairnId);
@@ -636,6 +655,99 @@ describe("tree: 进度视图", () => {
       expect(progress.entries.some((entry) => entry.cairnId === "dir-paused")).toBe(true);
     } finally {
       fixture.cleanup();
+    }
+  });
+
+  test("一个方向有 7 条已收尾实验时，进度视图只多出日期最新的 5 条，未收尾仍都在", () => {
+    const tmp = tempDir("cairn-tree-recent-");
+    try {
+      const nodes: AnyNode[] = [];
+      const direction = newDirection("dir-recent", "最近完成方向");
+      direction.goal = "看最近收尾";
+      direction.date = "2026-01-01";
+      direction.status = "active";
+      nodes.push(direction);
+
+      const done = newHypothesis("hyp-done", "已定案假设");
+      done.direction = ["dir-recent"];
+      done.date = "2026-01-01";
+      nodes.push(done);
+      const open = newHypothesis("hyp-open", "进行中假设");
+      open.direction = ["dir-recent"];
+      open.date = "2026-01-01";
+      nodes.push(open);
+
+      const finished = [
+        { id: "exp-fin-07", date: "2026-03-07", keep: true },
+        { id: "exp-fin-06", date: "2026-03-06", keep: true },
+        { id: "exp-fin-05", date: "2026-03-05", keep: true },
+        { id: "exp-fin-04", date: "2026-03-04", keep: true },
+        { id: "exp-fin-03b", date: "2026-03-03", keep: true },
+        { id: "exp-fin-03a", date: "2026-03-03", keep: false },
+        { id: "exp-fin-02", date: "2026-03-02", keep: false },
+      ];
+      for (const item of finished) {
+        const node = newExperiment(item.id, item.id);
+        node.direction = ["dir-recent"];
+        node.hypothesis = ["hyp-done"];
+        node.verdict = "support";
+        node.final = true;
+        node.date = item.date;
+        node.result = "done";
+        nodes.push(node);
+      }
+      const openExp = newExperiment("exp-open-old", "更早的未收尾");
+      openExp.direction = ["dir-recent"];
+      openExp.hypothesis = ["hyp-open"];
+      openExp.verdict = "open";
+      openExp.date = "2026-01-01";
+      nodes.push(openExp);
+      const blocked = newExperiment("exp-blocked-old", "更早的被卡");
+      blocked.direction = ["dir-recent"];
+      blocked.hypothesis = ["hyp-open"];
+      blocked.verdict = "blocked";
+      blocked.date = "2026-02-01";
+      blocked.result = "卡住";
+      nodes.push(blocked);
+
+      const nodesDir = join(tmp.root, ".cairn", "nodes");
+      mkdirSync(nodesDir, { recursive: true });
+      writeFileSync(
+        join(tmp.root, ".cairn", "config.json"),
+        `${JSON.stringify({ version: 1, name: "recent", conditions: {} }, null, 2)}\n`,
+      );
+      for (const node of nodes) writeFileSync(join(nodesDir, `${node.id}.md`), serializeNode(node));
+      const graph = new Session(tmp.root).graph;
+
+      expect(RECENT_FINISHED_EXPERIMENTS).toBe(5);
+      const progress = buildTreePlan(graph, { scope: "progress" });
+      const finishedIds = progress.entries
+        .filter(
+          (entry) =>
+            entry.node?.kind === "experiment" &&
+            (entry.status === "validated" || entry.status === "abandoned"),
+        )
+        .map((entry) => entry.cairnId)
+        .sort();
+      expect(finishedIds).toEqual(finished.filter((item) => item.keep).map((item) => item.id).sort());
+      const ids = new Set(progress.entries.map((entry) => entry.cairnId));
+      expect(ids.has("exp-open-old")).toBe(true);
+      expect(ids.has("exp-blocked-old")).toBe(true);
+      expect(ids.has("exp-fin-03a")).toBe(false);
+      expect(ids.has("exp-fin-02")).toBe(false);
+      expect(ids.has("hyp-done")).toBe(true);
+      expect(ids.has("hyp-open")).toBe(true);
+      expect(progress.filtered.experiments).toBe(finished.length - RECENT_FINISHED_EXPERIMENTS);
+
+      const full = buildTreePlan(graph);
+      const fullIds = new Set(full.entries.map((entry) => entry.cairnId));
+      for (const item of finished) expect(fullIds.has(item.id)).toBe(true);
+      expect(fullIds.has("exp-open-old")).toBe(true);
+      expect(fullIds.has("exp-blocked-old")).toBe(true);
+      expect(full.filtered).toEqual({ directions: 0, hypotheses: 0, experiments: 0, blockers: 0 });
+      expect(full.scope).toBe("full");
+    } finally {
+      tmp.cleanup();
     }
   });
 });

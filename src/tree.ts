@@ -1142,6 +1142,14 @@ export interface TreeProjectSummary {
 export type TreeScope = "progress" | "full";
 
 /**
+ * 进度视图里，每个已纳入方向在全部未收尾实验之外，额外保留的已收尾实验条数。
+ * 已收尾 = thesis 状态 validated 或 abandoned（support，或 refute 且 final）。
+ * 按 date 从新到旧，同一天按 id 倒序；不足此数则全留。全量视图不截断。
+ * 计数按实验在单亲树中的项目（假设的主方向，无假设则实验自己的主方向）。
+ */
+export const RECENT_FINISHED_EXPERIMENTS = 5;
+
+/**
  * 这次导出的方向范围：
  * - plan：有 `plan: true` 标记时，默认目录只导出被标记的开发计划方向；
  * - active：没有标记时的回退，导出全部 active 方向；
@@ -1317,6 +1325,33 @@ export function buildTreePlan(
     return status === "main" || status === "exploring";
   };
 
+  // 进度视图：未收尾实验全留；每个已纳入方向再留日期最新的 N 条已收尾实验。
+  // 全量视图不走这条（currentExperiment 在非 progress 下恒为 true）。
+  const recentFinishedIds = new Set<string>();
+  if (progressOnly) {
+    const finishedByProject = new Map<string, ExperimentNode[]>();
+    for (const experiment of graph.experiments()) {
+      if (currentExperiment(experiment)) continue;
+      const placement = experimentPlacement.get(experiment.id);
+      if (!placement || !includedProject(placement.projectKey)) continue;
+      const list = finishedByProject.get(placement.projectKey) ?? [];
+      list.push(experiment);
+      finishedByProject.set(placement.projectKey, list);
+    }
+    for (const list of finishedByProject.values()) {
+      list.sort(
+        (a, b) =>
+          compareText(b.date || "0000-00-00", a.date || "0000-00-00") || compareText(b.id, a.id),
+      );
+      for (const experiment of list.slice(0, RECENT_FINISHED_EXPERIMENTS)) {
+        recentFinishedIds.add(experiment.id);
+      }
+    }
+  }
+
+  const includedExperiment = (experiment: ExperimentNode): boolean =>
+    currentExperiment(experiment) || recentFinishedIds.has(experiment.id);
+
   const needUnowned =
     !progressOnly &&
     directionId === null &&
@@ -1430,11 +1465,13 @@ export function buildTreePlan(
       .experimentsForHypothesis(hypothesis.id)
       .slice()
       .sort((a, b) => compareText(a.date, b.date) || compareText(a.id, b.id));
+    const hasKeptFinished = experiments.some((experiment) => recentFinishedIds.has(experiment.id));
     if (
       progressOnly &&
       mapped.status !== "main" &&
       mapped.status !== "exploring" &&
-      !experiments.some(currentExperiment)
+      !experiments.some(currentExperiment) &&
+      !hasKeptFinished
     ) {
       continue;
     }
@@ -1465,7 +1502,7 @@ export function buildTreePlan(
   const bucketMembers = new Map<string, ExperimentNode[]>();
   for (const experiment of graph.experiments()) {
     const placement = experimentPlacement.get(experiment.id)!;
-    if (!currentExperiment(experiment)) continue;
+    if (!includedExperiment(experiment)) continue;
     if (placement.inBucket && includedProject(placement.projectKey)) {
       const list = bucketMembers.get(placement.projectKey) ?? [];
       list.push(experiment);
@@ -1474,6 +1511,9 @@ export function buildTreePlan(
   }
   for (const [projectKey, members] of bucketMembers) {
     const direction = projectKey === UNOWNED_KEY ? null : (directionById.get(projectKey) ?? null);
+    // 桶的日期与来源仍只反映未收尾成员；保留的已收尾实验只作为子节点出现。
+    // 全量视图里 currentExperiment 恒为 true，与改前一致。
+    const openMembers = members.filter((member) => currentExperiment(member));
     register(
       makeEntry({
         cairnId: `synthetic:bucket:${projectKey}`,
@@ -1487,12 +1527,12 @@ export function buildTreePlan(
         status: "exploring",
         reason: "",
         statusDate: latestDate(
-          members.map((member) => member.date),
+          openMembers.map((member) => member.date),
           direction?.date ?? "",
         ),
         next: "",
         sources: dedup(
-          members
+          openMembers
             .slice()
             .sort((a, b) => compareText(a.date, b.date) || compareText(a.id, b.id))
             .flatMap((member) => evidencePointers(member)),
@@ -1506,12 +1546,12 @@ export function buildTreePlan(
   for (const experiment of graph.experiments()) {
     const placement = experimentPlacement.get(experiment.id)!;
     if (!includedProject(placement.projectKey)) continue;
-    if (!currentExperiment(experiment)) continue;
+    if (!includedExperiment(experiment)) continue;
     const mapped = experimentThesisStatus(experiment);
     const parent = placement.parentHypothesisId
       ? hypothesisEntryById.get(placement.parentHypothesisId)
       : bucketByProject.get(placement.projectKey);
-    if (!parent) continue; // 理论上不会发生：父条目与实验同项目同纳入条件
+    if (!parent) continue; // 父条目应已登记：未收尾子实验，或本方向保留的已收尾实验
     register(
       makeEntry({
         cairnId: experiment.id,
