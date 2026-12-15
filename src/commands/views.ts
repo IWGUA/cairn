@@ -390,6 +390,9 @@ export function cmdWhy(ctx: Ctx): number {
     pushRefSection(lines, "属于方向", graph, node.direction);
     pushRefSection(lines, "检验假设", graph, node.hypothesis);
     pushRefSection(lines, "接续", graph, node.from);
+    const incoming = graph.continuedBy(node.id);
+    pushRefSection(lines, "被这些实验接续", graph, incoming.map((experiment) => experiment.id));
+    if (incoming.length === 0) lines.push("   被这些实验接续: 无");
     pushRefSection(lines, "依赖前提", graph, node.assumes);
     pushRefSection(lines, "撞到卡点", graph, node.hits);
     pushRefSection(lines, "产出结论", graph, node.yields);
