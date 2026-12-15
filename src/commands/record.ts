@@ -41,6 +41,18 @@ function readBody(ctx: Ctx): string {
   return flag;
 }
 
+/** 未传 --reopen 时返回 undefined；传入则 trim，空串表示没有。 */
+function reopenArg(ctx: Ctx): string | undefined {
+  if (!hasValue(ctx.args, "reopen")) return undefined;
+  return (getValue(ctx.args, "reopen") ?? "").trim();
+}
+
+function assertReopenAllowed(reopen: string | undefined, verdict: string, final: boolean): void {
+  if (reopen === undefined) return;
+  if (verdict === "refute" && final) return;
+  throw new CairnError("usage", "--reopen 只能用于定案否定（--verdict refute --final）");
+}
+
 function applyCommon(node: AnyNode, ctx: Ctx): void {
   const id = getValue(ctx.args, "id");
   if (id !== undefined) {
@@ -158,6 +170,8 @@ export function cmdLog(ctx: Ctx): number {
   }
   const final = hasFlag(ctx.args, "final");
   if (final && !hasVerdict) throw new CairnError("usage", "--final 需要配合 --verdict");
+  const reopen = reopenArg(ctx);
+  assertReopenAllowed(reopen, verdictRaw, final);
 
   const node = newExperiment("", title);
   node.verdict = verdictRaw;
@@ -167,6 +181,7 @@ export function cmdLog(ctx: Ctx): number {
   node.commit = getValue(ctx.args, "commit") ?? "";
   node.conditions = getValues(ctx.args, "conditions");
   node.evidence = getValues(ctx.args, "evidence");
+  node.reopen = reopen ?? "";
   node.hits = getValues(ctx.args, "hits");
   node.yields = getValues(ctx.args, "yields");
   node.assumes = getValues(ctx.args, "assumes");
@@ -228,7 +243,7 @@ export function cmdLog(ctx: Ctx): number {
 export function cmdVerdict(ctx: Ctx): number {
   const positionals = ctx.args.positionals;
   if (positionals.length < 2) {
-    throw new CairnError("usage", "用法: cairn verdict <实验> <判决> [--final] [--hits …] [--yields …] …");
+    throw new CairnError("usage", "用法: cairn verdict <实验> <判决> [--final] [--reopen \"<一句>\"] [--hits …] [--yields …] …");
   }
   const verdictRaw = positionals.at(-1)!;
   const refText = positionals.slice(0, -1).join(" ");
@@ -258,6 +273,9 @@ export function cmdVerdict(ctx: Ctx): number {
   const force = hasFlag(ctx.args, "force");
   draft.verdict = verdictRaw;
   draft.final = hasFlag(ctx.args, "final");
+  const reopen = reopenArg(ctx);
+  assertReopenAllowed(reopen, draft.verdict, draft.final);
+  if (reopen !== undefined) draft.reopen = reopen;
 
   const mergeField = (current: readonly string[], name: "conditions" | "evidence" | "hits" | "yields" | "assumes") => {
     const merged = mergeStringList(current, {
@@ -294,6 +312,7 @@ export function cmdVerdict(ctx: Ctx): number {
   experiment.result = draft.result;
   experiment.method = draft.method;
   experiment.commit = draft.commit;
+  experiment.reopen = draft.reopen;
   experiment.body = draft.body;
   experiment.conditions = draft.conditions;
   experiment.evidence = draft.evidence;

@@ -28,6 +28,7 @@ describe("model: frontmatter", () => {
     node.assumes = ["fnd-e"];
     node.evidence = ["runs://x", "路径:行 12"];
     node.commit = "abc";
+    node.reopen = "当 ios: 26 时可重开";
     node.aliases = ["别名 1", "it's"];
     node.body = "# 标题\n\n正文";
     node.extra["custom"] = "值";
@@ -44,6 +45,8 @@ describe("model: frontmatter", () => {
     expect(out.direction).toEqual(["dir-a"]);
     expect(out.conditions).toEqual(["runner=small", "jobs=2"]);
     expect(out.evidence).toEqual(["runs://x", "路径:行 12"]);
+    expect(out.reopen).toBe("当 ios: 26 时可重开");
+    expect(text).toContain('reopen: "当 ios: 26 时可重开"');
     expect(out.aliases).toEqual(["别名 1", "it's"]);
     expect(out.body).toBe("# 标题\n\n正文");
     expect((out.extra as Record<string, unknown>).custom).toBe("值");
@@ -155,6 +158,17 @@ describe("model: validation", () => {
     openFinal.verdict = "open";
     openFinal.final = true;
     expect(validateExperiment(openFinal).some((error) => error.includes("final"))).toBe(true);
+  });
+
+  test("空 reopen 不写入 frontmatter", () => {
+    const node = newExperiment("exp-1", "t");
+    node.reopen = "   ";
+    const text = serializeNode(node);
+    expect(text).not.toContain("reopen:");
+    const parsed = parseNode(text);
+    expect(parsed.error).toBeNull();
+    if (parsed.node?.kind !== "experiment") throw new Error("unexpected");
+    expect(parsed.node.reopen).toBe("");
   });
 
   test("条件必须是 轴=值；节点不能引用自己", () => {

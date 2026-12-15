@@ -60,6 +60,7 @@ CAIRN="/path/to/cairn/.claude/skills/cairn/scripts/cairn"
 1. **开工前先查重**：有 `.cairn/` 时，试路线前先 `cairn check "<关键词>"`。
 2. **退出码 3 = 定案否定**：停下；`why <id>`；无用户要求不默认重试。
 3. **退出码 4 = 可重开**：转述卡点已解 / 前提作废 / 条件变化。
+   人写的 `--reopen "<一句>"` 只写进定案否定的 `reopen` 字段，frontier / why 能看见；没有三路信号时不把 exit 3 变成 4。
 4. **退出码 0 ≠ 新路**：转述已判读覆盖率（一位小数）；**0 条实验**时 `check` 为 **exit 1**。
 5. **看 `field=`**：`field=body` 宜先 `why` 再判断是否真死路。
 6. **判决不改写**：`final` 不可再 `verdict`；反转用新实验 `--from` 或结论 `--supersedes`；

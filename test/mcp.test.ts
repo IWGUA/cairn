@@ -65,8 +65,12 @@ describe("mcp", () => {
       const initialize = result.responses[0]!.result as { serverInfo: { name: string }; protocolVersion: string };
       expect(initialize.serverInfo.name).toBe("cairn");
       expect(initialize.protocolVersion).toBe("2024-11-05");
-      const tools = result.responses[1]!.result as { tools: Array<{ name: string }> };
+      const tools = result.responses[1]!.result as {
+        tools: Array<{ name: string; inputSchema?: { properties?: Record<string, unknown> } }>;
+      };
       expect(tools.tools.map((tool) => tool.name)).toEqual(["check", "log", "verdict", "frontier", "why", "brief"]);
+      expect(tools.tools.find((tool) => tool.name === "log")?.inputSchema?.properties).toHaveProperty("reopen");
+      expect(tools.tools.find((tool) => tool.name === "verdict")?.inputSchema?.properties).toHaveProperty("reopen");
       const brief = result.responses[2]!.result as { structuredContent: { command: string; graph: { nodes: number } } };
       expect(brief.structuredContent.command).toBe("brief");
       expect(brief.structuredContent.graph.nodes).toBe(49);

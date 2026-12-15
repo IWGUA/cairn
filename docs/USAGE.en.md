@@ -57,6 +57,8 @@ cairn check "swap compiler" "bundler replace"   # aliases, mixed languages
 | `4` | Only reopenable negatives | Explain resolved blockers / superseded premises / condition drift |
 | `1` | Error | Fix data or arguments |
 
+`--reopen "<one sentence>"` is only for a final refute. It is stored as `reopen`. Frontier labels it 自述可重开 when none of the three automatic signals apply. The sentence does not turn exit 3 into 4.
+
 ### 2.2 Log one experiment
 
 Prefer **one command** from experiment to verdict:

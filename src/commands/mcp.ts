@@ -69,6 +69,11 @@ const TOOLS: ToolDefinition[] = [
         id: { type: "string" },
         alias: STRING_OR_ARRAY,
         body: { type: "string" },
+        reopen: {
+          type: "string",
+          description:
+            "One sentence naming when a final refute may be retried. Only valid with verdict refute and final. Does not change check's exit code.",
+        },
         root: ROOT_PROPERTY,
       },
     },
@@ -93,6 +98,11 @@ const TOOLS: ToolDefinition[] = [
         result: { type: "string" },
         commit: { type: "string" },
         body: { type: "string" },
+        reopen: {
+          type: "string",
+          description:
+            "One sentence naming when a final refute may be retried. Only valid with verdict refute and final. Does not change check's exit code.",
+        },
         force: { type: "boolean" },
         root: ROOT_PROPERTY,
       },
@@ -213,7 +223,7 @@ function toolArgs(name: string, input: Record<string, unknown>, root: string): s
       for (const flag of ["dir", "hyp", "from", "hits", "yields", "assumes", "conditions", "evidence", "alias"]) {
         addList(args, `--${flag}`, input[flag]);
       }
-      for (const flag of ["method", "result", "commit", "date", "id", "body"]) {
+      for (const flag of ["method", "result", "commit", "date", "id", "body", "reopen"]) {
         addString(args, `--${flag}`, input[flag]);
       }
       break;
@@ -224,7 +234,7 @@ function toolArgs(name: string, input: Record<string, unknown>, root: string): s
       for (const flag of ["hits", "yields", "assumes", "conditions", "evidence"]) {
         addList(args, `--${flag}`, input[flag]);
       }
-      for (const flag of ["method", "result", "commit", "body"]) addString(args, `--${flag}`, input[flag]);
+      for (const flag of ["method", "result", "commit", "body", "reopen"]) addString(args, `--${flag}`, input[flag]);
       addBoolean(args, "--force", input.force);
       break;
     }

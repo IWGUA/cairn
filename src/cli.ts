@@ -73,6 +73,7 @@ const FLAG_HELP: Record<string, string> = {
   id: "指定可读 id",
   alias: "别名（可重复）",
   body: "正文；--body - 从 stdin 读取",
+  reopen: "定案否定的人写重开条件（一句）。空字符串等于没有；不改变 check 退出码",
   goal: "方向目标",
   status: "状态（方向: active/paused/dead/done；卡点: open/resolved）",
   needs: "前置结论（可重复）",
@@ -117,10 +118,11 @@ const COMMANDS: Record<string, CommandSpec> = {
   },
   log: {
     summary: "记录一次实验，可一步到定案",
-    usage: 'cairn log "<标题>" [--verdict …] [--final] [--hits …] [--yields …] …',
+    usage: 'cairn log "<标题>" [--verdict …] [--final] [--reopen "<一句>"] [--hits …] [--yields …] …',
     flags: {
       verdict: "value",
       final: "bool",
+      reopen: "value",
       dir: "value",
       hyp: "value",
       from: "value",
@@ -140,9 +142,10 @@ const COMMANDS: Record<string, CommandSpec> = {
   },
   verdict: {
     summary: "给已开实验定判决",
-    usage: "cairn verdict <实验> <判决> [--final] [--hits …] [--conditions …] [--evidence …]",
+    usage: "cairn verdict <实验> <判决> [--final] [--reopen \"<一句>\"] [--hits …] [--conditions …] [--evidence …]",
     flags: {
       final: "bool",
+      reopen: "value",
       hits: "value",
       yields: "value",
       assumes: "value",

@@ -142,10 +142,7 @@ interface CheckItem {
 function classify(ctx: Ctx, node: AnyNode): { role: Role; deadEnd: boolean; reopenable: boolean; signals: ReopenSignals } {
   const graph = ctx.session.graph;
   const signals = graph.reopenSignals(node);
-  const hasSignal =
-    signals.retryable ||
-    signals.stalePremises.length > 0 ||
-    signals.conditionDiffs.some((diff) => diff.status === "differs");
+  const hasSignal = graph.hasReopenSignal(node);
 
   if (node.kind === "experiment" && node.verdict === "refute" && node.final) {
     return { deadEnd: true, reopenable: hasSignal, role: hasSignal ? "retryable" : "dead", signals };
@@ -428,16 +425,16 @@ export function cmdWhy(ctx: Ctx): number {
   }
 
   const reasons = graph.reopenSignals(node);
-  const hasSignal =
-    reasons.retryable ||
-    reasons.stalePremises.length > 0 ||
-    reasons.conditionDiffs.some((diff) => diff.status === "differs");
+  const hasSignal = graph.hasReopenSignal(node);
   lines.push("");
   lines.push("   ── 重开信号 ──");
   if (hasSignal) {
     for (const reason of reopenReasons(graph, node)) lines.push(`   ${reason}`);
   } else {
     lines.push("   无（未发现卡点已解、前提作废或条件变化）");
+  }
+  if (node.kind === "experiment" && node.reopen.trim()) {
+    lines.push(`   自述可重开: ${node.reopen.trim()}`);
   }
 
   if (ctx.json) {
@@ -509,6 +506,18 @@ export function cmdFrontier(ctx: Ctx): number {
     (node) => graph.reopenSignals(node).stalePremises.length > 0,
   );
 
+  const statedReopen = graph
+    .experiments()
+    .filter(
+      (experiment) =>
+        experiment.verdict === "refute" &&
+        experiment.final &&
+        experiment.reopen.trim() !== "" &&
+        !graph.hasReopenSignal(experiment) &&
+        nodeMatchesConditionFilter(experiment.conditions, conditionFilter),
+    )
+    .sort((left, right) => (right.date || "").localeCompare(left.date || "") || left.id.localeCompare(right.id));
+
   const dubious = graph.blockers().filter((blocker) => graph.blockerState(blocker.id).effective === "dubious");
 
   if (ctx.json) {
@@ -532,6 +541,11 @@ export function cmdFrontier(ctx: Ctx): number {
         premises: graph.reopenSignals(node).stalePremises,
       })),
       dubious: dubious.map((blocker) => ({ id: blocker.id, title: blocker.title, note: graph.blockerState(blocker.id).note })),
+      statedReopen: statedReopen.map((experiment) => ({
+        id: experiment.id,
+        title: experiment.title,
+        reopen: experiment.reopen.trim(),
+      })),
     });
     return 0;
   }
@@ -577,6 +591,14 @@ export function cmdFrontier(ctx: Ctx): number {
       .map((reason) => reason.replace(/^♻ /, ""))
       .join("；");
     ctx.out(`  ♻ ${node.id}  ${ctx.session.store.label(node.kind)} —— ${reasons}`);
+  }
+
+  if (statedReopen.length > 0) {
+    ctx.out("");
+    ctx.out(`✎ 自述可重开（${statedReopen.length}）`);
+    for (const experiment of statedReopen) {
+      ctx.out(`  ✎ ${experiment.id}  ${experiment.reopen.trim()}`);
+    }
   }
 
   ctx.out("");
