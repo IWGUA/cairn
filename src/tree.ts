@@ -137,6 +137,8 @@ export interface ExperimentNode extends NodeBase {
   /** 这次实验实际跑过的记录。不是证据，也不是判决。空数组表示没有。 */
   runs: TreeRun[];
   method: string;
+  /** 什么情况算这次做完。不是判决。空串表示没有。 */
+  exitCriteria: string;
   conditions: string[];
   result: string;
   verdict: Verdict;
@@ -448,6 +450,7 @@ const KIND_NODE_KEYS: Record<Kind, string[]> = {
     "inspiredBy",
     "runs",
     "method",
+    "exitCriteria",
     "conditions",
     "result",
     "verdict",
@@ -553,6 +556,7 @@ function parseTreeNodeFile(text: string, file: string): AnyNode {
         inspiredBy: yamlAsArray(data.inspiredBy),
         runs,
         method: yamlAsString(data.method),
+        exitCriteria: yamlAsString(data.exitCriteria).trim(),
         conditions: yamlAsArray(data.conditions),
         result: yamlAsString(data.result),
         verdict: verdictRaw,
@@ -2024,6 +2028,7 @@ function experimentBody(ctx: RenderCtx, entry: TreeEntry, experiment: Experiment
   const bead = experimentBeadId(experiment);
   if (bead) lines.push(`- 对应任务: ${bead}`);
   lines.push(`- method: ${experiment.method || "(未记录)"}`);
+  if (experiment.exitCriteria.trim()) lines.push(`- 收尾: ${experiment.exitCriteria.trim()}`);
   lines.push(`- conditions: ${experiment.conditions.length > 0 ? experiment.conditions.join("; ") : "(无)"}`);
   lines.push(`- result: ${experiment.result || "(未记录)"}`);
   if (experiment.runs.length > 0) {

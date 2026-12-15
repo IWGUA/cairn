@@ -96,6 +96,7 @@ const FLAG_HELP: Record<string, string> = {
   alias: "别名（可重复）",
   body: "正文；--body - 从 stdin 读取",
   reopen: "定案否定的人写重开条件（一句）。空字符串等于没有；不改变 check 退出码",
+  exit: "收尾标准（一句）：什么情况算这次做完。空字符串等于没有；不改判决，也不改 check 退出码",
   goal: "方向目标",
   status: "状态（方向: active/paused/dead/done；卡点: open/resolved）",
   needs: "前置结论（可重复）",
@@ -141,11 +142,12 @@ const COMMANDS: Record<string, CommandSpec> = {
   log: {
     summary: "记录一次实验，可一步到定案",
     usage:
-      'cairn log "<标题>" [--verdict …] [--final] [--reopen "<一句>"] [--of <观察>] [--hyp new:<解释>] [--against <实验>] [--inspired-by <实验或结论>] [--ran 状态@在哪|指针] [--bead bd-…] [--hits …] [--yields …] …',
+      'cairn log "<标题>" [--verdict …] [--final] [--reopen "<一句>"] [--exit "<一句>"] [--of <观察>] [--hyp new:<解释>] [--against <实验>] [--inspired-by <实验或结论>] [--ran 状态@在哪|指针] [--bead bd-…] [--hits …] [--yields …] …',
     flags: {
       verdict: "value",
       final: "bool",
       reopen: "value",
+      exit: "value",
       bead: "value",
       dir: "value",
       hyp: "value",
@@ -195,7 +197,7 @@ const COMMANDS: Record<string, CommandSpec> = {
   edit: {
     summary: "编辑节点（不改已定案 verdict）；可追加 evidence，可用 --hyp/--dir 事后补挂，可标测量不可信",
     usage:
-      'cairn edit <id> [--title …] [--bead …] [--hyp …] [--dir …] [--of …] [--of-remove …] [--against …] [--against-remove …] [--inspired-by …] [--inspired-by-remove …] [--gathers …] [--gathers-remove …] [--ran …] [--ran-remove …] [--poison-by …] [--poison-reason …] [--poison-clear] [--alias +a/−a …] [--status …] [--type …] [--conditions-append …]',
+      'cairn edit <id> [--title …] [--bead …] [--exit "<一句>"] [--hyp …] [--dir …] [--of …] [--of-remove …] [--against …] [--against-remove …] [--inspired-by …] [--inspired-by-remove …] [--gathers …] [--gathers-remove …] [--ran …] [--ran-remove …] [--poison-by …] [--poison-reason …] [--poison-clear] [--alias +a/−a …] [--status …] [--type …] [--conditions-append …]',
     flags: {
       title: "value",
       bead: "value",
@@ -223,6 +225,7 @@ const COMMANDS: Record<string, CommandSpec> = {
       type: "value",
       result: "value",
       method: "value",
+      exit: "value",
       commit: "value",
       conditions: "value",
       "conditions-append": "value",

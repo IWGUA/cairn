@@ -87,6 +87,7 @@ cairn log "关闭 sourcemap 能否缩短构建" \
 - 看见谁才做的这次，用 `--inspired-by <实验或结论>`。这不是 `--from`：来源没有产出这次，也不改 `check` 的退出码。来源不能绕回自己；已经写进文件的环，`doctor` 报 `inspired-cycle`。事后用 `edit --inspired-by` 追加、`--inspired-by-remove` 摘除。
 - 一条结论收了哪几次实验，用 `fnd --gathers <实验>`。这不是 `--yields`：汇总不是产出，也不改 `check` 的退出码。绕回自己的汇总会被拒绝；已经写进文件的环，`doctor` 报 `gathers-cycle`。事后用 `edit --gathers` 追加、`--gathers-remove` 摘除。
 - 这次实际跑过哪几次，用 `--ran 状态@在哪|指针`。状态是 `running` / `completed` / `failed` / `canceled`。这不是 `--evidence`：只记跑过没有，不改判决，也不改 `check` 的退出码。cairn 不启动进程。事后用 `edit --ran` 追加、`--ran-remove` 按同一行摘除。没有指针时 `doctor` 报 `run-no-pointer`。
+- 什么情况算这次做完，用 `--exit "<一句>"`，写进 `exitCriteria`。这不是判决，也不改 `check` 的退出码；搜到这句话只是正文命中。事后用 `edit --exit` 改，`--exit ""` 去掉。已定案也能改。不进 `verdict`。
 - 新建和 `import` 拒绝不存在的公历日，例如 `2026-13-01`、`2026-02-30`；闰年 `2024-02-29` 接受。已经写在文件里的坏日期，`doctor` 报 `bad-date`，不自动改。
 
 给**已有、未定案**实验定判：

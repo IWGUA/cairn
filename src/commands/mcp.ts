@@ -91,6 +91,11 @@ const TOOLS: ToolDefinition[] = [
         evidence: STRING_OR_ARRAY,
         method: { type: "string" },
         result: { type: "string" },
+        exit: {
+          type: "string",
+          description:
+            "One sentence: what would close this experiment. Not a verdict and not a status. Does not change check's exit code.",
+        },
         commit: { type: "string" },
         date: { type: "string" },
         id: { type: "string" },
@@ -261,7 +266,7 @@ function toolArgs(name: string, input: Record<string, unknown>, root: string): s
       }
       addList(args, "--inspired-by", input.inspiredBy);
       addList(args, "--ran", input.ran);
-      for (const flag of ["method", "result", "commit", "date", "id", "body", "reopen"]) {
+      for (const flag of ["method", "result", "commit", "date", "id", "body", "reopen", "exit"]) {
         addString(args, `--${flag}`, input[flag]);
       }
       addBead(args, input);

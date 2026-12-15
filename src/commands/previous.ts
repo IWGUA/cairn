@@ -29,7 +29,7 @@ export type FieldChange =
   | { added: string[]; removed: string[] };
 
 /** 输出形如 `verdict: open -> refute`。空串写成 (空)。 */
-export const SHORT_FIELDS = ["title", "verdict", "status", "bead", "reopen"] as const;
+export const SHORT_FIELDS = ["title", "verdict", "status", "bead", "reopen", "exitCriteria"] as const;
 
 /** 只写字段名，不贴正文。 */
 const NAME_ONLY_FIELDS = ["body", "method", "result"] as const;
@@ -41,6 +41,7 @@ const SCALAR_FIELDS = [
   "goal",
   "status",
   "method",
+  "exitCriteria",
   "result",
   "verdict",
   "final",

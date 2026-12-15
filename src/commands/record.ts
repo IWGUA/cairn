@@ -76,6 +76,12 @@ function reopenArg(ctx: Ctx): string | undefined {
   return (getValue(ctx.args, "reopen") ?? "").trim();
 }
 
+/** 未传 --exit 时返回 undefined；传入则 trim，空串表示没有。 */
+export function exitCriteriaArg(ctx: Ctx): string | undefined {
+  if (!hasValue(ctx.args, "exit")) return undefined;
+  return (getValue(ctx.args, "exit") ?? "").trim();
+}
+
 function assertReopenAllowed(reopen: string | undefined, verdict: string, final: boolean): void {
   if (reopen === undefined) return;
   if (verdict === "refute" && final) return;
@@ -237,11 +243,13 @@ export function cmdLog(ctx: Ctx): number {
   if (final && !hasVerdict) throw new CairnError("usage", "--final 需要配合 --verdict");
   const reopen = reopenArg(ctx);
   assertReopenAllowed(reopen, verdictRaw, final);
+  const exitCriteria = exitCriteriaArg(ctx);
 
   const node = newExperiment("", title);
   node.verdict = verdictRaw;
   node.final = final;
   node.method = getValue(ctx.args, "method") ?? "";
+  node.exitCriteria = exitCriteria ?? "";
   node.result = getValue(ctx.args, "result") ?? "";
   node.commit = getValue(ctx.args, "commit") ?? "";
   node.conditions = getValues(ctx.args, "conditions");

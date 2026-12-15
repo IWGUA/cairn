@@ -32,7 +32,7 @@ import {
   takeBead,
   type Ctx,
 } from "./context.ts";
-import { takeRuns } from "./record.ts";
+import { exitCriteriaArg, takeRuns } from "./record.ts";
 
 function readBody(ctx: Ctx): string | undefined {
   const flag = getValue(ctx.args, "body");
@@ -146,6 +146,10 @@ export function cmdEdit(ctx: Ctx): number {
   }
   if ((ranAdd.length > 0 || ranRemove.length > 0) && node.kind !== "experiment") {
     throw new CairnError("wrong-kind", `--ran 只用于实验节点（${node.id} 是${node.kind}）`);
+  }
+  const exitCriteria = exitCriteriaArg(ctx);
+  if (exitCriteria !== undefined && node.kind !== "experiment") {
+    throw new CairnError("wrong-kind", `--exit 只用于实验节点（${node.id} 是${node.kind}）`);
   }
   const ranAdded = ranAdd.length > 0 || ranRemove.length > 0 ? takeRuns(ctx) : [];
   const ranRemoved = takeRemovedRuns(ctx);
@@ -274,6 +278,7 @@ export function cmdEdit(ctx: Ctx): number {
       }
       if (hasValue(ctx.args, "result")) experiment.result = getValue(ctx.args, "result") ?? "";
       if (hasValue(ctx.args, "method")) experiment.method = getValue(ctx.args, "method") ?? "";
+      if (exitCriteria !== undefined) experiment.exitCriteria = exitCriteria;
       if (hasValue(ctx.args, "commit")) experiment.commit = getValue(ctx.args, "commit") ?? "";
       if (bead !== undefined) experiment.bead = bead;
       if (hasValue(ctx.args, "conditions") || hasValue(ctx.args, "conditions-append")) {

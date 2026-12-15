@@ -133,6 +133,11 @@ export interface ExperimentNode extends NodeBase {
    */
   runs: RunRecord[];
   method: string;
+  /**
+   * 什么情况算这次做完。不是判决，也不是状态：
+   * 空串表示没写，不写入文件，也不参与 check 退出码。
+   */
+  exitCriteria: string;
   conditions: string[];
   result: string;
   verdict: Verdict;
@@ -384,6 +389,7 @@ export function newExperiment(id = "", title = ""): ExperimentNode {
     inspiredBy: [],
     runs: [],
     method: "",
+    exitCriteria: "",
     conditions: [],
     result: "",
     verdict: "open",
@@ -747,6 +753,7 @@ const KIND_KEYS: Record<Kind, string[]> = {
     "inspiredBy",
     "runs",
     "method",
+    "exitCriteria",
     "conditions",
     "result",
     "verdict",
@@ -868,6 +875,7 @@ export function parseNode(text: string, file?: string): ParseOutcome {
         inspiredBy: asArray(data.inspiredBy),
         runs,
         method: asString(data.method),
+        exitCriteria: asString(data.exitCriteria).trim(),
         conditions: asArray(data.conditions),
         result: asString(data.result),
         verdict: verdictRaw,
@@ -1075,6 +1083,7 @@ export function serializeNode(node: AnyNode, options: SerializeOptions = {}): st
       emitList(lines, "inspiredBy", node.inspiredBy);
       emitList(lines, "runs", node.runs.map(formatRunRecord));
       emitString(lines, "method", node.method);
+      emitString(lines, "exitCriteria", node.exitCriteria.trim());
       emitList(lines, "conditions", node.conditions);
       emitString(lines, "result", node.result);
       lines.push(`verdict: ${node.verdict}`);

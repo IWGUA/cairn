@@ -283,6 +283,18 @@ cairn log "k=64 已死" --id exp-k64 --verdict refute --final \
 
 cairn-tree 不把 `runs` 当成边。实验正文里写一节「跑过」。
 
+### 收尾标准
+
+什么情况算这次做完，用 `exitCriteria` 记一句。这不是判决，也不是状态：进行中仍是 `open`，定案仍只看 `verdict` / `final`。`check` 能搜到这句话，命中算正文，退出码不看它。
+
+```bash
+cairn log "k=128 还在跑" --id exp-k128 --exit "3 个 seed 的方差稳住，或明确撞上卡点"
+```
+
+`edit --exit` 改这句，`--exit ""` 去掉。已定案也能改，因为这不改 `verdict` / `final`。不进 `verdict`。
+
+cairn-tree 不把这句话当成边。实验正文里有才写一行「收尾」。
+
 ### 汇总
 
 一条结论收了哪几次实验，用 `gathers` 指那些实验。这不是 `yields`：产出是实验说「这次得出了它」，汇总是结论说「我把这几次收成一条」。判决、假设状态和重开信号都不看它。
@@ -336,7 +348,7 @@ cairn edit exp-seed --poison-by fnd-bad-metric --poison-reason "脚本把合法�
 |---|---|---|---|
 | `direction` 方向 | 一条进攻路线 / 研究方向 | `goal` `needs` `hits` `assumes` | active / paused / dead / done（手填） |
 | `hypothesis` 假设 | 一条可证伪的断言 | `direction` | **派生**：open / supported / refuted / mixed |
-| `experiment` 实验 | 一次具体尝试 | `hypothesis` `direction` `from` `against` `inspiredBy` `runs` `method` `conditions` `result` `verdict` `final` `hits` `yields` `assumes` `evidence` `commit` `reopen`；不可信时才写 `evidenceStatus: poisoned` `poisonedBy` `poisonReason` | 见“判决” |
+| `experiment` 实验 | 一次具体尝试 | `hypothesis` `direction` `from` `against` `inspiredBy` `runs` `method` `exitCriteria` `conditions` `result` `verdict` `final` `hits` `yields` `assumes` `evidence` `commit` `reopen`；不可信时才写 `evidenceStatus: poisoned` `poisonedBy` `poisonReason` | 见“判决” |
 | `blocker` 卡点 | 规范化的障碍（同一堵墙只有一个） | `type` `status` `resolvedBy` | open / resolved |
 | `finding` 结论 | 已立住的一条知识 | `confidence` `conditions` `supersedes` `assumes` `evidence` `gathers` | 被 `supersedes` 指向即“已作废” |
 

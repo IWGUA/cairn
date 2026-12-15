@@ -479,6 +479,7 @@ export function cmdWhy(ctx: Ctx): number {
   if (node.kind === "experiment") {
     if (node.bead) lines.push(`   beads: ${node.bead}`);
     if (node.method) lines.push(`   方法: ${node.method}`);
+    if (node.exitCriteria.trim()) lines.push(`   收尾: ${node.exitCriteria.trim()}`);
     if (node.result) lines.push(`   结果: ${node.result}`);
     if (node.conditions.length > 0) lines.push(`   条件: ${node.conditions.join(" · ")}`);
     if (node.runs.length > 0) {
@@ -694,6 +695,7 @@ export function cmdFrontier(ctx: Ctx): number {
         title: experiment.title,
         verdict: experiment.verdict,
         ...(experiment.bead ? { bead: experiment.bead } : {}),
+        ...(experiment.exitCriteria.trim() ? { exitCriteria: experiment.exitCriteria.trim() } : {}),
       })),
       retryable: retryable.map((node) => ({ id: node.id, kind: node.kind, title: node.title })),
       stale: stale.map((node) => ({
@@ -768,6 +770,7 @@ export function cmdFrontier(ctx: Ctx): number {
     // 只标非法公历日。空串表示未填，calendarDateError 认为合法，不加。不改节点。
     const badDate = calendarDateError(experiment.date) ? "  日期无效" : "";
     ctx.out(`  ${experiment.verdict === "untriaged" ? "◻" : "▶"} ${experiment.id}${bead}  ${experiment.title}${badDate}`);
+    if (experiment.exitCriteria.trim()) ctx.out(`     收尾: ${experiment.exitCriteria.trim()}`);
   }
 
   ctx.out("");
