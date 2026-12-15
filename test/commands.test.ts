@@ -556,6 +556,78 @@ describe("查看命令", () => {
     }
   });
 
+  test("ls --bead 只列出 bead 字段等于该 id 的实验，没有匹配时退出码 0", async () => {
+    const { root, cleanup } = tempDir();
+    try {
+      const init = await runInProcess(["--root", root, "init", "--name", "ls-bead"]);
+      expect(init.code, init.err).toBe(0);
+      const first = await runInProcess([
+        "--root",
+        root,
+        "log",
+        "带 bead 的实验",
+        "--id",
+        "exp-with-bead",
+        "--bead",
+        "bd-a1b2",
+      ]);
+      expect(first.code, first.err).toBe(0);
+      const second = await runInProcess([
+        "--root",
+        root,
+        "log",
+        "另一个 bead",
+        "--id",
+        "exp-other-bead",
+        "--bead",
+        "bd-zzzz",
+      ]);
+      expect(second.code, second.err).toBe(0);
+
+      const listed = await runInProcess(["--root", root, "--json", "ls", "--bead", "bd-a1b2"]);
+      expect(listed.code, listed.err).toBe(0);
+      const data = JSON.parse(listed.out) as { total: number; nodes: { id: string; bead: string }[] };
+      expect(data.total).toBe(1);
+      expect(data.nodes.map((node) => node.id)).toEqual(["exp-with-bead"]);
+      expect(data.nodes[0]?.bead).toBe("bd-a1b2");
+
+      const human = await runInProcess(["--root", root, "ls", "--bead", "bd-a1b2"]);
+      expect(human.code, human.err).toBe(0);
+      expect(human.out).toContain("共 1 个节点");
+      expect(human.out).toContain("exp-with-bead");
+      expect(human.out).not.toContain("exp-other-bead");
+
+      const combined = await runInProcess([
+        "--root",
+        root,
+        "--json",
+        "ls",
+        "--bead",
+        "bd-a1b2",
+        "--kind",
+        "experiment",
+        "--verdict",
+        "open",
+      ]);
+      expect(combined.code, combined.err).toBe(0);
+      const combinedData = JSON.parse(combined.out) as { total: number; nodes: { id: string }[] };
+      expect(combinedData.total).toBe(1);
+      expect(combinedData.nodes.map((node) => node.id)).toEqual(["exp-with-bead"]);
+
+      const none = await runInProcess(["--root", root, "--json", "ls", "--bead", "bd-none"]);
+      expect(none.code, none.err).toBe(0);
+      const empty = JSON.parse(none.out) as { total: number; nodes: unknown[] };
+      expect(empty.total).toBe(0);
+      expect(empty.nodes).toEqual([]);
+
+      const blank = await runInProcess(["--root", root, "ls", "--bead", "bd-none"]);
+      expect(blank.code, blank.err).toBe(0);
+      expect(blank.out).toContain("共 0 个节点");
+    } finally {
+      cleanup();
+    }
+  });
+
   test("stats 与 doctor 的常规输出", async () => {
     const fixture = copyFixture();
     try {

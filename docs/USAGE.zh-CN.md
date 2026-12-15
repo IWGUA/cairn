@@ -111,6 +111,7 @@ cairn brief          # 给新会话 / Agent 的 ~1KB 摘要
 ```bash
 cairn path exp-261204-01    # 从方向到该节点的路线
 cairn ls --kind experiment --verdict refute
+cairn ls --bead bd-a1b2          # 只列 bead 字段等于该 id 的实验；不调用 bd
 cairn stats                 # 覆盖率、疑似重复
 cairn doctor                # 悬空引用、缺失证据、未映射 namespace
 cairn doctor --fix-hints    # 只打印修复命令，不执行
