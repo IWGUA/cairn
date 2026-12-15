@@ -84,6 +84,11 @@ const TOOLS: ToolDefinition[] = [
           description:
             "One stored execution, 'status@where|pointer'. Status is running, completed, failed or canceled. Records only: starts nothing, and does not change the verdict or evidence.",
         },
+        artifact: {
+          ...STRING_OR_ARRAY,
+          description:
+            "One produced file, 'label|pointer'. Not evidence and not a run: a pointer only, and it does not change the verdict or check's exit code.",
+        },
         hits: STRING_OR_ARRAY,
         yields: STRING_OR_ARRAY,
         assumes: STRING_OR_ARRAY,
@@ -271,6 +276,7 @@ function toolArgs(name: string, input: Record<string, unknown>, root: string): s
       }
       addList(args, "--inspired-by", input.inspiredBy);
       addList(args, "--ran", input.ran);
+      addList(args, "--artifact", input.artifact);
       for (const flag of ["method", "result", "commit", "date", "id", "body", "reopen", "exit", "scope"]) {
         addString(args, `--${flag}`, input[flag]);
       }

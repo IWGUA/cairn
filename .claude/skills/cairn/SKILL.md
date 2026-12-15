@@ -86,6 +86,8 @@ cairn log "<这次>" --inspired-by <实验或结论> --verdict support --final -
 cairn fnd "<结论>" --gathers <实验> --gathers <另一次> --evidence runs://...
 # 跑过不是证据。--ran 只记这次实际跑了没有，不改判决，也不启动进程。
 cairn log "<标题>" --ran completed@runner|runs://id --verdict refute --final --conditions k=64 --evidence runs://verdict
+# 产物不是证据，也不是跑的记录。--artifact 只记这次产出的文件在哪，不改判决。
+cairn log "<标题>" --artifact 指标|runs://id --verdict refute --final --conditions k=64 --evidence runs://verdict
 # 收尾标准不是判决。--exit 只记什么情况算这次做完，不改 check 的退出码。
 cairn log "<标题>" --exit "3 个 seed 方差稳住"
 # 适用范围不是条件，也不是判决。--scope 只划定在哪一段成立，不改 check 的退出码。没写不等于到处成立。
@@ -132,6 +134,7 @@ cairn-tree --direction <方向> --out <目录>         # 单方向全量导出�
 - 实验的 `inspiredBy`（看见谁才做的）也不是树的父子。它只出现在实验节点的「跨边关系」里。
 - 结论的 `gathers`（收了哪几次实验）也不是树的父子。结论不进树；实验节点的「跨边关系」里写一行「被汇总」。
 - 实验的 `runs`（跑过哪几次）不是边。实验正文里写一节「跑过」，一行一条 `状态@在哪 指针`。
+- 实验的 `artifacts`（产出了哪些文件）也不是边。实验正文里写一节「产物」，一行一条 `产物 指针`。
 - 实验的 `exitCriteria`（什么情况算做完）不是边，也不是判决。实验正文里有才写一行「收尾」。
 - 实验的 `scope`（结果在哪一段成立）不是边，也不是判决。实验正文里有才写一行「范围」。结论的 `scope` 不进树。没写不等于到处成立。
 

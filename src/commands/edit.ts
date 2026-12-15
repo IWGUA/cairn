@@ -8,11 +8,14 @@ import {
   isBlockerStatusValue,
   isBlockerTypeValue,
   isDirectionStatusValue,
+  parseArtifactRecord,
   parseRunRecord,
+  sameArtifactRecord,
   sameRunRecord,
   validateNode,
   type AnyNode,
   type BlockerNode,
+  type ArtifactRecord,
   type RunRecord,
   type DirectionNode,
   type ExperimentNode,
@@ -32,7 +35,7 @@ import {
   takeBead,
   type Ctx,
 } from "./context.ts";
-import { exitCriteriaArg, scopeArg, takeRuns } from "./record.ts";
+import { exitCriteriaArg, scopeArg, takeArtifacts, takeRuns } from "./record.ts";
 
 function readBody(ctx: Ctx): string | undefined {
   const flag = getValue(ctx.args, "body");
@@ -69,6 +72,30 @@ function mergeRuns(current: readonly RunRecord[], add: readonly RunRecord[], rem
   const next = [...kept];
   for (const run of add) {
     if (!next.some((have) => sameRunRecord(have, run))) next.push(run);
+  }
+  return next;
+}
+
+function takeRemovedArtifacts(ctx: Ctx): ArtifactRecord[] {
+  const records: ArtifactRecord[] = [];
+  for (const value of getValues(ctx.args, "artifact-remove")) {
+    const parsed = parseArtifactRecord(value);
+    if (!parsed.record) throw new CairnError("bad-artifact", parsed.error ?? "产物记录不合法");
+    records.push(parsed.record);
+  }
+  return records;
+}
+
+/** 先摘除再追加。同一行（产物名和指针都相同）只留一次。 */
+function mergeArtifacts(
+  current: readonly ArtifactRecord[],
+  add: readonly ArtifactRecord[],
+  remove: readonly ArtifactRecord[],
+): ArtifactRecord[] {
+  const kept = current.filter((artifact) => !remove.some((gone) => sameArtifactRecord(artifact, gone)));
+  const next = [...kept];
+  for (const artifact of add) {
+    if (!next.some((have) => sameArtifactRecord(have, artifact))) next.push(artifact);
   }
   return next;
 }
@@ -115,6 +142,8 @@ export function cmdEdit(ctx: Ctx): number {
   const gathersRemove = getValues(ctx.args, "gathers-remove");
   const ranAdd = getValues(ctx.args, "ran");
   const ranRemove = getValues(ctx.args, "ran-remove");
+  const artifactAdd = getValues(ctx.args, "artifact");
+  const artifactRemove = getValues(ctx.args, "artifact-remove");
   const poisonBy = getValues(ctx.args, "poison-by");
   const poisonReason = hasValue(ctx.args, "poison-reason") ? (getValue(ctx.args, "poison-reason") ?? "").trim() : undefined;
   const poisonClear = hasFlag(ctx.args, "poison-clear");
@@ -147,6 +176,9 @@ export function cmdEdit(ctx: Ctx): number {
   if ((ranAdd.length > 0 || ranRemove.length > 0) && node.kind !== "experiment") {
     throw new CairnError("wrong-kind", `--ran 只用于实验节点（${node.id} 是${node.kind}）`);
   }
+  if ((artifactAdd.length > 0 || artifactRemove.length > 0) && node.kind !== "experiment") {
+    throw new CairnError("wrong-kind", `--artifact 只用于实验节点（${node.id} 是${node.kind}）`);
+  }
   const exitCriteria = exitCriteriaArg(ctx);
   if (exitCriteria !== undefined && node.kind !== "experiment") {
     throw new CairnError("wrong-kind", `--exit 只用于实验节点（${node.id} 是${node.kind}）`);
@@ -157,6 +189,8 @@ export function cmdEdit(ctx: Ctx): number {
   }
   const ranAdded = ranAdd.length > 0 || ranRemove.length > 0 ? takeRuns(ctx) : [];
   const ranRemoved = takeRemovedRuns(ctx);
+  const artifactsAdded = artifactAdd.length > 0 || artifactRemove.length > 0 ? takeArtifacts(ctx) : [];
+  const artifactsRemoved = takeRemovedArtifacts(ctx);
   const hypAddIds = hypAdd.length > 0 ? resolveRefs(ctx, hypAdd, { field: "--hyp", expect: ["hypothesis"] }) : [];
   const hypRemoveIds = hypRemove.length > 0 ? resolveRefs(ctx, hypRemove, { field: "--hyp-remove", expect: ["hypothesis"] }) : [];
   const dirAddIds = dirAdd.length > 0 ? resolveRefs(ctx, dirAdd, { field: "--dir", expect: ["direction"] }) : [];
@@ -279,6 +313,9 @@ export function cmdEdit(ctx: Ctx): number {
       }
       if (ranAdded.length > 0 || ranRemoved.length > 0) {
         experiment.runs = mergeRuns(experiment.runs, ranAdded, ranRemoved);
+      }
+      if (artifactsAdded.length > 0 || artifactsRemoved.length > 0) {
+        experiment.artifacts = mergeArtifacts(experiment.artifacts, artifactsAdded, artifactsRemoved);
       }
       if (hasValue(ctx.args, "result")) experiment.result = getValue(ctx.args, "result") ?? "";
       if (hasValue(ctx.args, "method")) experiment.method = getValue(ctx.args, "method") ?? "";

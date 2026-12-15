@@ -132,6 +132,11 @@ export interface ExperimentNode extends NodeBase {
    * 产物仍在 evidence，跑没跑完记在这里。空数组不写入文件。
    */
   runs: RunRecord[];
+  /**
+   * 这次实验产出的文件。不是证据，也不是跑的记录：
+   * 一行是「产物|指针」，空数组不写入文件，也不参与判决。
+   */
+  artifacts: ArtifactRecord[];
   method: string;
   /**
    * 什么情况算这次做完。不是判决，也不是状态：
@@ -213,6 +218,15 @@ export interface RunRecord {
   pointer: string;
 }
 
+/**
+ * 挂在实验上的一份产物。一行一条，文件只留指针。
+ * label 是人读的名字；pointer 是指向文件的指针，图不读它的内容。
+ */
+export interface ArtifactRecord {
+  label: string;
+  pointer: string;
+}
+
 const RUN_STATUSES_TEXT = RUN_STATUSES.join(" / ");
 
 export function isRunStatusValue(value: string): value is RunStatus {
@@ -262,6 +276,34 @@ export function formatRunRecord(record: RunRecord): string {
   if (where) return `${record.status}@${where}`;
   if (pointer) return `${record.status}|${pointer}`;
   return record.status;
+}
+
+/**
+ * 把一行产物拆开。格式 `产物|指针`，竖线只切第一处。
+ * 产物和指针都必填。合法返回记录，否则返回给用户看的原因。
+ */
+export function parseArtifactRecord(value: string): { record: ArtifactRecord | null; error: string | null } {
+  const text = value.trim();
+  if (!text) return { record: null, error: "产物记录不能为空" };
+  const bar = text.indexOf("|");
+  if (bar < 0) return { record: null, error: `产物记录 "${text}" 缺少指针：格式是 产物|指针，例如 指标|runs://id` };
+  const label = text.slice(0, bar).trim();
+  const pointer = text.slice(bar + 1).trim();
+  if (!label) return { record: null, error: `产物记录 "${text}" 缺少产物名` };
+  if (!pointer) return { record: null, error: `产物记录 "${text}" 缺少指针` };
+  if (/[\n\r]/.test(label) || /[\n\r]/.test(pointer)) {
+    return { record: null, error: `产物记录 "${text}" 不能跨行` };
+  }
+  return { record: { label, pointer }, error: null };
+}
+
+/** 写回一行。产物名和指针都去掉首尾空白，读回来仍是同一条。 */
+export function formatArtifactRecord(record: ArtifactRecord): string {
+  return `${record.label.trim()}|${record.pointer.trim()}`;
+}
+
+export function sameArtifactRecord(left: ArtifactRecord, right: ArtifactRecord): boolean {
+  return left.label.trim() === right.label.trim() && left.pointer.trim() === right.pointer.trim();
 }
 
 export function sameRunRecord(left: RunRecord, right: RunRecord): boolean {
@@ -398,6 +440,7 @@ export function newExperiment(id = "", title = ""): ExperimentNode {
     against: [],
     inspiredBy: [],
     runs: [],
+    artifacts: [],
     method: "",
     exitCriteria: "",
     scope: "",
@@ -514,6 +557,9 @@ export function validateExperiment(node: ExperimentNode): string[] {
   }
   for (const run of node.runs) {
     if (!isRunStatusValue(run.status)) errors.push(`跑的记录状态不对: ${run.status}`);
+  }
+  for (const artifact of node.artifacts) {
+    if (!artifact.label.trim() || !artifact.pointer.trim()) errors.push("产物记录要有产物名和指针");
   }
   return errors;
 }
@@ -742,6 +788,17 @@ function asRunRecords(value: unknown, id: string): RunRecord[] {
   return records;
 }
 
+/** 与跑的记录同样：一行读不回来，整份节点解析失败，不把坏行悄悄丢掉。 */
+function asArtifactRecords(value: unknown, id: string): ArtifactRecord[] {
+  const records: ArtifactRecord[] = [];
+  for (const item of asArray(value)) {
+    const parsed = parseArtifactRecord(item);
+    if (!parsed.record) throw new Error(`${id}: ${parsed.error ?? "产物记录不合法"}`);
+    records.push(parsed.record);
+  }
+  return records;
+}
+
 function asBoolean(value: unknown): boolean {
   return value === true || value === "true" || value === 1 || value === "1";
 }
@@ -764,6 +821,7 @@ const KIND_KEYS: Record<Kind, string[]> = {
     "against",
     "inspiredBy",
     "runs",
+    "artifacts",
     "method",
     "exitCriteria",
     "scope",
@@ -873,8 +931,10 @@ export function parseNode(text: string, file?: string): ParseOutcome {
         return { node: null, error: `${id}: 无效的 evidenceStatus "${evidenceStatusRaw}"` };
       }
       let runs: RunRecord[];
+      let artifacts: ArtifactRecord[];
       try {
         runs = asRunRecords(data.runs, id);
+        artifacts = asArtifactRecords(data.artifacts, id);
       } catch (error) {
         return { node: null, error: (error as Error).message };
       }
@@ -887,6 +947,7 @@ export function parseNode(text: string, file?: string): ParseOutcome {
         against: asArray(data.against),
         inspiredBy: asArray(data.inspiredBy),
         runs,
+        artifacts,
         method: asString(data.method),
         exitCriteria: asString(data.exitCriteria).trim(),
         scope: asString(data.scope).trim(),
@@ -1097,6 +1158,7 @@ export function serializeNode(node: AnyNode, options: SerializeOptions = {}): st
       emitList(lines, "against", node.against);
       emitList(lines, "inspiredBy", node.inspiredBy);
       emitList(lines, "runs", node.runs.map(formatRunRecord));
+      emitList(lines, "artifacts", node.artifacts.map(formatArtifactRecord));
       emitString(lines, "method", node.method);
       emitString(lines, "exitCriteria", node.exitCriteria.trim());
       emitString(lines, "scope", node.scope.trim());

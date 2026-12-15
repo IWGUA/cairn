@@ -283,6 +283,21 @@ cairn log "k=64 已死" --id exp-k64 --verdict refute --final \
 
 cairn-tree 不把 `runs` 当成边。实验正文里写一节「跑过」。
 
+### 产物
+
+这次实验产出了哪些文件，用 `artifacts` 记。一条是 `产物|指针`。这不是 `evidence`：定案仍要条件和证据。也不是 `runs`：跑没跑完记在那边，文件在哪记在这里。判决、假设状态和重开信号都不看它。图不读文件内容。
+
+```bash
+cairn log "k=64 已死" --id exp-k64 --verdict refute --final \\
+  --conditions k=64 --evidence runs://verdict \\
+  --artifact 指标|runs://k64/metrics.json \\
+  --artifact 曲线|plots/k64.png
+```
+
+`edit --artifact` 追加，`--artifact-remove` 按同一行摘除。同一行只留一次。已定案的实验也能补，因为这不改判决。缺产物名或指针的行写不进去；已经写进文件的坏行，整份节点读不进来。`check` 仍按判决给退出码，但能搜到产物名和指针。
+
+cairn-tree 不把 `artifacts` 当成边。实验正文里写一节「产物」。
+
 ### 收尾标准
 
 什么情况算这次做完，用 `exitCriteria` 记一句。这不是判决，也不是状态：进行中仍是 `open`，定案仍只看 `verdict` / `final`。`check` 能搜到这句话，命中算正文，退出码不看它。
@@ -563,7 +578,7 @@ Mermaid 输出已用 Mermaid 11 解析器验证：全图、方向子图，以及
 
 1. **判决有条件**：定案的 refute / blocked 必须写 `conditions`（`轴=值`，轴由项目配置）。
 2. **判决不改写**：`verdict` 只给未定案实验定判；反转是一条新实验（`--from`）或新结论（`--supersedes`），旧节点留作“当时为什么这么想”。
-3. **日志只存指针**：`evidence` 是 `路径:行` / `namespace:路径:行` / `runs://id` / `commit:sha`，图不吞原文。一次实验跑过哪几次记在 `runs`（`状态@在哪|指针`），同样只留指针，不改判决。`stats` 与 `doctor` 使用同一健康检查：行号不计入文件名，namespace 只按 `evidenceRoots` 解析，`test_records` 的入库状态按目标文件所在仓库判断。
+3. **日志只存指针**：`evidence` 是 `路径:行` / `namespace:路径:行` / `runs://id` / `commit:sha`，图不吞原文。一次实验跑过哪几次记在 `runs`（`状态@在哪|指针`），产出的文件记在 `artifacts`（`产物|指针`），同样只留指针，不改判决。`stats` 与 `doctor` 使用同一健康检查：行号不计入文件名，namespace 只按 `evidenceRoots` 解析，`test_records` 的入库状态按目标文件所在仓库判断。
 4. **查无记录 ≠ 没走过**：输出恒带覆盖率，只作既有检索的前置快查。
 5. **记录成本 ≤ 1 条命令**：`cairn log` 可以从开实验一步写到定案。
 6. **通用内核，项目可配**：显示用词、条件轴、evidence namespace 都放本项目 `.cairn/config.json`；`cairn config set` 原子写并保留未知字段，内核不含领域概念。图数据不从其他项目的 `.cairn/` 读取。

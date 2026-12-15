@@ -9,7 +9,7 @@
 
 import { dirname, relative, resolve, sep } from "node:path";
 
-import { formatRunRecord, parseNode, type AnyNode, type RunRecord } from "../model.ts";
+import { formatArtifactRecord, formatRunRecord, parseNode, type AnyNode, type ArtifactRecord, type RunRecord } from "../model.ts";
 
 export interface PreviousRevision {
   /** 基线提交的完整 sha。 */
@@ -65,6 +65,7 @@ const LIST_FIELDS = [
   "against",
   "inspiredBy",
   "runs",
+  "artifacts",
   "yields",
   "evidence",
   "resolvedBy",
@@ -110,11 +111,18 @@ function isRunRecord(value: unknown): value is RunRecord {
   return typeof record.status === "string" && typeof record.where === "string" && typeof record.pointer === "string";
 }
 
+function isArtifactRecord(value: unknown): value is ArtifactRecord {
+  if (!value || typeof value !== "object" || isRunRecord(value)) return false;
+  const record = value as ArtifactRecord;
+  return typeof record.label === "string" && typeof record.pointer === "string";
+}
+
 function asList(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((item) => {
     if (typeof item === "string") return [item];
     if (isRunRecord(item)) return [formatRunRecord(item)];
+    if (isArtifactRecord(item)) return [formatArtifactRecord(item)];
     return [];
   });
 }

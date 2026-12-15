@@ -136,6 +136,8 @@ export interface ExperimentNode extends NodeBase {
   inspiredBy: string[];
   /** 这次实验实际跑过的记录。不是证据，也不是判决。空数组表示没有。 */
   runs: TreeRun[];
+  /** 这次实验产出的文件。不是证据，也不是跑的记录。空数组表示没有。 */
+  artifacts: TreeArtifact[];
   method: string;
   /** 什么情况算这次做完。不是判决。空串表示没有。 */
   exitCriteria: string;
@@ -187,6 +189,12 @@ export interface TreeRun {
   pointer: string;
 }
 
+/** 与 cairn 的 ArtifactRecord 同形。树不另存状态，只在正文里写一行。 */
+export interface TreeArtifact {
+  label: string;
+  pointer: string;
+}
+
 const TREE_RUN_STATUSES = ["running", "completed", "failed", "canceled"] as const;
 
 /** 与 src/model.ts parseRunRecord 同口径。读不回来的行丢掉。 */
@@ -217,6 +225,27 @@ function treeRuns(value: unknown, id: string): TreeRun[] {
       );
     }
     return run;
+  });
+}
+
+/** 与 src/model.ts parseArtifactRecord 同口径。读不回来的行拒绝，不把坏行悄悄丢掉。 */
+function parseTreeArtifact(value: string): TreeArtifact | null {
+  const text = value.trim();
+  const bar = text.indexOf("|");
+  if (bar < 0) return null;
+  const label = text.slice(0, bar).trim();
+  const pointer = text.slice(bar + 1).trim();
+  if (!label || !pointer) return null;
+  return { label, pointer };
+}
+
+function treeArtifacts(value: unknown, id: string): TreeArtifact[] {
+  return yamlAsArray(value).map((item) => {
+    const artifact = parseTreeArtifact(item);
+    if (!artifact) {
+      throw new Error(`${id}: 产物记录 "${item}" 读不回来：格式是 产物|指针，例如 指标|runs://id`);
+    }
+    return artifact;
   });
 }
 
@@ -453,6 +482,7 @@ const KIND_NODE_KEYS: Record<Kind, string[]> = {
     "against",
     "inspiredBy",
     "runs",
+    "artifacts",
     "method",
     "exitCriteria",
     "scope",
@@ -546,8 +576,10 @@ function parseTreeNodeFile(text: string, file: string): AnyNode {
         return fail(`${id}: 无效的 evidenceStatus "${evidenceStatusRaw}"`);
       }
       let runs: TreeRun[];
+      let artifacts: TreeArtifact[];
       try {
         runs = treeRuns(data.runs, id);
+        artifacts = treeArtifacts(data.artifacts, id);
       } catch (error) {
         return fail(error instanceof Error ? error.message : String(error));
       }
@@ -560,6 +592,7 @@ function parseTreeNodeFile(text: string, file: string): AnyNode {
         against: yamlAsArray(data.against),
         inspiredBy: yamlAsArray(data.inspiredBy),
         runs,
+        artifacts,
         method: yamlAsString(data.method),
         exitCriteria: yamlAsString(data.exitCriteria).trim(),
         scope: yamlAsString(data.scope).trim(),
@@ -2045,6 +2078,12 @@ function experimentBody(ctx: RenderCtx, entry: TreeEntry, experiment: Experiment
       const where = run.where ? `@${run.where}` : "";
       const pointer = run.pointer ? ` ${run.pointer}` : "";
       lines.push(`  - ${run.status}${where}${pointer}`);
+    }
+  }
+  if (experiment.artifacts.length > 0) {
+    lines.push("- 产物:");
+    for (const artifact of experiment.artifacts) {
+      lines.push(`  - ${artifact.label} ${artifact.pointer}`);
     }
   }
   lines.push(

@@ -18,8 +18,10 @@ import {
   isValidId,
   isVerdictValue,
   newExperiment,
+  parseArtifactRecord,
   parseRunRecord,
   validateExperiment,
+  type ArtifactRecord,
   type RunRecord,
   VERDICT_LABEL,
   VERDICTS,
@@ -216,6 +218,17 @@ export function takeRuns(ctx: Ctx): RunRecord[] {
   return records;
 }
 
+/** 命令行上的产物。一行一条，坏格式当场拒绝，不写文件。 */
+export function takeArtifacts(ctx: Ctx): ArtifactRecord[] {
+  const records: ArtifactRecord[] = [];
+  for (const value of getValues(ctx.args, "artifact")) {
+    const parsed = parseArtifactRecord(value);
+    if (!parsed.record) throw new CairnError("bad-artifact", parsed.error ?? "产物记录不合法");
+    records.push(parsed.record);
+  }
+  return records;
+}
+
 export function cmdInit(root: string, ctx: Omit<Ctx, "session">): number {
   const name = getValue(ctx.args, "name");
   const force = hasFlag(ctx.args, "force");
@@ -331,6 +344,7 @@ export function cmdLog(ctx: Ctx): number {
   });
   assertInspirationLink(ctx.session.graph, node.id, node.inspiredBy);
   node.runs = takeRuns(ctx);
+  node.artifacts = takeArtifacts(ctx);
   node.hits = resolveRefs(ctx, node.hits, {
     field: "--hits",
     expect: ["blocker"],
