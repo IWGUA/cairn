@@ -8,6 +8,7 @@ import {
   BLOCKER_TYPES,
   blankNode,
   bodyWithHeading,
+  calendarDateError,
   DIRECTION_STATUSES,
   evidencePointers,
   HYPOTHESIS_STATUS_LABEL,
@@ -60,7 +61,10 @@ function applyCommon(node: AnyNode, ctx: Ctx): void {
     if (ctx.session.store.nodes.has(id)) throw new CairnError("id-exists", `id 已存在: ${id}`);
     node.id = id;
   }
-  node.date = getValue(ctx.args, "date") ?? todayIso();
+  const date = getValue(ctx.args, "date") ?? todayIso();
+  const dateError = calendarDateError(date);
+  if (dateError) throw new CairnError("bad-date", dateError);
+  node.date = date;
   node.aliases = getValues(ctx.args, "alias");
   node.body = readBody(ctx);
 }

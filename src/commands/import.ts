@@ -9,7 +9,6 @@ import { todayIso } from "../store.ts";
 import { printJson, type Ctx } from "./context.ts";
 
 const STRING_FIELDS = ["id", "title", "date", "method", "result", "body"] as const;
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 interface ImportRecord {
   id?: string;
@@ -65,13 +64,6 @@ function parseRecord(raw: unknown): ImportRecord {
     record[key] = value;
   }
   return record;
-}
-
-function isCalendarDate(value: string): boolean {
-  if (!DATE_RE.test(value)) return false;
-  const [year, month, day] = value.split("-").map(Number);
-  const date = new Date(Date.UTC(year!, month! - 1, day));
-  return date.getUTCFullYear() === year && date.getUTCMonth() === month! - 1 && date.getUTCDate() === day;
 }
 
 const STDIN_SOURCE = "<stdin>";
@@ -148,11 +140,6 @@ export function cmdImport(ctx: Ctx): number {
       }
 
       const date = record.date?.trim() ?? "";
-      if (date && !isCalendarDate(date)) {
-        summary.errors.push({ line: lineNo, file: source, message: `日期应为真实的 YYYY-MM-DD: ${date}` });
-        return;
-      }
-
       const node = newExperiment(id, title);
       node.verdict = "untriaged";
       node.date = date || todayIso();
