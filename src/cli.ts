@@ -282,7 +282,7 @@ const COMMANDS: Record<string, CommandSpec> = {
     flags: {},
   },
   doctor: {
-    summary: "健康检查：悬空引用、缺失证据、疑似重复",
+    summary: "健康检查：悬空引用、缺失证据、疑似重复；bad-date（日期不是合法公历日）与 bead-format（bead 不是 bd- 加字母数字和点）只报 warning，不自动改节点",
     usage: "cairn doctor [--fix-hints]",
     flags: { "fix-hints": "bool" },
   },
