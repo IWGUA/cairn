@@ -153,6 +153,7 @@ function refFields(node: AnyNode): RefField[] {
         { field: "objects", values: node.objects, expect: ["experiment"] },
         { field: "generalizes", values: node.generalizes, expect: ["experiment", "finding"] },
         { field: "narrows", values: node.narrows, expect: ["experiment", "finding"] },
+        { field: "withstands", values: node.withstands, expect: ["experiment"] },
       ];
   }
 }
@@ -183,6 +184,8 @@ export class Graph {
     this.flagNarrowCycles();
     this.flagNarrowScope();
     this.flagNarrowConflicts();
+    this.flagWithstandCycles();
+    this.flagWithstandConflicts();
     this.buildSuperseded();
   }
 
@@ -673,6 +676,73 @@ export class Graph {
     }
   }
 
+  /**
+   * 顶住不能绕回自己。结论指向反证实验，实验的 yields 又产出结论；
+   * 隔着这几跳指回来仍是环。顶住不是异议，也不改判决，但互相指没有信息。
+   */
+  private flagWithstandCycles(): void {
+    const findings = this.findings();
+    const findingIndex = new Map(findings.map((finding) => [finding.id, finding]));
+    const state = new Map<string, number>();
+    const stack: string[] = [];
+    const onStack = new Set<string>();
+    const reported = new Set<string>();
+
+    const visit = (id: string): void => {
+      state.set(id, 1);
+      stack.push(id);
+      onStack.add(id);
+      const node = this.nodes.get(id);
+      const nextIds: string[] = [];
+      if (node?.kind === "finding") nextIds.push(...node.withstands);
+      else if (node?.kind === "experiment") nextIds.push(...node.yields);
+      for (const nextId of [...new Set(nextIds)]) {
+        if (!this.nodes.has(nextId)) continue;
+        const mark = state.get(nextId) ?? 0;
+        if (mark === 0) visit(nextId);
+        else if (onStack.has(nextId)) {
+          const start = stack.indexOf(nextId);
+          const cycle = stack.slice(start);
+          const key = [...cycle].sort().join(",");
+          if (reported.has(key)) continue;
+          reported.add(key);
+          const owner = cycle.map((item) => findingIndex.get(item)).find((item) => item !== undefined);
+          const anchor = owner ?? findings[0];
+          if (!anchor) continue;
+          this.issues.push({
+            severity: "error",
+            code: "withstands-cycle",
+            message: `顶住绕回了自己: ${[...cycle, cycle[0]!].join(" → ")}。顶住不是推翻，也不是异议，也不能成环`,
+            ...(anchor.file ? { file: anchor.file } : {}),
+          });
+        }
+      }
+      stack.pop();
+      onStack.delete(id);
+      state.set(id, 2);
+    };
+
+    for (const finding of findings) {
+      if ((state.get(finding.id) ?? 0) === 0) visit(finding.id);
+    }
+  }
+
+  /** 同一条不能既把一次实验记成还没回答的异议，又说已经顶住了它。 */
+  private flagWithstandConflicts(): void {
+    for (const finding of this.findings()) {
+      if (finding.withstands.length === 0) continue;
+      const stood = new Set(finding.withstands);
+      const open = finding.objects.filter((id) => stood.has(id));
+      if (open.length === 0) continue;
+      this.issues.push({
+        severity: "error",
+        code: "withstands-conflict",
+        message: `${finding.id} 在顶住 ${open.join("、")}，但又把它们记为异议。顶住不是还没回答的反对`,
+        ...(finding.file ? { file: finding.file } : {}),
+      });
+    }
+  }
+
   /** 同一条不能既收宽又收窄同一个对象，也不能边收窄边推翻它。 */
   private flagNarrowConflicts(): void {
     for (const finding of this.findings()) {
@@ -804,6 +874,13 @@ export class Graph {
   narrowedBy(targetId: string): FindingNode[] {
     return this.findings()
       .filter((finding) => finding.narrows.includes(targetId))
+      .sort((left, right) => left.id.localeCompare(right.id));
+  }
+
+  /** 已经顶住这次实验所提反证的结论，按 id 排序。顶住不是异议。 */
+  withstoodBy(experimentId: string): FindingNode[] {
+    return this.findings()
+      .filter((finding) => finding.withstands.includes(experimentId))
       .sort((left, right) => left.id.localeCompare(right.id));
   }
 
@@ -1396,6 +1473,9 @@ export class Graph {
         }
         if (node.objects.includes(node.id)) {
           issues.push(issue(node, "error", "self-object", `${node.id}: 结论反对自己`));
+        }
+        if (node.withstands.includes(node.id)) {
+          issues.push(issue(node, "error", "self-withstand", `${node.id}: 结论顶住自己`));
         }
       }
     }

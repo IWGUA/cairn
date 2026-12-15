@@ -191,6 +191,8 @@ export interface FindingNode extends NodeBase {
   generalizes: string[];
   /** 这条结论收窄的更宽主张。不是推翻，也不是树的父子。空数组表示没有。 */
   narrows: string[];
+  /** 这条结论已经顶住的反证。不是异议，也不是树的父子。空数组表示没有。 */
+  withstands: string[];
 }
 
 export type AnyNode = DirectionNode | HypothesisNode | ExperimentNode | BlockerNode | FindingNode;
@@ -543,7 +545,7 @@ const KIND_NODE_KEYS: Record<Kind, string[]> = {
     "poisonScope",
   ],
   blocker: ["type", "status", "resolvedBy", "resolved_by", "resolved-by", "conditions"],
-  finding: ["confidence", "scope", "conditions", "supersedes", "assumes", "evidence", "gathers", "objects", "generalizes", "narrows"],
+  finding: ["confidence", "scope", "conditions", "supersedes", "assumes", "evidence", "gathers", "objects", "generalizes", "narrows", "withstands"],
 };
 
 function parseTreeNodeFile(text: string, file: string): AnyNode {
@@ -689,6 +691,7 @@ function parseTreeNodeFile(text: string, file: string): AnyNode {
         objects: yamlAsArray(data.objects),
         generalizes: yamlAsArray(data.generalizes),
         narrows: yamlAsArray(data.narrows),
+        withstands: yamlAsArray(data.withstands),
       };
   }
 }
@@ -726,7 +729,7 @@ function treeRefLists(node: AnyNode): string[][] {
     case "blocker":
       return [node.resolvedBy];
     case "finding":
-      return [node.supersedes, node.assumes, node.gathers, node.objects, node.generalizes, node.narrows];
+      return [node.supersedes, node.assumes, node.gathers, node.objects, node.generalizes, node.narrows, node.withstands];
   }
 }
 
@@ -2093,6 +2096,13 @@ function narrowedBy(graph: TreeGraph, targetId: string): FindingNode[] {
     .sort((left, right) => left.id.localeCompare(right.id));
 }
 
+function withstoodBy(graph: TreeGraph, experimentId: string): FindingNode[] {
+  return graph
+    .findings()
+    .filter((finding) => finding.withstands.includes(experimentId))
+    .sort((left, right) => left.id.localeCompare(right.id));
+}
+
 function relationLines(ctx: RenderCtx, label: string, ids: readonly string[]): string[] {
   if (ids.length === 0) return [];
   return ids.map((id) => `- ${label}: ${refText(ctx, id)}`);
@@ -2198,6 +2208,7 @@ function experimentBody(ctx: RenderCtx, entry: TreeEntry, experiment: Experiment
     ...relationLines(ctx, "hits", experiment.hits),
     ...relationLines(ctx, "被汇总", gatheredBy(ctx.graph, experiment.id).map((finding) => finding.id)),
     ...relationLines(ctx, "被记为异议", objectedBy(ctx.graph, experiment.id).map((finding) => finding.id)),
+    ...relationLines(ctx, "被顶住", withstoodBy(ctx.graph, experiment.id).map((finding) => finding.id)),
     ...relationLines(ctx, "被收宽", generalizedBy(ctx.graph, experiment.id).map((finding) => finding.id)),
     ...relationLines(ctx, "被收窄", narrowedBy(ctx.graph, experiment.id).map((finding) => finding.id)),
   ];

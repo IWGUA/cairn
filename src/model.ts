@@ -235,6 +235,12 @@ export interface FindingNode extends NodeBase {
    * 空数组不写入文件，也不参与判决、假设状态和重开。
    */
   narrows: string[];
+  /**
+   * 这条结论已经顶住的反证，指向那次实验。
+   * 不是异议：异议还没回答；顶住是反证还在，结论仍然成立。
+   * 不是推翻。空数组不写入文件，也不参与判决、假设状态和重开。
+   */
+  withstands: string[];
 }
 
 export type AnyNode = DirectionNode | HypothesisNode | ExperimentNode | BlockerNode | FindingNode;
@@ -563,6 +569,7 @@ export function newFinding(id = "", title = ""): FindingNode {
     objects: [],
     generalizes: [],
     narrows: [],
+    withstands: [],
   };
 }
 
@@ -669,6 +676,12 @@ export function validateFinding(node: FindingNode): string[] {
   const voided = node.supersedes.filter((id) => narrowed.has(id));
   if (voided.length > 0) {
     errors.push(`收窄不是推翻，不能同时推翻 ${voided.join("、")}`);
+  }
+  if (node.id && node.withstands.includes(node.id)) errors.push("结论不能顶住自己");
+  const stood = new Set(node.withstands);
+  const open = node.objects.filter((id) => stood.has(id));
+  if (open.length > 0) {
+    errors.push(`同一条不能既记异议又顶住 ${open.join("、")}。顶住不是还没回答的反对`);
   }
   return errors;
 }
@@ -948,7 +961,7 @@ const KIND_KEYS: Record<Kind, string[]> = {
     "poisonScope",
   ],
   blocker: ["type", "status", "resolvedBy", "resolved_by", "resolved-by", "conditions"],
-  finding: ["confidence", "scope", "conditions", "supersedes", "assumes", "evidence", "gathers", "objects", "generalizes", "narrows"],
+  finding: ["confidence", "scope", "conditions", "supersedes", "assumes", "evidence", "gathers", "objects", "generalizes", "narrows", "withstands"],
 };
 
 const KNOWN_KEYS = Object.fromEntries(
@@ -1114,6 +1127,7 @@ export function parseNode(text: string, file?: string): ParseOutcome {
         objects: asArray(data.objects),
         generalizes: asArray(data.generalizes),
         narrows: asArray(data.narrows),
+        withstands: asArray(data.withstands),
         extra,
       };
       break;
@@ -1169,6 +1183,7 @@ function relationGroups(node: AnyNode): RelationGroup[] {
         { label: "异议", ids: node.objects },
         { label: "收宽", ids: node.generalizes },
         { label: "收窄", ids: node.narrows },
+        { label: "顶住", ids: node.withstands },
       ];
   }
 }
@@ -1323,6 +1338,7 @@ export function serializeNode(node: AnyNode, options: SerializeOptions = {}): st
       emitList(lines, "objects", node.objects);
       emitList(lines, "generalizes", node.generalizes);
       emitList(lines, "narrows", node.narrows);
+      emitList(lines, "withstands", node.withstands);
       break;
   }
 

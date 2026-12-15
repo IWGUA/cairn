@@ -249,6 +249,48 @@ export function assertObjectionLink(graph: Graph, findingId: string, experimentI
 }
 
 /**
+ * 顶住不能绕回这条结论。
+ * 结论指向反证实验，实验的 yields 又产出结论；顺着这两条边走回自己就是环。
+ * 已有环由 doctor 报，这里只拦即将写入的那一跳。
+ */
+export function assertWithstandsLink(graph: Graph, findingId: string, experimentIds: readonly string[]): void {
+  const seen = new Set<string>();
+  const stack = [...experimentIds];
+  while (stack.length > 0) {
+    const id = stack.pop()!;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    if (findingId && id === findingId) {
+      throw new CairnError(
+        "withstands-cycle",
+        `顶住绕回了 ${findingId}。顶住不是推翻，也不是异议，也不能成环`,
+      );
+    }
+    const node = graph.node(id);
+    if (node?.kind === "experiment") {
+      for (const finding of node.yields) {
+        if (!seen.has(finding)) stack.push(finding);
+      }
+    } else if (node?.kind === "finding") {
+      for (const experimentId of node.withstands) {
+        if (!seen.has(experimentId)) stack.push(experimentId);
+      }
+    }
+  }
+}
+
+/** 同一条不能既把一次实验记成还没回答的异议，又说已经顶住了它。 */
+export function assertWithstandsDistinct(withstands: readonly string[], objects: readonly string[]): void {
+  const stood = new Set(withstands);
+  const open = objects.filter((id) => stood.has(id));
+  if (open.length === 0) return;
+  throw new CairnError(
+    "withstands-conflict",
+    `同一条不能既记异议又顶住 ${open.join("、")}。顶住不是还没回答的反对`,
+  );
+}
+
+/**
  * 收宽不能绕回这条结论，而且结论自己和每个对象都要已经写了范围。
  * 结论指向实验或另一条结论，实验的 yields 又产出结论；顺着这些边走回自己就是环。
  * 已有环和手改掉的范围由 doctor 报，这里只拦即将写入的那一跳。

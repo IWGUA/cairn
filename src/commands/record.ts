@@ -42,6 +42,8 @@ import {
   assertNarrowsDistinct,
   assertNarrowsLink,
   assertObjectionLink,
+  assertWithstandsDistinct,
+  assertWithstandsLink,
   assertInspirationLink,
   assertReplicationLink,
   assertUsageLink,
@@ -639,6 +641,12 @@ export function cmdCreate(ctx: Ctx, kind: Kind): number {
       });
       assertNarrowsLink(ctx.session.graph, node.id, node.narrows, node.scope);
       assertNarrowsDistinct(node.narrows, node.generalizes, node.supersedes);
+      node.withstands = resolveRefs(ctx, getValues(ctx.args, "withstands"), {
+        field: "--withstands",
+        expect: ["experiment"],
+      });
+      assertWithstandsLink(ctx.session.graph, node.id, node.withstands);
+      assertWithstandsDistinct(node.withstands, node.objects);
       break;
     }
   }

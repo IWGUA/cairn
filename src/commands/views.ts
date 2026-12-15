@@ -428,6 +428,44 @@ function narrowJson(graph: Ctx["session"]["graph"], node: AnyNode): Record<strin
   return extra;
 }
 
+/** 顶住的反证。只给 check 看，不改退出码：结论还在，反证实验也按它自己的判决算。 */
+function withstandLines(graph: Ctx["session"]["graph"], node: AnyNode): string[] {
+  const lines: string[] = [];
+  if (node.kind === "finding" && node.withstands.length > 0) {
+    const bits = node.withstands.map((id) => {
+      const target = graph.node(id);
+      if (target?.kind === "experiment") return `${id}（${experimentVerdictMark(target)}）`;
+      return id;
+    });
+    lines.push(`   顶住: ${bits.join(" · ")}`);
+  }
+  if (node.kind === "experiment") {
+    const incoming = graph.withstoodBy(node.id);
+    if (incoming.length > 0) {
+      lines.push(`   被顶住: ${incoming.map((finding) => finding.id).join(" · ")}`);
+    }
+  }
+  return lines;
+}
+
+function withstandJson(graph: Ctx["session"]["graph"], node: AnyNode): Record<string, unknown> {
+  const extra: Record<string, unknown> = {};
+  if (node.kind === "finding" && node.withstands.length > 0) {
+    extra.withstands = node.withstands.map((id) => {
+      const target = graph.node(id);
+      if (target?.kind === "experiment") {
+        return { id, kind: "experiment", verdict: target.verdict, final: target.final };
+      }
+      return { id, kind: target?.kind ?? "missing" };
+    });
+  }
+  if (node.kind === "experiment") {
+    const incoming = graph.withstoodBy(node.id);
+    if (incoming.length > 0) extra.withstoodBy = incoming.map((finding) => finding.id);
+  }
+  return extra;
+}
+
 function objectionJson(graph: Ctx["session"]["graph"], node: AnyNode): Record<string, unknown> {
   const extra: Record<string, unknown> = {};
   if (node.kind === "finding" && node.objects.length > 0) {
@@ -561,6 +599,7 @@ function checkItemLines(ctx: Ctx, item: CheckItem): string[] {
   lines.push(...replicationLines(graph, node));
   lines.push(...usageLines(graph, node));
   lines.push(...objectionLines(graph, node));
+  lines.push(...withstandLines(graph, node));
   lines.push(...generalizeLines(graph, node));
   lines.push(...narrowLines(graph, node));
 
@@ -689,6 +728,7 @@ export function cmdCheck(ctx: Ctx): number {
         ...replicationJson(graph, item.node),
         ...usageJson(graph, item.node),
         ...objectionJson(graph, item.node),
+        ...withstandJson(graph, item.node),
         ...generalizeJson(graph, item.node),
         ...narrowJson(graph, item.node),
         ...(alternativeReads(graph, item.node).length > 0
@@ -841,6 +881,7 @@ export function cmdWhy(ctx: Ctx): number {
     pushRefSection(lines, "产出结论", graph, node.yields);
     pushRefSection(lines, "被这些结论汇总", graph, graph.gatheredBy(node.id).map((finding) => finding.id));
     pushRefSection(lines, "被这些结论记为异议", graph, graph.objectedBy(node.id).map((finding) => finding.id));
+    pushRefSection(lines, "被这些结论顶住", graph, graph.withstoodBy(node.id).map((finding) => finding.id));
     pushRefSection(lines, "被这些结论收宽", graph, graph.generalizedBy(node.id).map((finding) => finding.id));
     pushRefSection(lines, "被这些结论收窄", graph, graph.narrowedBy(node.id).map((finding) => finding.id));
     lines.push(...alternativeLines(graph, node));
@@ -861,6 +902,7 @@ export function cmdWhy(ctx: Ctx): number {
     pushRefSection(lines, "依赖前提", graph, node.assumes);
     pushRefSection(lines, "汇总实验", graph, node.gathers);
     pushRefSection(lines, "异议", graph, node.objects);
+    pushRefSection(lines, "顶住", graph, node.withstands);
     pushRefSection(lines, "收宽", graph, node.generalizes);
     pushRefSection(lines, "收窄", graph, node.narrows);
     pushRefSection(

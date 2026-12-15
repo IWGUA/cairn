@@ -393,7 +393,7 @@ cairn edit fnd-k --objects exp-tail
 
 `fnd --objects` 也能在新建时写下。`edit --objects` 追加，`--objects-remove` 摘除。结论不能把产出它的那次实验记成对自己的异议，隔着几跳绕回来也不行；已经写进文件的环，`doctor` 报 `objects-cycle`。`check` 仍按各节点自己的判决给退出码。命中时会写出这条异议，免得把一条还有反对意见的结论读成已经没人质疑。
 
-cairn-tree 的结论不进树。实验节点的「跨边关系」里写一行「被记为异议」，不改变父子。
+cairn-tree 的结论不进树。实验节点的「跨边关系」里写一行「被记为异议」，不改变父子。已经权衡过、结论仍然成立的反证不要写在这里，用 `withstands`。
 
 ### 收宽
 
@@ -431,6 +431,21 @@ cairn fnd "只在大文件上死了" --id fnd-narrow \
 `edit --narrows` 追加，`--narrows-remove` 摘除。结论不能收窄自己，也不能把产出它的那次实验收进来，隔着几跳绕回来也不行；已经写进文件的环，`doctor` 报 `narrows-cycle`。结论自己的范围后来被擦掉，`doctor` 报 `narrows-scope`。和收宽或推翻撞在同一个对象上，`doctor` 报 `narrows-conflict`。对象可以再把范围擦掉。`check` 仍按各节点自己的判决给退出码。命中时会写出收窄了谁；对方没写范围就标明范围未写，免得把收窄读成旧主张已经作废，也免得把没写范围读成整条路都死了。
 
 cairn-tree 的结论不进树。实验节点的「跨边关系」里写一行「被收窄」，不改变父子。
+
+### 顶住
+
+一条结论已经顶住了哪次实验的反证，用 `withstands` 指那次实验。这不是 `objects`：异议是还有人反对、还没回答；顶住是反证留在图里，结论仍然成立。也不是 `supersedes`：推翻把结论作废。判决、假设状态和重开信号都不看它。
+
+```bash
+cairn fnd "k 越大覆盖越好" --id fnd-k --evidence runs://k
+cairn log "大 k 在长尾上反而更差" --id exp-tail \
+  --verdict refute --final --conditions tail=long --evidence runs://tail
+cairn edit fnd-k --withstands exp-tail
+```
+
+`fnd --withstands` 也能在新建时写下。`edit --withstands` 追加，`--withstands-remove` 摘除。同一条不能既顶住又把同一次实验记为异议。结论不能顶住产出自己的那次实验，隔着几跳绕回来也不行；已经写进文件的环，`doctor` 报 `withstands-cycle`。和异议撞在同一次实验上，`doctor` 报 `withstands-conflict`。`check` 仍按各节点自己的判决给退出码。命中时会写出顶住了谁，免得把已经权衡过的反证读成还没回答，也免得把结论读成被这次反证作废。
+
+cairn-tree 的结论不进树。实验节点的「跨边关系」里写一行「被顶住」，不改变父子。
 
 ### 测量不可信
 
@@ -476,14 +491,14 @@ cairn edit exp-seed --poison-by fnd-bad-metric --poison-reason "脚本把合法�
 | `hypothesis` 假设 | 一条可证伪的断言 | `direction` | **派生**：open / supported / refuted / mixed |
 | `experiment` 实验 | 一次具体尝试 | `hypothesis` `direction` `from` `against` `inspiredBy` `replicates` `uses` `runs` `method` `exitCriteria` `scope` `confidence` `conditions` `result` `verdict` `final` `hits` `yields` `assumes` `evidence` `commit` `reopen`；不可信时才写 `evidenceStatus: poisoned` `poisonedBy` `poisonReason` `poisonScope` | 见“判决” |
 | `blocker` 卡点 | 规范化的障碍（同一堵墙只有一个） | `type` `status` `resolvedBy` | open / resolved |
-| `finding` 结论 | 已立住的一条知识 | `confidence` `scope` `conditions` `supersedes` `assumes` `evidence` `gathers` `objects` `generalizes` `narrows` | 被 `supersedes` 指向即“已作废” |
+| `finding` 结论 | 已立住的一条知识 | `confidence` `scope` `conditions` `supersedes` `assumes` `evidence` `gathers` `objects` `generalizes` `narrows` `withstands` | 被 `supersedes` 指向即“已作废” |
 
 最小用法：只记 **实验 + 卡点 + 结论** 也能跑；方向 / 假设可选。
 
-### 19 类边
+### 20 类边
 
 `属于`(exp/hyp→dir) · `检验`(exp→hyp) · `接续`(exp→exp) · `对照`(exp→exp) · `来源`(exp→exp/fnd) · `复现`(exp→exp/fnd) · `用过`(exp→exp/fnd) · `解释`(hyp→exp/dir) · `撞到`(exp/dir→blk) · `产出`(exp→fnd) ·
-`依赖前提`(→fnd) · `推翻`(fnd→fnd) · `解掉`(exp/fnd→blk) · `需要`(dir→fnd) · `测量问题`(exp→fnd) · `汇总`(fnd→exp) · `异议`(fnd→exp) · `收宽`(fnd→exp/fnd) · `收窄`(fnd→exp/fnd)
+`依赖前提`(→fnd) · `推翻`(fnd→fnd) · `解掉`(exp/fnd→blk) · `需要`(dir→fnd) · `测量问题`(exp→fnd) · `汇总`(fnd→exp) · `异议`(fnd→exp) · `收宽`(fnd→exp/fnd) · `收窄`(fnd→exp/fnd) · `顶住`(fnd→exp)
 
 ### 文件格式
 
