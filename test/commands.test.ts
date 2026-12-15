@@ -3,7 +3,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { Store } from "../src/store.ts";
-import { copyFixture, runInProcess } from "./helpers.ts";
+import { copyFixture, runInProcess, tempDir } from "./helpers.ts";
 
 describe("记录命令", () => {
   test("A6 一条 log 命令从开实验写到定案，耗时 < 30 秒", async () => {
@@ -311,6 +311,183 @@ describe("查看命令", () => {
       expect(result.out).toContain("fnd-timeout-15");
     } finally {
       fixture.cleanup();
+    }
+  });
+
+  test("why 在没有 git 时 previous 为 null", async () => {
+    const { root, cleanup } = tempDir("cairn-why-nogit-");
+    try {
+      expect((await runInProcess(["--root", root, "init"])).code).toBe(0);
+      const created = await runInProcess([
+        "--root",
+        root,
+        "log",
+        "无仓库节点",
+        "--id",
+        "exp-nogit",
+        "--date",
+        "2026-12-15",
+      ]);
+      expect(created.code, created.err).toBe(0);
+      const json = await runInProcess(["--root", root, "why", "exp-nogit", "--json"]);
+      expect(json.code, json.err).toBe(0);
+      expect((JSON.parse(json.out) as { previous: unknown }).previous).toBeNull();
+      const human = await runInProcess(["--root", root, "why", "exp-nogit"]);
+      expect(human.code, human.err).toBe(0);
+      expect(human.out).not.toContain("相对提交");
+    } finally {
+      cleanup();
+    }
+  });
+
+  test.skipIf(!Bun.which("git"))("why 在空仓库里 previous 为 null", async () => {
+    const { root, cleanup } = tempDir("cairn-why-empty-");
+    const git = (args: string[]) =>
+      Bun.spawnSync({
+        cmd: ["git", "-c", "user.email=test@example.com", "-c", "user.name=Cairn Test", ...args],
+        cwd: root,
+        env: { ...process.env, GIT_CONFIG_NOSYSTEM: "1" },
+        stdout: "pipe",
+        stderr: "pipe",
+      });
+    try {
+      expect(git(["init", "-b", "main"]).exitCode).toBe(0);
+      expect((await runInProcess(["--root", root, "init"])).code).toBe(0);
+      const created = await runInProcess([
+        "--root",
+        root,
+        "log",
+        "空仓库节点",
+        "--id",
+        "exp-empty",
+        "--date",
+        "2026-12-15",
+      ]);
+      expect(created.code, created.err).toBe(0);
+      const beforeAdd = await runInProcess(["--root", root, "why", "exp-empty", "--json"]);
+      expect(beforeAdd.code, beforeAdd.err).toBe(0);
+      expect((JSON.parse(beforeAdd.out) as { previous: unknown }).previous).toBeNull();
+
+      expect(git(["add", "-A"]).exitCode).toBe(0);
+      const afterAdd = await runInProcess(["--root", root, "why", "exp-empty", "--json"]);
+      expect(afterAdd.code, afterAdd.err).toBe(0);
+      expect((JSON.parse(afterAdd.out) as { previous: unknown }).previous).toBeNull();
+      const human = await runInProcess(["--root", root, "why", "exp-empty"]);
+      expect(human.out).not.toContain("相对提交");
+    } finally {
+      cleanup();
+    }
+  });
+
+  test.skipIf(!Bun.which("git"))("why 列出相对上一提交变了的字段，未跟踪则为 null", async () => {
+    const { root, cleanup } = tempDir("cairn-why-prev-");
+    const git = (args: string[]) =>
+      Bun.spawnSync({
+        cmd: [
+          "git",
+          "-c",
+          "user.email=test@example.com",
+          "-c",
+          "user.name=Cairn Test",
+          "-c",
+          "commit.gpgsign=false",
+          ...args,
+        ],
+        cwd: root,
+        env: { ...process.env, GIT_CONFIG_NOSYSTEM: "1" },
+        stdout: "pipe",
+        stderr: "pipe",
+      });
+    const why = async (id: string) => {
+      const result = await runInProcess(["--root", root, "why", id, "--json"]);
+      expect(result.code, result.err).toBe(0);
+      return JSON.parse(result.out) as {
+        previous: { commit: string; changed: string[] } | null;
+      };
+    };
+
+    try {
+      expect(git(["init", "-b", "main"]).exitCode).toBe(0);
+      expect((await runInProcess(["--root", root, "init"])).code).toBe(0);
+      const created = await runInProcess([
+        "--root",
+        root,
+        "log",
+        "原标题",
+        "--id",
+        "exp-prev",
+        "--date",
+        "2026-12-15",
+        "--alias",
+        "旧别名",
+        "--evidence",
+        "runs://old.json",
+      ]);
+      expect(created.code, created.err).toBe(0);
+
+      const untracked = await why("exp-prev");
+      expect(untracked.previous).toBeNull();
+      const untrackedHuman = await runInProcess(["--root", root, "why", "exp-prev"]);
+      expect(untrackedHuman.out).not.toContain("相对提交");
+
+      expect(git(["add", "-A"]).exitCode).toBe(0);
+      expect(git(["commit", "-m", "add node"]).exitCode).toBe(0);
+      expect((await why("exp-prev")).previous).toBeNull();
+
+      const edited = await runInProcess(["--root", root, "edit", "exp-prev", "--title", "新标题"]);
+      expect(edited.code, edited.err).toBe(0);
+      const dirty = await why("exp-prev");
+      expect(dirty.previous?.changed).toEqual(["title"]);
+      expect(dirty.previous?.commit).toMatch(/^[0-9a-f]{40}$/);
+
+      const dirtyHuman = await runInProcess(["--root", root, "why", "exp-prev"]);
+      expect(dirtyHuman.out).toContain(`相对提交 ${dirty.previous?.commit.slice(0, 7)} 改了: title`);
+      expect(dirtyHuman.out).not.toContain("原标题");
+
+      expect(git(["add", "-A"]).exitCode).toBe(0);
+      expect(git(["commit", "-m", "rename"]).exitCode).toBe(0);
+      const committed = await why("exp-prev");
+      expect(committed.previous?.changed).toEqual(["title"]);
+
+      const other = await runInProcess([
+        "--root",
+        root,
+        "log",
+        "无关节点",
+        "--id",
+        "exp-other",
+        "--date",
+        "2026-12-15",
+      ]);
+      expect(other.code, other.err).toBe(0);
+      expect(git(["add", "-A"]).exitCode).toBe(0);
+      expect(git(["commit", "-m", "other"]).exitCode).toBe(0);
+      expect((await why("exp-prev")).previous).toBeNull();
+
+      const file = join(root, ".cairn", "nodes", "exp-prev.md");
+      const text = readFileSync(file, "utf8");
+      writeFileSync(
+        file,
+        `${text.trimEnd()}\n\n<!-- cairn:relations -->\n- 接续: [exp-missing](exp-missing.md)\n<!-- /cairn:relations -->\n`,
+      );
+      expect((await why("exp-prev")).previous).toBeNull();
+
+      const aliased = await runInProcess(["--root", root, "edit", "exp-prev", "--alias", "+新别名"]);
+      expect(aliased.code, aliased.err).toBe(0);
+      expect((await why("exp-prev")).previous?.changed).toEqual(["aliases"]);
+
+      const evidenced = await runInProcess([
+        "--root",
+        root,
+        "edit",
+        "exp-prev",
+        "--evidence-append",
+        "runs://new.json",
+      ]);
+      expect(evidenced.code, evidenced.err).toBe(0);
+      expect((await why("exp-prev")).previous?.changed).toEqual(["aliases", "evidence"]);
+    } finally {
+      cleanup();
     }
   });
 
