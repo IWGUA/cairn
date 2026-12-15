@@ -128,6 +128,8 @@ export interface ExperimentNode extends NodeBase {
   assumes: string[];
   evidence: string[];
   commit: string;
+  /** 人写的重开条件；空串表示没有。不参与 check 退出码。 */
+  reopen: string;
 }
 
 export interface BlockerNode extends NodeBase {
@@ -235,6 +237,7 @@ export function newExperiment(id = "", title = ""): ExperimentNode {
     assumes: [],
     evidence: [],
     commit: "",
+    reopen: "",
   };
 }
 
@@ -550,6 +553,7 @@ const KIND_KEYS: Record<Kind, string[]> = {
     "assumes",
     "evidence",
     "commit",
+    "reopen",
   ],
   blocker: ["type", "status", "resolvedBy", "resolved_by", "resolved-by", "conditions"],
   finding: ["confidence", "conditions", "supersedes", "assumes", "evidence"],
@@ -652,6 +656,7 @@ export function parseNode(text: string, file?: string): ParseOutcome {
         assumes: asArray(data.assumes),
         evidence: asArray(data.evidence),
         commit: asString(data.commit),
+        reopen: asString(data.reopen).trim(),
         extra,
       };
       break;
@@ -842,6 +847,7 @@ export function serializeNode(node: AnyNode, options: SerializeOptions = {}): st
       emitList(lines, "assumes", node.assumes);
       emitList(lines, "evidence", node.evidence);
       emitString(lines, "commit", node.commit);
+      emitString(lines, "reopen", node.reopen.trim());
       break;
     case "blocker":
       lines.push(`type: ${node.type}`);

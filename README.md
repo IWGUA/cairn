@@ -180,7 +180,7 @@ cairn doctor --fix-hints
 
 `support` 支持 ｜ `refute` 否定 ｜ `inconclusive` 不确定 ｜ `blocked` 被卡住 ｜ `open` 进行中 ｜ `untriaged` 导入未判读
 
-- **refute + final** = 真阴性：必须带 `conditions` 和至少 1 条 `evidence`（`--commit` 也算证据），同条件不再重复；
+- **refute + final** = 真阴性：必须带 `conditions` 和至少 1 条 `evidence`（`--commit` 也算证据），同条件不再重复；可选 `--reopen "<一句>"` 写下人写的重开条件（frontmatter `reopen`，空字符串等于没有）。这句话不算三路重开信号，`check` 仍是 exit 3；
 - **blocked** = 没走完：必须用 `--hits` 指向卡点，卡点解掉即可重试；
 - **inconclusive** = 中性：必须写原因（`--result`），否则下次还会当成没做过。
 
@@ -189,7 +189,7 @@ cairn doctor --fix-hints
 | 码 | 含义 |
 |---|---|
 | `0` | 没有命中定案否定 |
-| `3` | 命中定案否定，且没有重开信号 |
+| `3` | 命中定案否定，且没有重开信号（人写的 `reopen` 句子不算） |
 | `4` | 只命中“可重开”的定案否定（卡点已解 / 前提作废 / 条件变化） |
 | `1` | 出错（校验失败、引用不唯一、文件损坏等） |
 
@@ -205,7 +205,7 @@ cairn doctor --fix-hints
 |---|---|---|---|
 | `direction` 方向 | 一条进攻路线 / 研究方向 | `goal` `needs` `hits` `assumes` | active / paused / dead / done（手填） |
 | `hypothesis` 假设 | 一条可证伪的断言 | `direction` | **派生**：open / supported / refuted / mixed |
-| `experiment` 实验 | 一次具体尝试 | `hypothesis` `direction` `from` `method` `conditions` `result` `verdict` `final` `hits` `yields` `assumes` `evidence` `commit` | 见“判决” |
+| `experiment` 实验 | 一次具体尝试 | `hypothesis` `direction` `from` `method` `conditions` `result` `verdict` `final` `hits` `yields` `assumes` `evidence` `commit` `reopen` | 见“判决” |
 | `blocker` 卡点 | 规范化的障碍（同一堵墙只有一个） | `type` `status` `resolvedBy` | open / resolved |
 | `finding` 结论 | 已立住的一条知识 | `confidence` `conditions` `supersedes` `assumes` `evidence` | 被 `supersedes` 指向即“已作废” |
 

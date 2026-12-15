@@ -96,13 +96,13 @@
       <tbody>
         <tr><td><code>init</code></td><td>建 <code>.cairn/</code>。Git 仓库里若上级已有库，子目录再初始化会被拒绝，除非 <code>--force</code>。</td><td class="ok">可用</td></tr>
         <tr><td><code>check</code></td><td>开工前查重。输出带已判读覆盖率。查无记录不等于没走过。</td><td class="ok">可用</td></tr>
-        <tr><td><code>log</code></td><td>记一次实验，可以从开实验一步写到定案。</td><td class="ok">可用</td></tr>
-        <tr><td><code>verdict</code></td><td>给未定案实验定判决。已定案不可改写，可追加证据。</td><td class="ok">可用</td></tr>
+        <tr><td><code>log</code></td><td>记一次实验，可以从开实验一步写到定案。定案否定可以带一句 <code>--reopen</code>。</td><td class="ok">可用</td></tr>
+        <tr><td><code>verdict</code></td><td>给未定案实验定判决。已定案不可改写，可追加证据。定案否定可以带一句 <code>--reopen</code>。</td><td class="ok">可用</td></tr>
         <tr><td><code>edit</code></td><td>改标题、别名、状态、类型、条件、证据。不改已定案判决。</td><td class="ok">可用</td></tr>
         <tr><td><code>dir</code> / <code>hyp</code> / <code>blk</code> / <code>fnd</code></td><td>新建方向、假设、卡点、结论。</td><td class="ok">可用</td></tr>
         <tr><td><code>resolve</code></td><td>标记卡点已解，并列出因此可重开的实验和方向。</td><td class="ok">可用</td></tr>
         <tr><td><code>why</code></td><td>看判决从哪来、靠什么前提、挡在哪。</td><td class="ok">可用</td></tr>
-        <tr><td><code>frontier</code></td><td>看立着的卡点、进行中、可重开、前提失效。</td><td class="ok">可用</td></tr>
+        <tr><td><code>frontier</code></td><td>看立着的卡点、进行中、可重开、前提失效。没有三路自动重开信号时，定案否定的人写句子会标成「自述可重开」。</td><td class="ok">可用</td></tr>
         <tr><td><code>path</code></td><td>看从起点到某个节点的路线。</td><td class="ok">可用</td></tr>
         <tr><td><code>ls</code></td><td>按类型、判决、状态、方向过滤列表。</td><td class="ok">可用</td></tr>
         <tr><td><code>stats</code></td><td>统计、已判读覆盖率、疑似重复。</td><td class="ok">可用</td></tr>
@@ -125,7 +125,7 @@
         <li><code>inconclusive</code> 必须写原因。</li>
         <li>已定案的判决不改写。反转要新建实验或新结论。</li>
       </ul>
-      <p>退出码：0 没有定案否定；3 命中定案否定；4 只命中可重开的否定；1 出错。</p>
+      <p>退出码：0 没有定案否定；3 命中定案否定；4 只命中可重开的否定；1 出错。人写的重开句子不把 3 变成 4。</p>
     </section>
 
     <h2>图里有什么</h2>
