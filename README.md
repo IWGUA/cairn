@@ -355,7 +355,7 @@ cairn-tree --json                                             # 结构化摘要�
 | experiment: support；refute 且 final；refute 非 final / inconclusive / untriaged；blocked；open | validated；abandoned（reason = conditions + result 首句）；exploring；exploring 且 `next="解卡点: <卡点标题>"`；main |
 | blocker: 有效已解 / 未解 / 解药失效（dubious） | validated / exploring / exploring（正文注明解药失效） |
 
-`status_date` 取节点 date，hypothesis 取其实验最新 date；synthetic objective 继承所属方向状态，合成桶为 exploring。每文件一份 `.md`：文件名 = sanitize 后的标题（与插件 `sanitizeName` 一致），全局冲突时后缀 cairn id 保唯一，`parent` 的 wikilink 与实际文件名 basename 一致；frontmatter 含 `type / cairn_id / parent / status / reason（仅 abandoned）/ status_date / next / sources` 及插件该类型必填字段（能拿到才填，缺失留空）。文件头生成注释在 frontmatter 之后——放第一行会破坏 Obsidian 的 YAML frontmatter 识别。拓扑上先建父后建子、兄弟按主线优先（插件也按 status rank 排）。正文 `## References` 每行列一条证据指针（与 frontmatter `sources` 同序，没有指针就不写这一节）；项目根相对路径如果文件不存在，行末标「（缺失）」；`runs://`、`commit:`、`namespace:` 和绝对路径不判断。
+`status_date` 取节点 date，hypothesis 取其实验最新 date；synthetic objective 继承所属方向状态，合成桶为 exploring。每文件一份 `.md`：文件名 = sanitize 后的标题（与插件 `sanitizeName` 一致），全局冲突时后缀 cairn id 保唯一，`parent` 的 wikilink 与实际文件名 basename 一致；frontmatter 含 `type / cairn_id / parent / status / reason（仅 abandoned）/ status_date / next / sources` 及插件该类型必填字段（能拿到才填，缺失留空）。文件头生成注释在 frontmatter 之后——放第一行会破坏 Obsidian 的 YAML frontmatter 识别。拓扑上先建父后建子、兄弟按主线优先（插件也按 status rank 排）。正文 `## References` 每行列一条证据指针（与 frontmatter `sources` 同序，没有指针就不写这一节）。缺失标记与 `cairn doctor` 用同一套 `resolveEvidencePointer`：已配置 `evidenceRoots` 的首段前缀和显式 namespace 按外部根判断，项目内相对路径按项目根判断，文件不在才在行末标「（缺失）」；未配置的 namespace、`runs://`、`commit:` 和项目外的绝对路径不标。行号先去掉再看文件。标记只在正文，frontmatter `sources` 仍是原始指针。
 
 #### init 与查看（Obsidian）
 
