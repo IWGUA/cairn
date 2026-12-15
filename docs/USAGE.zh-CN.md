@@ -316,7 +316,7 @@ bd close bd-a1b2
 2. `bd ready` 的依赖释放 + cairn 的卡点汇聚，正好覆盖「任务阻塞」与「知识阻塞」两层；
 3. beads 用 Dolt 管事务与同步，cairn 用 Git 里的 Markdown 管人可读知识；`.beads/` 与 `.cairn/` 可并存。
 
-`--bead` 只记 id（`bd-` 加字母数字，可含点）。cairn 不调用 `bd`，不读 `.beads/`，也不把 id 写进 evidence。
+`cairn log` / `cairn verdict` / `cairn edit` 的 `--bead` 只记 id（只接受 `bd-` 加字母数字和点）。规则与 `log` 相同。cairn 不调用 `bd`，不读 `.beads/`，也不把 id 写进 evidence。
 
 ## 7. 常见误区
 

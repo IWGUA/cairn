@@ -308,7 +308,7 @@ bd close bd-a1b2
 2. `bd ready` releases blocked work; cairn merges blockers across branches — task-level and knowledge-level blocking;
 3. beads runs on Dolt (transactions, sync); cairn is Git-friendly Markdown. `.beads/` and `.cairn/` coexist.
 
-`--bead` only stores the id (`bd-` plus letters and digits, dots allowed). cairn does not call `bd`, read `.beads/`, or put the id in evidence.
+On `cairn log` / `cairn verdict` / `cairn edit`, `--bead` only stores the id (only `bd-` plus letters, digits, and dots; same rules as `log`). cairn does not call `bd`, read `.beads/`, or put the id in evidence.
 
 ## 7. Pitfalls
 

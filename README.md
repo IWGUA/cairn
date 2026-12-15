@@ -57,7 +57,7 @@ cairn log "缓存键加盐实验" --verdict refute --final --bead bd-a1b2 \
 bd close bd-a1b2            # 或保留为后续任务
 ```
 
-两者数据目录互不重叠：`.beads/` 与 `.cairn/` 可以并存在同一个仓库里。`cairn log` / `cairn edit` 的 `--bead bd-a1b2`（可含点，如 `bd-a3f8.1`）只把这个 id 记在实验 frontmatter 的 `bead` 上。cairn 不调用 `bd`，也不把 id 写进 evidence。
+两者数据目录互不重叠：`.beads/` 与 `.cairn/` 可以并存在同一个仓库里。`cairn log` / `cairn verdict` / `cairn edit` 的 `--bead` 只接受 `bd-` 加字母数字和点（如 `bd-a1b2`、`bd-a3f8.1`），记在实验 frontmatter 的 `bead` 上。cairn 不调用 `bd`，也不把 id 写进 evidence。
 
 ### 也和 planning-with-files 一起用
 

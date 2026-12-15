@@ -97,7 +97,7 @@
         <tr><td><code>init</code></td><td>建 <code>.cairn/</code>。Git 仓库里若上级已有库，子目录再初始化会被拒绝，除非 <code>--force</code>。</td><td class="ok">可用</td></tr>
         <tr><td><code>check</code></td><td>开工前查重。输出带已判读覆盖率。查无记录不等于没走过。</td><td class="ok">可用</td></tr>
         <tr><td><code>log</code></td><td>记一次实验，可以从开实验一步写到定案。定案否定可以带一句 <code>--reopen</code>。</td><td class="ok">可用</td></tr>
-        <tr><td><code>verdict</code></td><td>给未定案实验定判决。已定案不可改写，可追加证据。定案否定可以带一句 <code>--reopen</code>。</td><td class="ok">可用</td></tr>
+        <tr><td><code>verdict</code></td><td>给未定案实验定判决。已定案不可改写，可追加证据。定案否定可以带一句 <code>--reopen</code>。可带 <code>--bead bd-…</code>，规则与 <code>log</code> 相同：只接受 <code>bd-</code> 加字母数字和点，不调用 <code>bd</code>，不写进 evidence。</td><td class="ok">可用</td></tr>
         <tr><td><code>edit</code></td><td>改标题、别名、状态、类型、条件、证据。不改已定案判决。</td><td class="ok">可用</td></tr>
         <tr><td><code>dir</code> / <code>hyp</code> / <code>blk</code> / <code>fnd</code></td><td>新建方向、假设、卡点、结论。</td><td class="ok">可用</td></tr>
         <tr><td><code>resolve</code></td><td>标记卡点已解，并列出因此可重开的实验和方向。</td><td class="ok">可用</td></tr>
