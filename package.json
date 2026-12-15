@@ -4,7 +4,8 @@
   "description": "探索路线图 CLI：两层属性图，记录方向、假设、实验、卡点与结论",
   "type": "module",
   "bin": {
-    "cairn": "./src/cli.ts"
+    "cairn": "./src/cli.ts",
+    "cairn-tree": "./src/tree-cli.ts"
   },
   "files": [
     "src",

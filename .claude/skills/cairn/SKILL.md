@@ -24,7 +24,7 @@ AI agent 在下面这些时候用 cairn：
 - 项目已有 `.cairn/`，并且要开始一条研究、实验、排障或逆向路线。动手前先 `check`。
 - 用户问这条路走过吗、当时为什么死、证据在哪、结论现在还成立吗。
 - 一轮实验做完、被卡住、卡点解开、或结论被推翻时，用 `log` / `verdict` / `resolve` 记下来。
-- 新会话接手、要看前沿、或要把路线图导出给人看时，用 `brief` / `frontier` / `render`。
+- 新会话接手、要看前沿、或要把路线图导出给人看时，用 `brief` / `frontier` / `render`。给人看单亲树时用 `cairn-tree`。
 
 不要用的时候：
 
@@ -86,6 +86,28 @@ cairn render --direction <方向> --out docs/trail.md
 ## 3. 数据模型与退出码
 
 见仓库 [README.md](../../../README.md)、[docs/USAGE.zh-CN.md](../../../docs/USAGE.zh-CN.md)。
+
+## 3.5 cairn-tree（人看的单亲树视图）
+
+把图投影成 Obsidian 插件 Research Notes Tree（`thesis-tree`）兼容的单亲树，默认落点 `<项目根>/cairn-tree/Research Tree/`（整个 `<项目根>/cairn-tree/` 当 vault 打开）：
+
+```bash
+cairn-tree init                                   # 把当前开发进度写入默认目录；打印 Obsidian 打开步骤
+cairn-tree                                        # 把当前开发进度（进度视图）整体重生成到默认目录（只读 .cairn）
+cairn-tree add "<方向标题>" --goal "<目标>"        # 经 cairn dir 新建方向并立即刷新树（其余选项同 cairn dir）
+cairn-tree add "开发计划" --goal "<目标>" --plan    # 新建并标记为开发计划：默认目录只有这一个文件夹
+cairn-tree plan <方向引用>                         # 把已有方向标记为开发计划（节点 frontmatter 写 plan: true）并刷新
+cairn-tree unplan <方向引用>                       # 取消开发计划标记并刷新
+cairn-tree --out <目录>                            # 显式 --out：全量导出（所有方向/状态 + 未归属方向），直接作为生成目录
+cairn-tree --direction <方向> --out <目录>         # 单方向全量导出，必须显式 --out
+```
+
+- 默认落点是进度视图：方向范围 = 带 `plan: true` 标记的开发计划方向（不论 status）；没有标记时回退为全部 `active` 方向。两种范围都只含未收尾节点（映射为 main/exploring；不含已验证/已废弃节点、已解卡点、未归属方向项目），过滤计数见输出 `filtered`。显式 `--out` 才是全量。
+- 只想看一个开发计划文件夹：给方向打 `plan: true`（`cairn-tree plan <方向>`）。计划条目用普通 cairn 命令记，`--dir` 把开发计划方向放第一位。
+- 投影只读 `.cairn/`；写 `.cairn/` 只有 `add`（经本机 `cairn dir` 子进程建节点）和 `plan`/`unplan`（只增删方向节点 frontmatter 的 `plan: true` 一行）。实现已与 cairn 内部模块脱钩：读图只依赖所在项目 `.cairn/nodes/*.md` 契约并本地算派生状态，不 import `Session`/`Store`/`Graph`/`model`。cairn 仍是唯一正本。
+- `add` 遇到标题完全相同的方向已存在 → 不新建、不导出，报已有 id，非零退出；方向建成但导出失败 → 打印「方向已建（id），树没刷新：原因」，非零退出。
+- `cairn-tree/` 根下 `.obsidian/` 等非生成文件不碰；插件中文界面首次默认节点文件夹叫「研究樹」，需手动改成 `Research Tree`。
+- 生成文件带 `<!-- GENERATED ... -->`，除人工 `next` 外重新生成会被覆盖；改状态/记录实验仍用 cairn 命令，别在 Obsidian 里改。
 
 ## 4. 不要做什么
 

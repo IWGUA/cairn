@@ -288,6 +288,87 @@ date: 2026-12-04
 - `aliases` 可搜索；图谱上常见自动 id 文件名，可读 id 用 `--id`。
 - 项目根当 vault 时，点开头 `.cairn/` 可能不进索引——优先单独开 `.cairn` vault（M0 未做 Obsidian GUI 实测）。
 
+### cairn-tree（单亲树视图）
+
+`cairn-tree` 是独立的 bin（`bun link` 后与 `cairn` 一起上 PATH），把 cairn 的两层属性图投影成 **Obsidian 插件 Research Notes Tree（id: `thesis-tree`）兼容的 Markdown 文件夹**：在 Obsidian 画布里像管论文一样管研究线路——主线置顶、废弃分支变灰沉底、可折叠搜索、每节点一个 next 下一步。它是**人看的管理视图**，cairn（`.cairn/`）仍是唯一正本。投影命令（裸跑、`init`、显式 `--out`）只读 `.cairn/`，绝不回写。写 `.cairn/` 只有三条显式路径：`add` 以子进程经本机 `cairn dir` 新建一个方向节点（不 import cairn 代码）；`plan` / `unplan`（含 `add --plan`）只在方向节点的 frontmatter 增删一行 `plan: true`（原子写，其余字节不动）。实现上已与 cairn 内部模块脱钩：读图只依赖所在项目 `.cairn/nodes/*.md` 文件契约并本地计算派生状态，没装 `cairn` 时只读导出仍可用。默认输出落到 `<项目根>/cairn-tree/Research Tree/`，整个 `<项目根>/cairn-tree/` 当 Obsidian vault 打开（`.obsidian/` 在这一层）。
+
+**默认落点只产出当前开发进度**（进度视图），方向范围二选一：图里有 `plan: true` 标记时，只含被标记的**开发计划方向**（不论 status）；没有标记时回退为全部 `active` 方向。两者都只含未收尾节点——方向（motivation）、目标（objective）、未解/失效卡点（exploring constraint）、open/mixed 假设及仍有未收尾实验的假设父节点、未收尾实验（open / blocked / inconclusive / untriaged / 非定案 refute，映射为 main 或 exploring）。已验证/已废弃节点、已解卡点、`未归属方向` 项目都不进进度视图；这些过滤数量在输出里列出。显式 `--out` 保持旧行为，不看标记，导出全量快照（所有方向，含 `paused`/`dead`/`done`、所有状态节点与 `未归属方向`），供旧包装脚本和归档查看使用。
+
+**只保留一个开发计划文件夹**：给某个方向节点打标记，默认目录就只有它的文件夹。标记就是该节点 frontmatter 里的 `plan: true`——cairn 本来就把未识别字段原样保留在 `extra` 里并在回写时输出，所以不需要改 cairn 的数据格式或代码。用 `cairn-tree plan <方向引用>` 打标记、`cairn-tree unplan <方向引用>` 取消（都只改这一行并立即刷新树），或 `cairn-tree add "开发计划" --goal "…" --plan` 新建即标记。计划条目就是挂在它下面的假设/实验，用普通 cairn 命令记，把开发计划方向写在节点 `direction` 列表的**第一位**（单亲树取第一个存在的方向）：`cairn hyp "任务" --dir <开发计划方向>`、`cairn log "…" --dir <开发计划方向> --hyp <任务>`。条目收尾（定案支持/否定、卡点解掉）后自动从进度视图消失；要回看全量用显式 `--out`。标记多个方向时它们都会被导出，stderr 提示只保留一个。
+
+```bash
+cairn-tree init                                               # 把当前开发进度写入 <项目根>/cairn-tree/Research Tree/，打印 Obsidian 打开步骤
+cairn-tree                                                    # 裸跑：把当前开发进度（进度视图）整体重生成到默认目录
+cairn-tree add "开发计划" --goal "目标" --plan                  # 新建方向并标记为开发计划：默认目录只有这一个文件夹
+cairn-tree plan <方向引用>                                      # 把已有方向标记为开发计划（写 plan: true）并刷新
+cairn-tree unplan <方向引用>                                    # 取消开发计划标记并刷新
+cairn-tree add "方向标题" --goal "目标"                        # 经 cairn dir 新建方向并立即刷新当前进度树
+cairn-tree add "方向标题" --goal "目标" --status paused        # 其余选项同 cairn dir；未标记开发计划时新方向即便 paused 也强制出现
+cairn-tree --out /tmp/tree                                    # 显式 --out：全量导出、直接作为生成目录（含清单，行为不变）
+cairn-tree --direction dir-cache --out /tmp/tree-one          # 单方向全量导出，必须显式 --out（不带则拒绝执行）
+cairn-tree --json                                             # 结构化摘要（selection/planDirections/filtered、每方向计数）
+```
+
+默认落点是 `<项目根>/cairn-tree/Research Tree/`，不依赖是否跑过 `init`。进度视图下终端输出 `（当前开发进度视图）`、`开发计划方向: <id> <标题>（所在子文件夹: …）`（未标记时是一行提示，告诉你用 `cairn-tree plan` 指定）、每方向节点计数和 `进度视图过滤: 方向 X, 假设 Y, 实验 Z, 卡点 W`；全量 `--out` 下输出 `（全量视图）`、孤儿/未归属计数与 `⚠` 报警（仍 exit 0）。`--json` 摘要多出 `selection`（`plan` / `active` / `direction` / `full`）和 `planDirections`（所有带标记的方向）。`cairn-tree add` 的其余选项与 `cairn dir` 相同（`--goal/--status/--conditions/--needs/--hits/--assumes/--date/--id/--alias/--body`）：标题完全相同的方向已存在时不新建、不导出，打印已有 id 并以非零退出；方向建成但导出失败时打印「方向已建（id），树没刷新：原因」并以非零退出；已标记开发计划时，不带 `--plan` 的新方向会建好但不进默认视图，输出里给出 `cairn-tree plan <id>` 的提示。`add --json` 给出新方向 id（`directionId`）、是否开发计划（`planMarked`）、导出目录（`out`）、新方向所在子文件夹（`projectFolder`，不在视图内为 `null`）和完整导出摘要（`summary`）。若 `cairn-tree/` 根目录残留旧布局的 `.cairn-tree-manifest.json`，裸跑/`init`/`add`/`plan`/`unplan` 会在 stderr 提示一句，不自动删除旧文件。`--direction` 不带 `--out` 时拒绝执行：单方向的清单会把其他方向的生成文件当过期文件删掉。
+
+#### 映射表（cairn → thesis 类型与四态）
+
+插件类型链为 `motivation → constraint → objective → method → experiment`（`method` 可套 `method`）。投影规则：
+
+| cairn | thesis | parent（单亲） | 备注 |
+|---|---|---|---|
+| direction | motivation | 无（每方向子文件夹的根） | `problem` = direction.goal 全文 |
+| direction.goal | objective（合成，每方向一个） | motivation | `metric` = goal 首句；`direction`/`baseline` 缺失留空（插件显示缺字段小点，不编造） |
+| blocker | constraint | 撞到它的方向的 motivation | 只收撞到本方向实验或方向本身的卡点；跨方向卡点只出现一次，归属排序后第一个方向，其余方向在正文以链接注明 |
+| hypothesis | method | objective | 同级兄弟 = 候选方案分支；`idea` = 标题 |
+| experiment | experiment（叶子） | method（hypothesis 或合成桶） | `setup` = method，`result` = result，`verdict` ∈ {supports, refutes, inconclusive}（无判读留空） |
+| finding | 不进树 | — | 相关 finding 的 id 与标题列在对应实验正文的「产出结论/前提」里 |
+
+两处有意的类型链偏离（插件 `collect()` 按 parent 链接建树、不校验链条，故可渲染；只是 UI「新增子节点」菜单不提供该组合）：
+
+- synthetic objective 直挂 motivation，而非挂到某个 constraint 下——goal 不属于任何单个卡点，多卡点时挂哪一个都是任意的，无卡点时还要凭空造节点；
+- blocker→constraint 为叶节点——同一方向有多个卡点而 objective 只有一个，不可能同时是每个卡点的子节点。
+
+特殊情况显式处理，不静默丢弃：实验无 hypothesis 链接（或链接的假设不存在）→ 挂到本方向名为「未挂假设的实验」的 synthetic method 桶下；实验/假设有多 direction、多 hypothesis → 主父取列表第一个存在的节点，其余关系写进正文交叉链接区（实验在假设下时以假设的归属方向为项目）；实验无任何 direction → 进 synthetic 项目「未归属方向」并在摘要报警；什么都没撞到的卡点不进树、计数报警。
+
+| cairn 派生状态 | thesis status |
+|---|---|
+| direction: active / paused / dead / done | main / exploring / abandoned（reason = 撞卡点 / 最近结论）/ validated |
+| hypothesis: supported / refuted / mixed / open | validated / abandoned（reason = 定案 refute 实验的 conditions + result 首句）/ main / exploring |
+| experiment: support；refute 且 final；refute 非 final / inconclusive / untriaged；blocked；open | validated；abandoned（reason = conditions + result 首句）；exploring；exploring 且 `next="解卡点: <卡点标题>"`；main |
+| blocker: 有效已解 / 未解 / 解药失效（dubious） | validated / exploring / exploring（正文注明解药失效） |
+
+`status_date` 取节点 date，hypothesis 取其实验最新 date；synthetic objective 继承所属方向状态，合成桶为 exploring。每文件一份 `.md`：文件名 = sanitize 后的标题（与插件 `sanitizeName` 一致），全局冲突时后缀 cairn id 保唯一，`parent` 的 wikilink 与实际文件名 basename 一致；frontmatter 含 `type / cairn_id / parent / status / reason（仅 abandoned）/ status_date / next / sources` 及插件该类型必填字段（能拿到才填，缺失留空）。文件头生成注释在 frontmatter 之后——放第一行会破坏 Obsidian 的 YAML frontmatter 识别。拓扑上先建父后建子、兄弟按主线优先（插件也按 status rank 排）。
+
+#### init 与查看（Obsidian）
+
+1. 在项目根运行 `cairn-tree init`：把当前开发进度（进度视图：开发计划方向，未标记时为 active 方向；只含未收尾节点）写入 `<项目根>/cairn-tree/Research Tree/`。重复运行不报错、不删用户文件；`Research Tree/` 非空且没有清单时沿用普通导出的拒绝逻辑。不写 `.obsidian/`，也不联网装插件；项目没有 `.cairn/` 时沿用 `not-initialized` 报错。`cairn-tree` 只负责跟踪当前开发计划：没有单独的「首次导出」模式，`init` 与裸跑走同一条导出路径，`init` 额外打印 Obsidian 查看步骤。只想看一个开发计划文件夹时，先 `cairn-tree plan <方向>` 打标记（或 `cairn-tree add "开发计划" --goal "…" --plan`）再刷新。
+2. Obsidian ≥ 1.4.0，桌面端（插件 `isDesktopOnly`）：**用 Obsidian 打开 vault `<项目根>/cairn-tree/`**（`init` 会打印这条提示），安装 **Research Notes Tree**（id `thesis-tree`）——在「设置 → 第三方插件」中浏览安装，或手动把 release 的 `main.js` / `manifest.json` / `styles.css` 放进 `.obsidian/plugins/thesis-tree/` 后启用。
+3. 把插件设置的节点文件夹（Node folder）设为 **`Research Tree`**。注意：插件在中文界面首次运行时默认文件夹叫「研究樹」（其 `defaultFolder()` 返回「研究樹」），要手动改成 `Research Tree`。
+4. 每个方向子文件夹即一个可选项目，插件按 status 把主线置顶、abandoned 变灰沉底；在 Obsidian 里拖拽只改画布偏移，双击节点打开笔记看正文中的跨边关系与证据。
+
+`cairn-tree/` 根下的 `.obsidian/`、你自己放在这一层的笔记等非生成文件不会被触碰；生成物只在 `Research Tree/` 里，由 `.cairn-tree-manifest.json` 管理。显式 `--out` 仍直接把指定目录当作生成目录（不嵌套 `Research Tree/`），供已有包装脚本使用。
+
+#### 重新生成流程
+
+覆盖保护：生成目录（默认 `<项目根>/cairn-tree/Research Tree/`，或显式 `--out`）里写有 `.cairn-tree-manifest.json`（生成文件清单）。重新生成只删除清单内的过期文件、清单外用户文件不碰；目录非空但没有清单时拒绝写入。默认目录从旧的全量文件切到进度视图时，旧清单里不再属于当前进度的生成文件会被当作过期文件清理（只删清单内文件，用户文件保留）。重复运行幂等（除 manifest 的 `generated_at` 时间戳外内容不变）。在 Obsidian 里人工填过的 `next` 会在重新生成时按 cairn id 保留（含清空），其余字段以 cairn 为准——**不要在生成文件里改 status/reason/标题**，会被覆盖且可能断开 parent 链接（改状态请回 cairn 用 `cairn edit`/`verdict`）。
+
+```bash
+cairn-tree                                   # 把当前开发进度（进度视图）整体重生成到 cairn-tree/Research Tree/
+cairn-tree add "新方向" --goal "新目标"       # 新建方向并立即刷新当前进度树（新方向以新子文件夹出现）
+cairn-tree --out /tmp/tree                   # 显式 --out：全量导出，直接把该目录当作生成目录
+cairn-tree --direction dir-cache --out /tmp/tree-one   # 单方向全量导出，必须显式 --out
+```
+
+不需要手动拷贝到 vault：默认目录就在 vault 里。`--direction` 不带 `--out` 会被拒绝，因为单方向清单会把其他方向的生成文件当过期文件删掉。
+
+#### 已知限制
+
+- 树投影丢失跨边信息：`from / hits / yields / assumes / needs` 等非树边只在正文以 id + 标题 + wikilink 列出，画布上看不到；finding 不成节点。
+- Obsidian 里改状态不回同步：投影是单向导出，只有 `cairn-tree add` 经 `cairn dir` 新建方向节点会写 `.cairn/`；插件里改 status/next/reason 不会写回 `.cairn/`（仅 `next` 在下次生成时被保留）；唯一正本始终是 cairn。
+- 生成 next 只对 blocked 实验自动给出（「解卡点: …」），其余节点留空待人工填。
+- 实验的 `direction`/`baseline`、假设的 `hypothesis` 字段 cairn 无对应数据，一律留空，不从正文猜测。
+
 ### Gitea / GitHub / VS Code
 
 - 直接浏览 `.cairn/nodes/*.md`：关系块是可点击的相对链接。
@@ -332,7 +413,7 @@ Mermaid 输出已用 Mermaid 11 解析器验证：全图、方向子图，以及
 ## 开发
 
 ```bash
-bun test                 # 82 个测试
+bun test                 # 110 个测试
 bun run typecheck        # tsc --noEmit
 bun run bench            # A10：1 万节点加载 / 建图 / 检索
 bun run test:binary      # 编译 host 二进制并冒烟（较慢，单独跑）
