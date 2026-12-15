@@ -35,6 +35,7 @@ import {
 } from "./context.ts";
 import type { ReopenSignals } from "../graph.ts";
 import type { LoadIssue } from "../store.ts";
+import { previousRevision, type PreviousRevision } from "./previous.ts";
 
 export interface HealthReport {
   issues: LoadIssue[];
@@ -360,6 +361,10 @@ function pushRefSection(lines: string[], label: string, graph: Ctx["session"]["g
   for (const id of ids) lines.push(`     - ${refSummary(graph, id)}`);
 }
 
+function previousLines(previous: PreviousRevision): string[] {
+  return [`   相对提交 ${previous.commit.slice(0, 7)} 改了: ${previous.changed.join("、")}`];
+}
+
 export function cmdWhy(ctx: Ctx): number {
   const refText = ctx.args.positionals.join(" ").trim();
   if (!refText) throw new CairnError("usage", `用法: cairn why <节点>`);
@@ -432,6 +437,8 @@ export function cmdWhy(ctx: Ctx): number {
     reasons.retryable ||
     reasons.stalePremises.length > 0 ||
     reasons.conditionDiffs.some((diff) => diff.status === "differs");
+  const previous = previousRevision(node);
+  if (previous) lines.push(...previousLines(previous));
   lines.push("");
   lines.push("   ── 重开信号 ──");
   if (hasSignal) {
@@ -447,6 +454,7 @@ export function cmdWhy(ctx: Ctx): number {
       node: nodeView(node, ctx.session.store),
       state,
       signals: reasons,
+      previous,
     });
     return 0;
   }
