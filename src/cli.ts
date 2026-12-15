@@ -76,6 +76,9 @@ const FLAG_HELP: Record<string, string> = {
   "dir-remove": "edit 摘除方向引用（可重复）",
   of: "假设要解释的观察（实验或方向，可重复）。同级竞争解释，不是 --from 接续",
   "of-remove": "edit 摘除假设的观察引用（可重复）",
+  "poison-by": "把实验标成测量不可信，指向说明原因的结论（可重复）。不改判决",
+  "poison-reason": "测量为什么不可信。和 --poison-by 一起用",
+  "poison-clear": "去掉测量不可信标记。不改判决",
   "condition-changed": "ls 只列实验中记录条件与 config 默认任一轴不一致者（与 stats 的 conditionChanged 同口径）",
   "min-blocked": "frontier 只显示挡住实验数 ≥ N 的未解卡点（默认 0 = 全部；挡住 0 组在文本中折叠一行）",
   since: "frontier 只显示创建日期 ≥ 该日期（YYYY-MM-DD）的未解卡点",
@@ -179,9 +182,9 @@ const COMMANDS: Record<string, CommandSpec> = {
     },
   },
   edit: {
-    summary: "编辑节点（不改已定案 verdict）；可追加 evidence，可用 --hyp/--dir 事后补挂",
+    summary: "编辑节点（不改已定案 verdict）；可追加 evidence，可用 --hyp/--dir 事后补挂，可标测量不可信",
     usage:
-      'cairn edit <id> [--title …] [--bead …] [--hyp …] [--dir …] [--of …] [--of-remove …] [--alias +a/−a …] [--status …] [--type …] [--conditions-append …]',
+      'cairn edit <id> [--title …] [--bead …] [--hyp …] [--dir …] [--of …] [--of-remove …] [--poison-by …] [--poison-reason …] [--poison-clear] [--alias +a/−a …] [--status …] [--type …] [--conditions-append …]',
     flags: {
       title: "value",
       bead: "value",
@@ -191,6 +194,9 @@ const COMMANDS: Record<string, CommandSpec> = {
       "dir-remove": "value",
       of: "value",
       "of-remove": "value",
+      "poison-by": "value",
+      "poison-reason": "value",
+      "poison-clear": "bool",
       alias: "value",
       body: "value",
       goal: "value",

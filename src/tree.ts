@@ -140,6 +140,10 @@ export interface ExperimentNode extends NodeBase {
   assumes: string[];
   evidence: string[];
   commit: string;
+  /** clean 或缺省表示测量可用。poisoned 不改 verdict。 */
+  evidenceStatus: "clean" | "poisoned";
+  poisonedBy: string[];
+  poisonReason: string;
 }
 
 export interface BlockerNode extends NodeBase {
@@ -161,6 +165,13 @@ export interface FindingNode extends NodeBase {
 
 export type AnyNode = DirectionNode | HypothesisNode | ExperimentNode | BlockerNode | FindingNode;
 export type HypothesisStatus = "open" | "supported" | "refuted" | "mixed";
+
+/** 与 cairn Graph.poisonHit 同形的子集。树不另存状态。 */
+export interface TreePoisonHit {
+  id: string;
+  reason: string;
+  via: string[];
+}
 
 export interface BlockerState {
   declared: BlockerStatus;
@@ -187,6 +198,8 @@ export interface TreeGraph {
   nodesHittingBlocker(blockerId: string): { experiments: ExperimentNode[]; directions: DirectionNode[] };
   findExact(input: string): AnyNode[];
   isSuperseded(id: string): boolean;
+  /** 与 cairn 同口径：坏测量，或依赖只由坏测量产出的结论。不沿 from 传染。 */
+  poisonHit(id: string): TreePoisonHit | null;
 }
 
 export function stripHeading(body: string): string {
@@ -393,6 +406,9 @@ const KIND_NODE_KEYS: Record<Kind, string[]> = {
     "assumes",
     "evidence",
     "commit",
+    "evidenceStatus",
+    "poisonedBy",
+    "poisonReason",
   ],
   blocker: ["type", "status", "resolvedBy", "resolved_by", "resolved-by", "conditions"],
   finding: ["confidence", "conditions", "supersedes", "assumes", "evidence"],
@@ -466,6 +482,10 @@ function parseTreeNodeFile(text: string, file: string): AnyNode {
     case "experiment": {
       const verdictRaw = yamlAsString(data.verdict).trim() || "open";
       if (!isVerdictValue(verdictRaw)) return fail(`${id}: 无效的 verdict "${verdictRaw}"`);
+      const evidenceStatusRaw = yamlAsString(data.evidenceStatus).trim() || "clean";
+      if (evidenceStatusRaw !== "clean" && evidenceStatusRaw !== "poisoned") {
+        return fail(`${id}: 无效的 evidenceStatus "${evidenceStatusRaw}"`);
+      }
       return {
         ...common,
         kind: "experiment",
@@ -482,6 +502,9 @@ function parseTreeNodeFile(text: string, file: string): AnyNode {
         assumes: yamlAsArray(data.assumes),
         evidence: yamlAsArray(data.evidence),
         commit: yamlAsString(data.commit),
+        evidenceStatus: evidenceStatusRaw,
+        poisonedBy: yamlAsArray(data.poisonedBy),
+        poisonReason: yamlAsString(data.poisonReason).trim(),
       };
     }
     case "blocker": {
@@ -528,7 +551,7 @@ function treeRefLists(node: AnyNode): string[][] {
     case "hypothesis":
       return [node.direction, node.of];
     case "experiment":
-      return [node.direction, node.hypothesis, node.from, node.hits, node.yields, node.assumes];
+      return [node.direction, node.hypothesis, node.from, node.hits, node.yields, node.assumes, node.poisonedBy];
     case "blocker":
       return [node.resolvedBy];
     case "finding":
@@ -543,6 +566,7 @@ export class LocalTreeGraph implements TreeGraph {
   private readonly aliasIndex = new Map<string, string[]>();
   private readonly normalizedIdIndex = new Map<string, string[]>();
   private readonly supersededIndex = new Map<string, string[]>();
+  private readonly poisonMemo = new Map<string, TreePoisonHit | null>();
 
   constructor(nodes: Map<string, AnyNode>) {
     this.nodes = nodes;
@@ -632,12 +656,65 @@ export class LocalTreeGraph implements TreeGraph {
     return this.supersededIndex.has(id);
   }
 
+  /**
+   * 与 src/graph.ts poisonHit 同口径。实验自己标了 poisoned，或 assumes 的结论只由这类实验产出。
+   * 不沿 from 传染。
+   */
+  poisonHit(id: string): TreePoisonHit | null {
+    return this.poisonVisit(id, new Set());
+  }
+
+  private yieldedBy(findingId: string): ExperimentNode[] {
+    return this.experiments().filter((experiment) => experiment.yields.includes(findingId));
+  }
+
+  private poisonVisit(id: string, stack: Set<string>): TreePoisonHit | null {
+    if (this.poisonMemo.has(id)) return this.poisonMemo.get(id) ?? null;
+    if (stack.has(id)) return null;
+    const node = this.nodes.get(id);
+    if (!node) return null;
+    stack.add(id);
+    const hit = this.poisonOf(node, stack);
+    stack.delete(id);
+    this.poisonMemo.set(id, hit);
+    return hit;
+  }
+
+  private poisonOf(node: AnyNode, stack: Set<string>): TreePoisonHit | null {
+    if (node.kind === "experiment" && node.evidenceStatus === "poisoned") {
+      return { id: node.id, reason: node.poisonReason, via: [] };
+    }
+    if (node.kind === "finding") {
+      const yielders = this.yieldedBy(node.id).sort((left, right) => left.id.localeCompare(right.id));
+      if (yielders.length > 0) {
+        const hits = yielders.map((experiment) => this.poisonVisit(experiment.id, stack));
+        if (hits.every((item) => item !== null)) {
+          const yielder = yielders[0]!;
+          const first = hits[0]!;
+          return { ...first, via: [yielder.id, ...first.via] };
+        }
+      }
+      return this.poisonThrough(node.assumes, stack);
+    }
+    if (node.kind === "experiment" || node.kind === "direction") return this.poisonThrough(node.assumes, stack);
+    return null;
+  }
+
+  private poisonThrough(ids: readonly string[], stack: Set<string>): TreePoisonHit | null {
+    for (const id of ids) {
+      const hit = this.poisonVisit(id, stack);
+      if (hit) return { ...hit, via: [id, ...hit.via] };
+    }
+    return null;
+  }
+
   hypothesisStatus(id: string): HypothesisStatus {
     const experiments = this.experiments().filter((experiment) => experiment.hypothesis.includes(id));
     let supported = false;
     let refuted = false;
     for (const experiment of experiments) {
       if (!experiment.final) continue;
+      if (this.poisonHit(experiment.id)) continue;
       if (experiment.verdict === "support") supported = true;
       if (experiment.verdict === "refute") refuted = true;
     }
@@ -1874,10 +1951,19 @@ function experimentBody(ctx: RenderCtx, entry: TreeEntry, experiment: Experiment
   lines.push(
     `- 判决: ${experiment.verdict}${experiment.final ? " · 定案" : ""} → verdict: ${entry.fields.verdict || "(未定)"}`,
   );
+  const poison = ctx.graph.poisonHit(experiment.id);
+  if (poison) {
+    const via =
+      poison.id === experiment.id
+        ? ""
+        : `（来自 ${poison.id}${poison.via.length > 0 ? `，经 ${poison.via.join(" → ")}` : ""}）`;
+    lines.push(`- 测量不可信${via}: ${poison.reason || "(未写原因)"}。判决仍保留。`);
+  }
   lines.push("", "## 产出结论/前提", "");
   const produced = [
     ...relationLines(ctx, "产出", experiment.yields),
     ...relationLines(ctx, "前提", experiment.assumes),
+    ...relationLines(ctx, "测量问题", experiment.poisonedBy),
   ];
   lines.push(...(produced.length > 0 ? produced : ["- （无）"]));
   lines.push(...referenceLines(ctx.projectRoot, ctx.config, entry.sources));

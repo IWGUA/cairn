@@ -6,7 +6,9 @@
  * - 结论作废：任一 finding.supersedes 指向它即作废（链式仍算作废）。
  * - 卡点已解：status=resolved，且 resolvedBy 里至少有一个仍然有效的节点；
  *   若解药全是已作废的结论，则标为 dubious（视为未解）。
- * - 可重开：blocked 实验 / dead 方向所撞卡点已解；或 assumes 的前提已作废；或条件与当前默认值不同。
+ * - 可重开：blocked 实验 / dead 方向所撞卡点已解；或 assumes 的前提已作废；或条件与当前默认值不同；
+ *   或测量不可信（实验标了 poisoned，或依赖的结论只由这类实验产出）。不沿 from 传染。
+ * - 假设状态忽略测量不可信的实验。一次坏测量不能把假设判死，也不能把它判成成立。
  */
 
 import { CairnError } from "./errors.ts";
@@ -61,11 +63,23 @@ export interface ResolvedBlockerInfo {
   by: string[];
 }
 
+/** 一次测量为什么不能拿来判生死。派生，不另存一份。 */
+export interface PoisonHit {
+  /** 被标成测量不可信的那次实验。 */
+  id: string;
+  title: string;
+  reason: string;
+  poisonedBy: string[];
+  /** 从被查询的节点走到那次实验，不含查询节点自己。空表示就是它自己。 */
+  via: string[];
+}
+
 export interface ReopenSignals {
   retryable: boolean;
   resolvedBlockers: ResolvedBlockerInfo[];
   stalePremises: StalePremise[];
   conditionDiffs: ConditionDiff[];
+  poisonedEvidence: PoisonHit | null;
 }
 
 export interface BlockerState {
@@ -119,6 +133,7 @@ function refFields(node: AnyNode): RefField[] {
         { field: "hits", values: node.hits, expect: ["blocker"] },
         { field: "yields", values: node.yields, expect: ["finding"] },
         { field: "assumes", values: node.assumes, expect: ["finding"] },
+        { field: "poisonedBy", values: node.poisonedBy, expect: ["finding"] },
       ];
     case "blocker":
       return [{ field: "resolvedBy", values: node.resolvedBy, expect: ["experiment", "finding"] }];
@@ -137,6 +152,7 @@ export class Graph {
   private readonly aliasIndex = new Map<string, string[]>();
   private readonly normalizedIdIndex = new Map<string, string[]>();
   private readonly supersededIndex = new Map<string, string[]>();
+  private readonly poisonMemo = new Map<string, PoisonHit | null>();
 
   constructor(readonly store: Store) {
     this.nodes = store.nodes;
@@ -329,6 +345,7 @@ export class Graph {
     let refuted = false;
     for (const experiment of experiments) {
       if (!experiment.final) continue;
+      if (this.poisonHit(experiment.id)) continue;
       if (experiment.verdict === "support") supported = true;
       if (experiment.verdict === "refute") refuted = true;
     }
@@ -475,22 +492,85 @@ export class Graph {
     const stalePremises = this.stalePremisesFor(node);
     const conditionDiffs =
       node.kind === "experiment" || node.kind === "finding" ? this.conditionDiffs(node.conditions) : [];
+    const poisonedEvidence =
+      node.kind === "experiment" || node.kind === "finding" || node.kind === "direction"
+        ? this.poisonHit(node.id)
+        : null;
 
     return {
       retryable: resolvedBlockers.length > 0,
       resolvedBlockers,
       stalePremises,
       conditionDiffs,
+      poisonedEvidence,
     };
   }
 
-  /** 任一重开信号（卡点已解 / 前提作废 / 条件变化）。 */
+  /**
+   * 这次测量能不能拿来判生死。
+   * 实验自己标了 poisoned，或它 assumes 的结论只由这类实验产出。不沿 from 传染：
+   * 接续是一次新测量。环返回 null，不当成不可信，避免把自己算成自己的证据。
+   */
+  poisonHit(id: string): PoisonHit | null {
+    return this.poisonVisit(id, new Set());
+  }
+
+  private poisonVisit(id: string, stack: Set<string>): PoisonHit | null {
+    if (this.poisonMemo.has(id)) return this.poisonMemo.get(id) ?? null;
+    if (stack.has(id)) return null;
+    const node = this.nodes.get(id);
+    if (!node) return null;
+    stack.add(id);
+    const hit = this.poisonOf(node, stack);
+    stack.delete(id);
+    this.poisonMemo.set(id, hit);
+    return hit;
+  }
+
+  private poisonOf(node: AnyNode, stack: Set<string>): PoisonHit | null {
+    if (node.kind === "experiment" && node.evidenceStatus === "poisoned") {
+      return {
+        id: node.id,
+        title: node.title,
+        reason: node.poisonReason,
+        poisonedBy: [...node.poisonedBy],
+        via: [],
+      };
+    }
+    if (node.kind === "finding") {
+      const yielders = this.yieldedBy(node.id).sort((left, right) => left.id.localeCompare(right.id));
+      if (yielders.length > 0) {
+        const hits = yielders.map((experiment) => this.poisonVisit(experiment.id, stack));
+        if (hits.every((item) => item !== null)) {
+          const yielder = yielders[0]!;
+          const first = hits[0]!;
+          return { ...first, via: [yielder.id, ...first.via] };
+        }
+      }
+      return this.poisonThrough(node.assumes, stack);
+    }
+    if (node.kind === "experiment" || node.kind === "direction") {
+      return this.poisonThrough(node.assumes, stack);
+    }
+    return null;
+  }
+
+  private poisonThrough(ids: readonly string[], stack: Set<string>): PoisonHit | null {
+    for (const id of ids) {
+      const hit = this.poisonVisit(id, stack);
+      if (hit) return { ...hit, via: [id, ...hit.via] };
+    }
+    return null;
+  }
+
+  /** 任一重开信号（卡点已解 / 前提作废 / 条件变化 / 测量不可信）。 */
   hasReopenSignal(node: AnyNode): boolean {
     const signals = this.reopenSignals(node);
     return (
       signals.retryable ||
       signals.stalePremises.length > 0 ||
-      signals.conditionDiffs.some((diff) => diff.status === "differs")
+      signals.conditionDiffs.some((diff) => diff.status === "differs") ||
+      signals.poisonedEvidence !== null
     );
   }
 
@@ -710,6 +790,26 @@ export class Graph {
         }
         if (node.final && node.verdict === "support" && node.evidence.length === 0) {
           issues.push(issue(node, "warning", "final-support-no-evidence", `${node.id}: 定案支持没有 evidence`));
+        }
+        if (node.evidenceStatus === "poisoned") {
+          if (!node.poisonReason.trim()) {
+            issues.push(issue(node, "error", "poison-reason", `${node.id}: 测量不可信但没有 poisonReason`));
+          }
+          if (node.poisonedBy.length === 0) {
+            issues.push(issue(node, "error", "poison-by", `${node.id}: 测量不可信但没有 poisonedBy`));
+          }
+          for (const findingId of node.poisonedBy) {
+            const target = this.nodes.get(findingId);
+            if (target && target.kind !== "finding") {
+              issues.push(
+                issue(node, "error", "poison-by-kind", `${node.id}: poisonedBy 必须指向结论，${findingId} 是${target.kind}`),
+              );
+            }
+          }
+        } else if (node.poisonedBy.length > 0 || node.poisonReason.trim()) {
+          issues.push(
+            issue(node, "error", "poison-fields", `${node.id}: 干净的实验不能带 poisonedBy / poisonReason`),
+          );
         }
       } else if (node.kind === "blocker") {
         if (node.status === "resolved" && node.resolvedBy.length === 0) {

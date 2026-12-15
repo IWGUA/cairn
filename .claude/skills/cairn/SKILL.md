@@ -59,7 +59,7 @@ CAIRN="/path/to/cairn/.claude/skills/cairn/scripts/cairn"
 
 1. **开工前先查重**：有 `.cairn/` 时，试路线前先 `cairn check "<关键词>"`。
 2. **退出码 3 = 定案否定**：停下；`why <id>`；无用户要求不默认重试。
-3. **退出码 4 = 可重开**：转述卡点已解 / 前提作废 / 条件变化。
+3. **退出码 4 = 可重开**：转述卡点已解 / 前提作废 / 条件变化 / 测量不可信。
    人写的 `--reopen "<一句>"` 只写进定案否定的 `reopen` 字段，frontier / why 能看见；没有三路信号时不把 exit 3 变成 4。
 4. **退出码 0 ≠ 新路**：转述已判读覆盖率（一位小数）；**0 条实验**时 `check` 为 **exit 1**。
 5. **看 `field=`**：`field=body` 宜先 `why` 再判断是否真死路。
@@ -76,6 +76,8 @@ cairn check "关键词" --json
 cairn log "<标题>" --verdict refute --final --conditions runner=small --evidence runs://...
 # 同一观察下的互斥解释：不是 --from。命中已证伪的那一支仍是 exit 3，输出会列出其他支；不要把整件事当成已死。
 cairn log "<实验>" --of <观察> --hyp "new:<解释>" --verdict refute --final --conditions runner=small --evidence runs://...
+# 测量不可信：不改判决。check 从 exit 3 变 4。--from 的新实验不继承。
+cairn edit <实验> --poison-by <结论> --poison-reason "<为什么这次测量不算>"
 cairn resolve "<卡点>" --by <节点>
 cairn frontier --conditions ios=26.0
 cairn edit <id> --alias +别名 --evidence-append path:line

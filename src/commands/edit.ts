@@ -80,6 +80,17 @@ export function cmdEdit(ctx: Ctx): number {
   const dirRemove = getValues(ctx.args, "dir-remove");
   const ofAdd = getValues(ctx.args, "of");
   const ofRemove = getValues(ctx.args, "of-remove");
+  const poisonBy = getValues(ctx.args, "poison-by");
+  const poisonReason = hasValue(ctx.args, "poison-reason") ? (getValue(ctx.args, "poison-reason") ?? "").trim() : undefined;
+  const poisonClear = hasFlag(ctx.args, "poison-clear");
+  if ((poisonBy.length > 0 || poisonReason !== undefined || poisonClear) && node.kind !== "experiment") {
+    throw new CairnError("wrong-kind", `--poison-by 只用于实验节点（${node.id} 是${node.kind}）`);
+  }
+  if (poisonClear && (poisonBy.length > 0 || poisonReason !== undefined)) {
+    throw new CairnError("usage", "--poison-clear 不能和 --poison-by / --poison-reason 一起用");
+  }
+  const poisonByIds =
+    poisonBy.length > 0 ? resolveRefs(ctx, poisonBy, { field: "--poison-by", expect: ["finding"] }) : [];
   if ((hypAdd.length > 0 || hypRemove.length > 0) && node.kind !== "experiment") {
     throw new CairnError("wrong-kind", `--hyp 只用于实验节点（${node.id} 是${node.kind}）`);
   }
@@ -180,6 +191,15 @@ export function cmdEdit(ctx: Ctx): number {
       }
       if (hasValue(ctx.args, "evidence") || hasValue(ctx.args, "evidence-append")) {
         experiment.evidence = applyListField(experiment.evidence, ctx, "evidence", force);
+      }
+      if (poisonClear) {
+        experiment.evidenceStatus = "clean";
+        experiment.poisonedBy = [];
+        experiment.poisonReason = "";
+      } else if (poisonByIds.length > 0 || poisonReason !== undefined) {
+        experiment.evidenceStatus = "poisoned";
+        if (poisonByIds.length > 0) experiment.poisonedBy = poisonByIds;
+        if (poisonReason !== undefined) experiment.poisonReason = poisonReason;
       }
       break;
     }

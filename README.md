@@ -157,11 +157,11 @@ cairn frontier                            # ♻ 原实验变为可重试
 | `cairn check <关键词…>` | 开工前查重；定案否定 → exit 3，只有可重开的否定 → exit 4。命中竞争解释时列出同一观察下的其他支，不把整件事判死 | ✅ M1 |
 | `cairn log "<标题>" [选项]` | 记一次实验，可一步到定案。`--of <观察> --hyp new:<解释>` 把一支竞争解释和检验它的实验一次写完 | ✅ M1 |
 | `cairn verdict <实验> <判决> [选项]` | 给未定案实验定判决（已定案不可改写；支持 `--evidence-append`） | ✅ M1 |
-| `cairn edit <id> [选项]` | 编辑标题/别名/状态/类型/条件/证据（不改已定案 verdict）；`--hyp`/`--dir` 事后补挂，`--hyp-remove`/`--dir-remove` 摘除 | ✅ |
+| `cairn edit <id> [选项]` | 编辑标题/别名/状态/类型/条件/证据（不改已定案 verdict）；`--hyp`/`--dir` 事后补挂，`--hyp-remove`/`--dir-remove` 摘除；`--poison-by`/`--poison-reason` 标测量不可信，`--poison-clear` 去掉 | ✅ |
 | `cairn dir / hyp / blk / fnd "<标题>"` | 建方向 / 假设 / 卡点 / 结论。`hyp --of <观察>` 声明这条假设在解释哪个实验或方向 | ✅ M1 |
 | `cairn resolve <卡点> --by <节点>` | 标记卡点已解，列出可重开的实验/方向 | ✅ M1 |
 | `cairn why <节点>` | 证据链：判决从哪来、靠什么前提、挡在哪 | ✅ M1 |
-| `cairn frontier [--conditions …] [--min-blocked N] [--since YYYY-MM-DD]` | 立着的卡点（按挡住数量，0 组折叠）+ 进行中 + 可重开 + 前提失效 | ✅ M1 |
+| `cairn frontier [--conditions …] [--min-blocked N] [--since YYYY-MM-DD]` | 立着的卡点（按挡住数量，0 组折叠）+ 进行中 + 可重开 + 测量不可信 + 前提失效 | ✅ M1 |
 | `cairn path <节点>` | 起点到该节点的路线 | ✅ M1 |
 | `cairn ls` | 列表（按类型 / 判决 / 状态 / 方向 / bead id 过滤） | ✅ M1 |
 | `cairn stats` | 统计、已判读覆盖率、疑似重复实验 | ✅ M2 |
@@ -218,7 +218,7 @@ cairn doctor --fix-hints
 
 `support` 支持 ｜ `refute` 否定 ｜ `inconclusive` 不确定 ｜ `blocked` 被卡住 ｜ `open` 进行中 ｜ `untriaged` 导入未判读
 
-- **refute + final** = 真阴性：必须带 `conditions` 和至少 1 条 `evidence`（`--commit` 也算证据），同条件不再重复；可选 `--reopen "<一句>"` 写下人写的重开条件（frontmatter `reopen`，空字符串等于没有）。这句话不算三路重开信号，`check` 仍是 exit 3；
+- **refute + final** = 真阴性：必须带 `conditions` 和至少 1 条 `evidence`（`--commit` 也算证据），同条件不再重复；可选 `--reopen "<一句>"` 写下人写的重开条件（frontmatter `reopen`，空字符串等于没有）。这句话不算自动重开信号，`check` 仍是 exit 3；
 - **blocked** = 没走完：必须用 `--hits` 指向卡点，卡点解掉即可重试；
 - **inconclusive** = 中性：必须写原因（`--result`），否则下次还会当成没做过。
 
@@ -240,6 +240,21 @@ cairn log "把 shuffle seed 加回去" \
 
 cairn-tree 不把 `of` 当成树的父子。单亲树仍然按方向挂假设。这条边写在假设节点的「跨边关系」里。
 
+### 测量不可信
+
+定案否定说的是「这个想法，在这次测量下，不成立」。测量本身不可信是另一件事：脚本、快照或分母坏了，这次数字不能拿来判生死。判决不改。`check` 仍用 3 和 4：这次测量不再把路判死，所以从 3 变成 4。
+
+```bash
+cairn fnd "评测脚本把非法输出算成错误" --id fnd-bad-metric --evidence runs://script
+cairn edit exp-seed --poison-by fnd-bad-metric --poison-reason "脚本把合法样本算进了分母"
+```
+
+`--poison-by` 必须指向结论，`--poison-reason` 写为什么这次测量不算。缺一不可。`--poison-clear` 去掉标记，不改判决。干净的实验不写这三个字段。
+
+假设状态不计这些实验。一条坏测量不能把假设判死，也不能把它判成成立。若一条结论只由测量不可信的实验产出，依赖它的节点同样可重开。还有一条干净实验产出同一结论时，不传染。`--from` 是一次新测量，不继承。
+
+`frontier` 单列这些实验。`doctor` 对残缺标记报 `poison-reason`、`poison-by`、`poison-by-kind`、`poison-fields`。
+
 ### 日期
 
 新建和 `import` 拒绝不存在的公历日，例如 `2026-13-01`、`2026-02-30`。闰年 `2024-02-29` 接受。
@@ -251,7 +266,7 @@ cairn-tree 不把 `of` 当成树的父子。单亲树仍然按方向挂假设。
 |---|---|
 | `0` | 没有命中定案否定 |
 | `3` | 命中定案否定，且没有重开信号（人写的 `reopen` 句子不算） |
-| `4` | 只命中“可重开”的定案否定（卡点已解 / 前提作废 / 条件变化） |
+| `4` | 只命中“可重开”的定案否定（卡点已解 / 前提作废 / 条件变化 / 测量不可信） |
 | `1` | 出错（校验失败、引用不唯一、文件损坏等） |
 
 `check` 的输出恒带**已判读覆盖率**。查无记录不等于没走过——它只说明图里没有，不替代日志、笔记与提交历史检索。
@@ -266,16 +281,16 @@ cairn-tree 不把 `of` 当成树的父子。单亲树仍然按方向挂假设。
 |---|---|---|---|
 | `direction` 方向 | 一条进攻路线 / 研究方向 | `goal` `needs` `hits` `assumes` | active / paused / dead / done（手填） |
 | `hypothesis` 假设 | 一条可证伪的断言 | `direction` | **派生**：open / supported / refuted / mixed |
-| `experiment` 实验 | 一次具体尝试 | `hypothesis` `direction` `from` `method` `conditions` `result` `verdict` `final` `hits` `yields` `assumes` `evidence` `commit` `reopen` | 见“判决” |
+| `experiment` 实验 | 一次具体尝试 | `hypothesis` `direction` `from` `method` `conditions` `result` `verdict` `final` `hits` `yields` `assumes` `evidence` `commit` `reopen`；不可信时才写 `evidenceStatus: poisoned` `poisonedBy` `poisonReason` | 见“判决” |
 | `blocker` 卡点 | 规范化的障碍（同一堵墙只有一个） | `type` `status` `resolvedBy` | open / resolved |
 | `finding` 结论 | 已立住的一条知识 | `confidence` `conditions` `supersedes` `assumes` `evidence` | 被 `supersedes` 指向即“已作废” |
 
 最小用法：只记 **实验 + 卡点 + 结论** 也能跑；方向 / 假设可选。
 
-### 10 类边
+### 11 类边
 
 `属于`(exp/hyp→dir) · `检验`(exp→hyp) · `接续`(exp→exp) · `解释`(hyp→exp/dir) · `撞到`(exp/dir→blk) · `产出`(exp→fnd) ·
-`依赖前提`(→fnd) · `推翻`(fnd→fnd) · `解掉`(exp/fnd→blk) · `需要`(dir→fnd)
+`依赖前提`(→fnd) · `推翻`(fnd→fnd) · `解掉`(exp/fnd→blk) · `需要`(dir→fnd) · `测量问题`(exp→fnd)
 
 ### 文件格式
 
@@ -327,6 +342,9 @@ date: 2026-12-04
 1. **卡点已解**：`blocked` 实验、`dead` 方向所撞的卡点变成 resolved → ♻ 可重试；
 2. **前提被推翻**：节点 `assumes` 的结论被新结论 `supersedes` → ⚠ 判决可能失效；
 3. **条件变了**：节点 `conditions` 与 `.cairn/config.json` 的当前默认值不一致 → 并排显示差异。
+4. **测量不可信**：实验标了 `poisoned`，或依赖的结论只由这类实验产出 → 判决还在，但这次测量不把路判死。不沿 `--from` 传染。
+
+人写的 `reopen` 句子仍然不算这些自动信号。
 
 ### id 方案
 

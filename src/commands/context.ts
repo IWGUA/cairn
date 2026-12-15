@@ -217,5 +217,14 @@ export function reopenReasons(graph: Graph, node: AnyNode): string[] {
   for (const diff of signals.conditionDiffs) {
     if (diff.status === "differs") reasons.push(`⚠ 条件差异 ${diff.axis}=${diff.actual}（记录） / ${diff.axis}=${diff.expected}（当前默认）`);
   }
+  const poison = signals.poisonedEvidence;
+  if (poison) {
+    if (poison.id === node.id) {
+      reasons.push(`⚠ 测量不可信: ${poison.reason}。判决还在，但不能当这条路已死。`);
+    } else {
+      const via = poison.via.length > 0 ? `，经 ${poison.via.join(" → ")}` : "";
+      reasons.push(`⚠ 测量不可信，来自 ${poison.id}${via}: ${poison.reason}。判决还在，但不能当这条路已死。`);
+    }
+  }
   return reasons;
 }

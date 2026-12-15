@@ -192,7 +192,7 @@ function classify(ctx: Ctx, node: AnyNode): { role: Role; deadEnd: boolean; reop
   if (node.kind === "hypothesis" && node.of.length > 0 && graph.hypothesisStatus(node.id) === "refuted") {
     const refutations = graph
       .experimentsForHypothesis(node.id)
-      .filter((experiment) => experiment.final && experiment.verdict === "refute");
+      .filter((experiment) => experiment.final && experiment.verdict === "refute" && !graph.poisonHit(experiment.id));
     const reopenable = refutations.some((experiment) => graph.hasReopenSignal(experiment));
     return { deadEnd: true, reopenable, role: reopenable ? "retryable" : "dead", signals };
   }
@@ -297,6 +297,10 @@ function checkItemLines(ctx: Ctx, item: CheckItem): string[] {
     lines.push(`   ⚠ 已作废（被 ${graph.supersededBy(node.id).join(", ")} 推翻）`);
   } else if (node.kind === "hypothesis") {
     lines.push(`   状态: ${HYPOTHESIS_STATUS_LABEL[graph.hypothesisStatus(node.id)]}`);
+    const ignored = graph.experimentsForHypothesis(node.id).filter((experiment) => graph.poisonHit(experiment.id));
+    if (ignored.length > 0) {
+      lines.push(`   测量不可信、不计入状态: ${ignored.map((experiment) => experiment.id).join(", ")}`);
+    }
   } else if (node.kind === "direction" && node.status === "dead") {
     lines.push(`   已判死；撞到的卡点: ${node.hits.join(", ") || "(未记录)"}`);
   }
@@ -637,6 +641,12 @@ export function cmdFrontier(ctx: Ctx): number {
     (node) => graph.reopenSignals(node).stalePremises.length > 0,
   );
 
+  const poisoned = graph
+    .experiments()
+    .filter((experiment) => graph.poisonHit(experiment.id))
+    .filter((experiment) => nodeMatchesConditionFilter(experiment.conditions, conditionFilter))
+    .sort((left, right) => (right.date || "").localeCompare(left.date || "") || left.id.localeCompare(right.id));
+
   const statedReopen = graph
     .experiments()
     .filter(
@@ -678,6 +688,16 @@ export function cmdFrontier(ctx: Ctx): number {
         title: node.title,
         premises: graph.reopenSignals(node).stalePremises,
       })),
+      poisoned: poisoned.map((experiment) => {
+        const hit = graph.poisonHit(experiment.id);
+        return {
+          id: experiment.id,
+          title: experiment.title,
+          source: hit?.id ?? experiment.id,
+          reason: hit?.reason ?? "",
+          via: hit?.via ?? [],
+        };
+      }),
       dubious: dubious.map((blocker) => ({ id: blocker.id, title: blocker.title, note: graph.blockerState(blocker.id).note })),
       statedReopen: statedReopen.map((experiment) => ({
         id: experiment.id,
@@ -752,6 +772,15 @@ export function cmdFrontier(ctx: Ctx): number {
     for (const experiment of statedReopen) {
       ctx.out(`  ✎ ${experiment.id}  ${experiment.reopen.trim()}`);
     }
+  }
+
+  ctx.out("");
+  ctx.out(`⚠ 测量不可信（${poisoned.length}）`);
+  if (poisoned.length === 0) ctx.out("   （无）");
+  for (const experiment of poisoned) {
+    const hit = graph.poisonHit(experiment.id);
+    const via = hit && hit.id !== experiment.id ? `  来自 ${hit.id}` : "";
+    ctx.out(`  ⚠ ${experiment.id}${via}  ${hit?.reason || experiment.title}`);
   }
 
   ctx.out("");
@@ -942,6 +971,7 @@ export function cmdStats(ctx: Ctx): number {
     ...graph.directions().filter((direction) => direction.status === "dead" && graph.reopenSignals(direction).retryable),
   ];
   const stale = [...graph.nodes.values()].filter((node) => graph.reopenSignals(node).stalePremises.length > 0);
+  const poisonedEvidence = experiments.filter((experiment) => graph.poisonHit(experiment.id)).length;
 
   const duplicateNew = graph.duplicateNewExperiments();
   const freshExperiments = experiments.filter(
@@ -986,6 +1016,7 @@ export function cmdStats(ctx: Ctx): number {
       supersededFindings,
       retryable: retryable.map((node) => node.id),
       stale: stale.map((node) => node.id),
+      poisonedEvidence,
       duplicateNew,
       duplicateRate,
       duplicateExperimentPairs,
@@ -1017,7 +1048,7 @@ export function cmdStats(ctx: Ctx): number {
   );
   ctx.out(`  卡点: 未解 ${blockerStates.open} · 已解 ${blockerStates.resolved} · 解药失效 ${blockerStates.dubious}`);
   ctx.out(`  结论: ${supersededFindings} 条已作废`);
-  ctx.out(`  重开: ${retryable.length} 可重试 · ${stale.length} 前提失效`);
+  ctx.out(`  重开: ${retryable.length} 可重试 · ${stale.length} 前提失效 · ${poisonedEvidence} 测量不可信`);
   const axisText = Object.entries(conditionChangedByAxis)
     .sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0]))
     .map(([axis, count]) => `${axis} ${count}`)

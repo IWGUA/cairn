@@ -133,6 +133,7 @@ export function cmdRender(ctx: Ctx): number {
       for (const blockerId of node.hits) edge(node.id, "-->", blockerId, "撞到");
       for (const findingId of node.yields) edge(node.id, "-->", findingId, "产出");
       for (const findingId of node.assumes) edge(node.id, "-.->", findingId, "前提");
+      for (const findingId of node.poisonedBy) edge(node.id, "-.->", findingId, "测量问题");
     } else if (node.kind === "blocker") {
       for (const resolverId of node.resolvedBy) edge(resolverId, "-->", node.id, "解掉");
     } else if (node.kind === "finding") {

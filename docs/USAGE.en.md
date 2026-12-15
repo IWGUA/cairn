@@ -54,10 +54,10 @@ cairn check "swap compiler" "bundler replace"   # aliases, mixed languages
 |---|---|---|
 | `0` | No **final negative** hit | Still read **triage coverage** in output; empty graph ≠ never tried |
 | `3` | Final negative, **no reopen signals** | **Stop**; run `why`; do not retry by default |
-| `4` | Only reopenable negatives | Explain resolved blockers / superseded premises / condition drift |
+| `4` | Only reopenable negatives | Explain resolved blockers / superseded premises / condition drift / poisoned measurement |
 | `1` | Error | Fix data or arguments |
 
-`--reopen "<one sentence>"` is only for a final refute. It is stored as `reopen`. Frontier labels it 自述可重开 when none of the three automatic signals apply. The sentence does not turn exit 3 into 4.
+`--reopen "<one sentence>"` is only for a final refute. It is stored as `reopen`. Frontier labels it 自述可重开 when no automatic reopen signal applies. The sentence does not turn exit 3 into 4. A poisoned measurement (`edit --poison-by`) is another automatic signal: exit 3 becomes 4, and it does not follow `--from`.
 
 ### 2.2 Log one experiment
 
@@ -158,7 +158,7 @@ On save, cairn appends a **relations block** (do not edit by hand):
 
 **Kinds**: `direction` · `hypothesis` · `experiment` · `blocker` · `finding`.
 
-**Reopen signals**: blocker `resolved`; assumed finding `supersedes`’d; `conditions` differ from `.cairn/config.json` defaults.
+**Reopen signals**: blocker `resolved`; assumed finding `supersedes`’d; `conditions` differ from `.cairn/config.json` defaults; the measurement is poisoned (or the node assumes a finding yielded only by poisoned experiments). A handwritten `reopen` sentence is not one of these.
 
 **Ids**: auto `exp-261209-01-a1b2` (random suffix for merge-safe Git); human ids: `--id exp-sourcemap-off`.
 

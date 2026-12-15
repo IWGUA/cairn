@@ -137,6 +137,11 @@ export interface ExperimentNode extends NodeBase {
   reopen: string;
   /** beads issue id（`bd-…` 或仓库前缀式）。空串表示未记。不调用 bd，也不算 evidence。 */
   bead: string;
+  /** 测量底子。与 verdict 分开：poisoned 不改写判决。 */
+  evidenceStatus: EvidenceStatus;
+  /** 说明测量为什么不可信的结论。只在 poisoned 时非空。 */
+  poisonedBy: string[];
+  poisonReason: string;
 }
 
 export interface BlockerNode extends NodeBase {
@@ -160,6 +165,14 @@ export type AnyNode = DirectionNode | HypothesisNode | ExperimentNode | BlockerN
 
 /** 假设状态是派生量，不写进文件。 */
 export type HypothesisStatus = "open" | "supported" | "refuted" | "mixed";
+
+/** 测量底子。clean 不写进文件。poisoned 是这次测量不可信，判决仍留着。 */
+export const EVIDENCE_STATUSES = ["clean", "poisoned"] as const;
+export type EvidenceStatus = (typeof EVIDENCE_STATUSES)[number];
+
+export function isEvidenceStatusValue(value: unknown): value is EvidenceStatus {
+  return typeof value === "string" && (EVIDENCE_STATUSES as readonly string[]).includes(value);
+}
 
 export const HYPOTHESIS_STATUS_LABEL: Record<HypothesisStatus, string> = {
   open: "未定",
@@ -296,6 +309,9 @@ export function newExperiment(id = "", title = ""): ExperimentNode {
     commit: "",
     reopen: "",
     bead: "",
+    evidenceStatus: "clean",
+    poisonedBy: [],
+    poisonReason: "",
   };
 }
 
@@ -384,6 +400,12 @@ export function validateExperiment(node: ExperimentNode): string[] {
   if (node.bead) {
     const beadError = beadIdError(node.bead);
     if (beadError) errors.push(beadError);
+  }
+  if (node.evidenceStatus === "poisoned") {
+    if (!node.poisonReason.trim()) errors.push("测量不可信必须写 poisonReason（为什么这次测量不算数）");
+    if (node.poisonedBy.length === 0) errors.push("测量不可信必须用 poisonedBy 指向至少 1 条结论");
+  } else if (node.poisonedBy.length > 0 || node.poisonReason.trim()) {
+    errors.push("只有测量不可信的实验才记录 poisonedBy / poisonReason");
   }
   return errors;
 }
@@ -621,6 +643,9 @@ const KIND_KEYS: Record<Kind, string[]> = {
     "commit",
     "reopen",
     "bead",
+    "evidenceStatus",
+    "poisonedBy",
+    "poisonReason",
   ],
   blocker: ["type", "status", "resolvedBy", "resolved_by", "resolved-by", "conditions"],
   finding: ["confidence", "conditions", "supersedes", "assumes", "evidence"],
@@ -708,6 +733,10 @@ export function parseNode(text: string, file?: string): ParseOutcome {
     case "experiment": {
       const verdictRaw = asString(data.verdict).trim() || "open";
       if (!isVerdictValue(verdictRaw)) return { node: null, error: `${id}: 无效的 verdict "${verdictRaw}"` };
+      const evidenceStatusRaw = asString(data.evidenceStatus).trim() || "clean";
+      if (!isEvidenceStatusValue(evidenceStatusRaw)) {
+        return { node: null, error: `${id}: 无效的 evidenceStatus "${evidenceStatusRaw}"` };
+      }
       node = {
         ...common,
         kind: "experiment",
@@ -726,6 +755,9 @@ export function parseNode(text: string, file?: string): ParseOutcome {
         commit: asString(data.commit),
         reopen: asString(data.reopen).trim(),
         bead: asString(data.bead).trim(),
+        evidenceStatus: evidenceStatusRaw,
+        poisonedBy: asArray(data.poisonedBy),
+        poisonReason: asString(data.poisonReason).trim(),
         extra,
       };
       break;
@@ -794,6 +826,7 @@ function relationGroups(node: AnyNode): RelationGroup[] {
         { label: "撞到卡点", ids: node.hits },
         { label: "产出结论", ids: node.yields },
         { label: "依赖前提", ids: node.assumes },
+        { label: "测量问题", ids: node.poisonedBy },
       ];
     case "blocker":
       return [{ label: "解药", ids: node.resolvedBy }];
@@ -922,6 +955,11 @@ export function serializeNode(node: AnyNode, options: SerializeOptions = {}): st
       emitString(lines, "commit", node.commit);
       emitString(lines, "reopen", node.reopen.trim());
       emitString(lines, "bead", node.bead);
+      if (node.evidenceStatus === "poisoned") {
+        lines.push("evidenceStatus: poisoned");
+        emitString(lines, "poisonReason", node.poisonReason);
+        emitList(lines, "poisonedBy", node.poisonedBy);
+      }
       break;
     case "blocker":
       lines.push(`type: ${node.type}`);
