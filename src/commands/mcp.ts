@@ -102,7 +102,7 @@ const TOOLS: ToolDefinition[] = [
         ran: {
           ...STRING_OR_ARRAY,
           description:
-            "One stored execution, 'status@where|pointer'. Status is running, completed, failed or canceled. The seed for that one run is 'status@where|pointer~seed'; omitting it is not seed 0, and it is not the method. The command for that one run is 'status@where|pointer~~command'; omitting it is not an empty command, and it is not the method. A run whose numbers do not count is 'status#reason@where|pointer': that one run only, not a poisoned measurement, and it does not change the verdict or check's exit code. Records only: starts nothing.",
+            "One stored execution, 'status@where|pointer'. Status is running, completed, failed or canceled. The seed for that one run is 'status@where|pointer~seed'; omitting it is not seed 0, and it is not the method. The command for that one run is 'status@where|pointer~~command'; omitting it is not an empty command, and it is not the method. The output directory for that one run is 'status@where|pointer~~~directory'; omitting it is not an empty directory, and it is not an artifact. A run whose numbers do not count is 'status#reason@where|pointer': that one run only, not a poisoned measurement, and it does not change the verdict or check's exit code. Records only: starts nothing.",
         },
         artifact: {
           ...STRING_OR_ARRAY,

@@ -67,8 +67,8 @@ describe("跑的记录", () => {
       const node = store.nodes.get("exp-k64");
       if (node?.kind !== "experiment") throw new Error("exp-k64 missing");
       expect(node.runs).toEqual([
-        { status: "completed", where: "runner", pointer: "runs://k64", seed: "", command: "", invalidReason: "" },
-        { status: "failed", where: "device", pointer: "test_records/k64.log", seed: "", command: "", invalidReason: "" },
+        { status: "completed", where: "runner", pointer: "runs://k64", seed: "", command: "", outdir: "", invalidReason: "" },
+        { status: "failed", where: "device", pointer: "test_records/k64.log", seed: "", command: "", outdir: "", invalidReason: "" },
       ]);
       expect(node.evidence).toEqual(["runs://verdict"]);
       const file = node.file ? readFileSync(node.file, "utf8") : "";
@@ -114,7 +114,7 @@ describe("跑的记录", () => {
       const store = Store.open(root);
       const node = store.nodes.get("exp-base");
       if (node?.kind !== "experiment") throw new Error("exp-base missing");
-      expect(node.runs).toEqual([{ status: "running", where: "runner", pointer: "", seed: "", command: "", invalidReason: "" }]);
+      expect(node.runs).toEqual([{ status: "running", where: "runner", pointer: "", seed: "", command: "", outdir: "", invalidReason: "" }]);
       expect(node.verdict).toBe("refute");
       expect(node.final).toBe(true);
 
@@ -131,7 +131,7 @@ describe("跑的记录", () => {
       expect(replaced.code, replaced.err).toBe(0);
       const again = Store.open(root).nodes.get("exp-base");
       if (again?.kind !== "experiment") throw new Error("exp-base missing");
-      expect(again.runs).toEqual([{ status: "completed", where: "runner", pointer: "runs://base", seed: "", command: "", invalidReason: "" }]);
+      expect(again.runs).toEqual([{ status: "completed", where: "runner", pointer: "runs://base", seed: "", command: "", outdir: "", invalidReason: "" }]);
       expect(again.verdict).toBe("refute");
     } finally {
       cleanup();
@@ -188,7 +188,7 @@ describe("跑的记录", () => {
       where: "",
       pointer: "runs://id",
       seed: "",
-      command: "",
+      command: "", outdir: "",
       invalidReason: "",
     });
     expect(parseRunRecord("canceled").record).toEqual({
@@ -196,13 +196,13 @@ describe("跑的记录", () => {
       where: "",
       pointer: "",
       seed: "",
-      command: "",
+      command: "", outdir: "",
       invalidReason: "",
     });
-    expect(formatRunRecord({ status: "failed", where: "", pointer: "runs://id", seed: "", command: "", invalidReason: "" })).toBe(
+    expect(formatRunRecord({ status: "failed", where: "", pointer: "runs://id", seed: "", command: "", outdir: "", invalidReason: "" })).toBe(
       "failed|runs://id",
     );
-    expect(formatRunRecord({ status: "running", where: "runner", pointer: "", seed: "", command: "", invalidReason: "" })).toBe(
+    expect(formatRunRecord({ status: "running", where: "runner", pointer: "", seed: "", command: "", outdir: "", invalidReason: "" })).toBe(
       "running@runner",
     );
 
@@ -245,8 +245,8 @@ describe("跑的记录", () => {
       const node = store.nodes.get("exp-void");
       if (node?.kind !== "experiment") throw new Error("exp-void missing");
       expect(node.runs).toEqual([
-        { status: "completed", where: "runner", pointer: "runs://void", seed: "", command: "", invalidReason: "分母用错了" },
-        { status: "completed", where: "runner", pointer: "runs://kept", seed: "", command: "", invalidReason: "" },
+        { status: "completed", where: "runner", pointer: "runs://void", seed: "", command: "", outdir: "", invalidReason: "分母用错了" },
+        { status: "completed", where: "runner", pointer: "runs://kept", seed: "", command: "", outdir: "", invalidReason: "" },
       ]);
       expect(node.verdict).toBe("refute");
       expect(node.final).toBe(true);
@@ -315,7 +315,7 @@ describe("跑的记录", () => {
       const hashed = Store.open(root).nodes.get("exp-hash");
       if (hashed?.kind !== "experiment") throw new Error("exp-hash missing");
       expect(hashed.runs).toEqual([
-        { status: "completed", where: "runner", pointer: "runs://id#7", seed: "", command: "", invalidReason: "" },
+        { status: "completed", where: "runner", pointer: "runs://id#7", seed: "", command: "", outdir: "", invalidReason: "" },
       ]);
 
       const broken = Store.open(root).nodes.get("exp-void")?.file;
@@ -368,9 +368,9 @@ describe("跑的记录", () => {
       const node = store.nodes.get("exp-seed");
       if (node?.kind !== "experiment") throw new Error("exp-seed missing");
       expect(node.runs).toEqual([
-        { status: "completed", where: "runner", pointer: "runs://a", seed: "42", command: "", invalidReason: "" },
-        { status: "completed", where: "runner", pointer: "runs://b", seed: "7", command: "", invalidReason: "分母用错了" },
-        { status: "failed", where: "device", pointer: "test_records/plain.log", seed: "", command: "", invalidReason: "" },
+        { status: "completed", where: "runner", pointer: "runs://a", seed: "42", command: "", outdir: "", invalidReason: "" },
+        { status: "completed", where: "runner", pointer: "runs://b", seed: "7", command: "", outdir: "", invalidReason: "分母用错了" },
+        { status: "failed", where: "device", pointer: "test_records/plain.log", seed: "", command: "", outdir: "", invalidReason: "" },
       ]);
       expect(node.verdict).toBe("refute");
       expect(node.final).toBe(true);
@@ -388,7 +388,7 @@ describe("跑的记录", () => {
         where: "",
         pointer: "",
         seed: "42",
-        command: "",
+        command: "", outdir: "",
         invalidReason: "",
       });
       expect(formatRunRecord(bare.record!)).toBe("completed~42");
@@ -398,7 +398,7 @@ describe("跑的记录", () => {
         where: "runner",
         pointer: "",
         seed: "abc",
-        command: "",
+        command: "", outdir: "",
         invalidReason: "",
       });
       expect(formatRunRecord(whereOnly.record!)).toBe("running@runner~abc");
@@ -409,7 +409,7 @@ describe("跑的记录", () => {
         where: "",
         pointer: "",
         seed: "42",
-        command: "",
+        command: "", outdir: "",
         invalidReason: "分母用错了",
       });
       expect(parseRunRecord("completed#~42").error).toContain("没写原因");
@@ -474,7 +474,7 @@ describe("跑的记录", () => {
       const edited = Store.open(root).nodes.get("exp-seed");
       if (edited?.kind !== "experiment") throw new Error("exp-seed missing");
       expect(edited.runs.filter((run) => run.seed === "9")).toEqual([
-        { status: "running", where: "runner", pointer: "", seed: "9", command: "", invalidReason: "" },
+        { status: "running", where: "runner", pointer: "", seed: "9", command: "", outdir: "", invalidReason: "" },
       ]);
       expect(edited.final).toBe(true);
 
@@ -549,7 +549,7 @@ describe("跑的记录", () => {
           where: "runner",
           pointer: "runs://a",
           seed: "42",
-          command: "python eval.py --k 64",
+          command: "python eval.py --k 64", outdir: "",
           invalidReason: "",
         },
         {
@@ -557,7 +557,7 @@ describe("跑的记录", () => {
           where: "runner",
           pointer: "runs://b",
           seed: "",
-          command: "python eval.py --k 128",
+          command: "python eval.py --k 128", outdir: "",
           invalidReason: "分母用错了",
         },
         {
@@ -565,7 +565,7 @@ describe("跑的记录", () => {
           where: "device",
           pointer: "test_records/plain.log",
           seed: "",
-          command: "",
+          command: "", outdir: "",
           invalidReason: "",
         },
       ]);
@@ -584,7 +584,7 @@ describe("跑的记录", () => {
         where: "",
         pointer: "",
         seed: "",
-        command: "python eval.py",
+        command: "python eval.py", outdir: "",
         invalidReason: "",
       });
       expect(formatRunRecord(bare.record!)).toBe("completed~~python eval.py");
@@ -594,7 +594,7 @@ describe("跑的记录", () => {
         where: "runner",
         pointer: "",
         seed: "",
-        command: "python eval.py --seed ~7",
+        command: "python eval.py --seed ~7", outdir: "",
         invalidReason: "",
       });
       expect(formatRunRecord(tildeInCommand.record!)).toBe("running@runner~~python eval.py --seed ~7");
@@ -606,7 +606,7 @@ describe("跑的记录", () => {
         where: "runner",
         pointer: "runs://id",
         seed: "python eval.py",
-        command: "",
+        command: "", outdir: "",
         invalidReason: "",
       });
       expect(parseRunRecord("completed@runner|runs://id~42~python").error).toContain("不能再写");
@@ -682,7 +682,7 @@ describe("跑的记录", () => {
           where: "runner",
           pointer: "",
           seed: "",
-          command: "python eval.py --k 256",
+          command: "python eval.py --k 256", outdir: "",
           invalidReason: "",
         },
       ]);
@@ -716,6 +716,243 @@ describe("跑的记录", () => {
       expect(reloaded.nodes.has("exp-cmd")).toBe(false);
       expect(reloaded.issues.some((issue) => issue.message.includes("没写是哪一条"))).toBe(true);
       expect(() => loadTreeGraph(root)).toThrow(/没写是哪一条/);
+    } finally {
+      cleanup();
+    }
+  });
+
+  test("产物目录只记在这一条上；没写不是空目录；不改判决，也不改退出码", async () => {
+    const { root, cleanup } = tempDir("cairn-runs-outdir-");
+    try {
+      expect((await runInProcess(["--root", root, "init", "--name", "outed"])).code).toBe(0);
+      const hyp = await runInProcess(["--root", root, "hyp", "目录决定覆盖", "--id", "hyp-out"]);
+      expect(hyp.code, hyp.err).toBe(0);
+      const logged = await runInProcess([
+        "--root",
+        root,
+        "log",
+        "k=64 已死",
+        "--id",
+        "exp-out",
+        "--hyp",
+        "hyp-out",
+        "--verdict",
+        "refute",
+        "--final",
+        "--conditions",
+        "k=64",
+        "--evidence",
+        "runs://verdict",
+        "--artifact",
+        "指标|runs://metrics",
+        "--ran",
+        "completed@runner|runs://a~42~~python eval.py --k 64~~~/tmp/run_64",
+        "--ran",
+        " completed#分母用错了@runner|runs://b~~~/tmp/run_128 ",
+        "--ran",
+        "failed@device|test_records/plain.log",
+      ]);
+      expect(logged.code, logged.err).toBe(0);
+
+      const store = Store.open(root);
+      const node = store.nodes.get("exp-out");
+      if (node?.kind !== "experiment") throw new Error("exp-out missing");
+      expect(node.runs).toEqual([
+        {
+          status: "completed",
+          where: "runner",
+          pointer: "runs://a",
+          seed: "42",
+          command: "python eval.py --k 64",
+          outdir: "/tmp/run_64",
+          invalidReason: "",
+        },
+        {
+          status: "completed",
+          where: "runner",
+          pointer: "runs://b",
+          seed: "",
+          command: "",
+          outdir: "/tmp/run_128",
+          invalidReason: "分母用错了",
+        },
+        {
+          status: "failed",
+          where: "device",
+          pointer: "test_records/plain.log",
+          seed: "",
+          command: "",
+          outdir: "",
+          invalidReason: "",
+        },
+      ]);
+      expect(node.artifacts).toEqual([{ label: "指标", pointer: "runs://metrics" }]);
+      expect(node.verdict).toBe("refute");
+      expect(node.final).toBe(true);
+      expect(node.method).toBe("");
+      const file = node.file ? readFileSync(node.file, "utf8") : "";
+      expect(file).toContain("completed@runner|runs://a~42~~python eval.py --k 64~~~/tmp/run_64");
+      expect(file).toContain("completed#分母用错了@runner|runs://b~~~/tmp/run_128");
+      expect(file).toContain("failed@device|test_records/plain.log");
+      expect(file).not.toMatch(/^outdir:/m);
+
+      const bare = parseRunRecord("completed~~~/tmp/run_7");
+      expect(bare.error).toBeNull();
+      expect(bare.record).toEqual({
+        status: "completed",
+        where: "",
+        pointer: "",
+        seed: "",
+        command: "",
+        outdir: "/tmp/run_7",
+        invalidReason: "",
+      });
+      expect(formatRunRecord(bare.record!)).toBe("completed~~~/tmp/run_7");
+      const tildeInOutdir = parseRunRecord("running@runner~~~/tmp/run~7");
+      expect(tildeInOutdir.record).toEqual({
+        status: "running",
+        where: "runner",
+        pointer: "",
+        seed: "",
+        command: "",
+        outdir: "/tmp/run~7",
+        invalidReason: "",
+      });
+      expect(formatRunRecord(tildeInOutdir.record!)).toBe("running@runner~~~/tmp/run~7");
+      // 两个 ~ 仍是命令。目录要从 ~~~ 开始。命令里的 ~ 留在命令里。
+      expect(parseRunRecord("completed~~python eval.py --out ~/tmp").record).toEqual({
+        status: "completed",
+        where: "",
+        pointer: "",
+        seed: "",
+        command: "python eval.py --out ~/tmp",
+        outdir: "",
+        invalidReason: "",
+      });
+      // 三个连着的 ~ 切开目录，即使它写在命令里面。
+      expect(parseRunRecord("completed~~echo ~~~/tmp/out").record).toEqual({
+        status: "completed",
+        where: "",
+        pointer: "",
+        seed: "",
+        command: "echo",
+        outdir: "/tmp/out",
+        invalidReason: "",
+      });
+      expect(parseRunRecord("completed@runner|runs://id~~~").error).toContain("没写是哪一个");
+      expect(parseRunRecord("completed@runner|runs://id~42~~~").error).toContain("没写是哪一个");
+      expect(parseRunRecord("completed@runner|runs://id~~python~~~").error).toContain("没写是哪一个");
+
+      const check = await runInProcess(["--root", root, "check", "k=64 已死"]);
+      expect(check.code, check.out).toBe(3);
+      expect(check.out).toContain(
+        "这次的产物目录: completed@runner|runs://a~42~~python eval.py --k 64~~~/tmp/run_64",
+      );
+      expect(check.out).toContain("这次的产物目录: completed#分母用错了@runner|runs://b~~~/tmp/run_128");
+      expect(check.out).toContain("这次的命令: completed@runner|runs://a~42~~python eval.py --k 64~~~/tmp/run_64");
+      expect(check.out).toContain("这次的种子: completed@runner|runs://a~42~~python eval.py --k 64~~~/tmp/run_64");
+      expect(check.out).toContain("这次跑的数字不算: completed#分母用错了@runner|runs://b~~~/tmp/run_128");
+      expect(check.out).not.toContain("test_records/plain.log");
+
+      const byOutdir = await runInProcess(["--root", root, "--json", "check", "run_64"]);
+      expect(byOutdir.code, byOutdir.out).toBe(3);
+      const hit = JSON.parse(byOutdir.out).hits.find((item: { id: string }) => item.id === "exp-out");
+      expect(hit.field).toBe("body");
+      expect(hit.deadEnd).toBe(true);
+      expect(hit.reopenable).toBe(false);
+      expect(hit.outdirRuns).toEqual([
+        "completed@runner|runs://a~42~~python eval.py --k 64~~~/tmp/run_64",
+        "completed#分母用错了@runner|runs://b~~~/tmp/run_128",
+      ]);
+      expect(hit.commandedRuns).toEqual(["completed@runner|runs://a~42~~python eval.py --k 64~~~/tmp/run_64"]);
+      expect(hit.seededRuns).toEqual(["completed@runner|runs://a~42~~python eval.py --k 64~~~/tmp/run_64"]);
+      expect(hit.voidedRuns).toEqual(["completed#分母用错了@runner|runs://b~~~/tmp/run_128"]);
+      expect(hit.signals.poisonedEvidence).toBeNull();
+
+      const why = await runInProcess(["--root", root, "why", "exp-out"]);
+      expect(why.code, why.err).toBe(0);
+      expect(why.out).toContain(
+        "completed@runner|runs://a~42~~python eval.py --k 64~~~/tmp/run_64（种子，不是判决）（命令，不是判决）（产物目录，不是产物）",
+      );
+      expect(why.out).toContain(
+        "completed#分母用错了@runner|runs://b~~~/tmp/run_128（产物目录，不是产物）（数字不算，不是判决）",
+      );
+      expect(why.out).toContain("failed@device|test_records/plain.log");
+      expect(why.out).not.toContain("plain.log（产物目录");
+
+      const status = await runInProcess(["--root", root, "why", "hyp-out"]);
+      expect(status.out).toContain("已证伪");
+
+      const out = mkdtempSync(join(tmpdir(), "cairn-runs-outdir-tree-"));
+      exportTree(loadTreeGraph(root), { outDir: out, projectRoot: root, directionId: null, scope: "full" });
+      const treeText = readMarkdown(out);
+      expect(treeText).toContain("completed@runner runs://a 种子 42 命令 python eval.py --k 64 目录 /tmp/run_64");
+      expect(treeText).toContain("completed@runner runs://b 目录 /tmp/run_128（不算: 分母用错了）");
+      expect(treeText).toContain("failed@device test_records/plain.log");
+      expect(treeText).not.toContain("plain.log 目录");
+
+      const empty = await runInProcess(["--root", root, "edit", "exp-out", "--ran", "completed@runner|runs://c~~~"]);
+      expect(empty.code).toBe(1);
+      expect(empty.err).toContain("没写是哪一个");
+      const still = Store.open(root).nodes.get("exp-out");
+      if (still?.kind !== "experiment") throw new Error("exp-out missing");
+      expect(still.runs).toHaveLength(3);
+      expect(still.verdict).toBe("refute");
+
+      const added = await runInProcess([
+        "--root",
+        root,
+        "edit",
+        "exp-out",
+        "--ran",
+        "running@runner~~~/tmp/run_256",
+        "--ran",
+        "running@runner~~~/tmp/run_256",
+      ]);
+      expect(added.code, added.err).toBe(0);
+      const edited = Store.open(root).nodes.get("exp-out");
+      if (edited?.kind !== "experiment") throw new Error("exp-out missing");
+      expect(edited.runs.filter((run) => run.outdir === "/tmp/run_256")).toEqual([
+        {
+          status: "running",
+          where: "runner",
+          pointer: "",
+          seed: "",
+          command: "",
+          outdir: "/tmp/run_256",
+          invalidReason: "",
+        },
+      ]);
+      expect(edited.final).toBe(true);
+
+      const removed = await runInProcess([
+        "--root",
+        root,
+        "edit",
+        "exp-out",
+        "--ran-remove",
+        "running@runner~~~/tmp/run_256",
+      ]);
+      expect(removed.code, removed.err).toBe(0);
+      const after = Store.open(root).nodes.get("exp-out");
+      if (after?.kind !== "experiment") throw new Error("exp-out missing");
+      expect(after.runs.some((run) => run.outdir === "/tmp/run_256")).toBe(false);
+      expect(after.runs).toHaveLength(3);
+
+      const broken = Store.open(root).nodes.get("exp-out")?.file;
+      if (!broken) throw new Error("exp-out file missing");
+      const text = readFileSync(broken, "utf8");
+      writeFileSync(
+        broken,
+        text.replace(
+          "completed@runner|runs://a~42~~python eval.py --k 64~~~/tmp/run_64",
+          "completed@runner|runs://a~42~~python eval.py --k 64~~~",
+        ),
+      );
+      const reloaded = Store.open(root);
+      expect(reloaded.nodes.has("exp-out")).toBe(false);
+      expect(reloaded.issues.some((issue) => issue.message.includes("没写是哪一个"))).toBe(true);
+      expect(() => loadTreeGraph(root)).toThrow(/没写是哪一个/);
     } finally {
       cleanup();
     }

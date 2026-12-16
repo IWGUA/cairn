@@ -124,6 +124,8 @@ function isRunRecord(value: unknown): value is RunRecord {
     typeof record.where === "string" &&
     typeof record.pointer === "string" &&
     typeof record.seed === "string" &&
+    typeof record.command === "string" &&
+    typeof record.outdir === "string" &&
     typeof record.invalidReason === "string"
   );
 }

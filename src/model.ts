@@ -287,6 +287,7 @@ export type RunStatus = (typeof RUN_STATUSES)[number];
  * where 是在哪跑的标签（runner、机器名）；空串表示没写。
  * seed 是这一次的种子。空串表示没写。不是方法，也不是判决。
  * command 是这一次实际跑的命令。空串表示没写。不是方法，也不是判决。没写也不是空命令。
+ * outdir 是这一次的产物目录。空串表示没写。不是产物，也不是判决。没写也不是空目录。
  * invalidReason 是「这一次的数字不算」。空串表示没这么说。不是判决，也不是测量不可信。
  */
 export interface RunRecord {
@@ -295,6 +296,7 @@ export interface RunRecord {
   pointer: string;
   seed: string;
   command: string;
+  outdir: string;
   invalidReason: string;
 }
 
@@ -320,7 +322,9 @@ export function isRunStatusValue(value: string): value is RunStatus {
  * 种子在第一个 `~` 处开始，所以在哪、指针和种子里面都不能再写这个符号。没写种子不是 seed 0。
  * 这一次实际跑的命令紧挨在种子后面：`状态@在哪|指针~seed~~命令`。没有种子也可以：`状态@在哪|指针~~命令`。
  * 命令在第一个 `~~` 处开始，所以在哪、指针和种子里面都不能再写这两个连着的符号。命令自己可以写 `~`。没写命令不是空命令。
- * 这一次的数字不算时，原因紧挨在状态后面：`状态#原因@在哪|指针~seed~~命令`。
+ * 这一次的产物目录紧挨在命令后面：`状态@在哪|指针~seed~~命令~~~outdir`。没有命令也可以：`状态@在哪|指针~~~outdir`。
+ * 目录在第一个 `~~~` 处开始，所以在哪、指针、种子和命令里面都不能再写这三个连着的符号。命令仍可以写一个或两个 `~`。目录自己可以写 `~`。没写目录不是空目录。
+ * 这一次的数字不算时，原因紧挨在状态后面：`状态#原因@在哪|指针~seed~~命令~~~outdir`。
  * 原因在第一个 `@` 或 `|` 之前结束，所以原因里面不能写这两个符号。
  * 状态必填。合法返回记录，否则返回给用户看的原因。
  *
@@ -334,12 +338,29 @@ export function parseRunRecord(value: string): { record: RunRecord | null; error
   const text = value.trim();
   if (!text) return { record: null, error: "跑的记录不能为空" };
   if (/[\n\r]/.test(text)) return { record: null, error: `跑的记录 "${text}" 不能跨行` };
-  const commandAt = text.indexOf("~~");
+  // 目录先切。`~~~` 也以 `~~` 开头，后切会把目录吞进命令。
+  const outdirAt = text.indexOf("~~~");
+  let outdir = "";
+  let beforeOutdir = text;
+  if (outdirAt >= 0) {
+    outdir = text.slice(outdirAt + 3).trim();
+    beforeOutdir = text.slice(0, outdirAt).trim();
+    if (!outdir) {
+      return {
+        record: null,
+        error: `跑的记录 "${text}" 写了产物目录，但没写是哪一个。格式是 状态@在哪|指针~~~目录，例如 completed@runner|runs://id~~~/tmp/run_7`,
+      };
+    }
+    if (/[\n\r]/.test(outdir)) {
+      return { record: null, error: `跑的记录 "${text}" 的产物目录不能跨行` };
+    }
+  }
+  const commandAt = beforeOutdir.indexOf("~~");
   let command = "";
-  let head = text;
+  let head = beforeOutdir;
   if (commandAt >= 0) {
-    command = text.slice(commandAt + 2).trim();
-    head = text.slice(0, commandAt).trim();
+    command = beforeOutdir.slice(commandAt + 2).trim();
+    head = beforeOutdir.slice(0, commandAt).trim();
     if (!command) {
       return {
         record: null,
@@ -402,15 +423,16 @@ export function parseRunRecord(value: string): { record: RunRecord | null; error
   } else if (bar >= 0) {
     pointer = rest.slice(bar + 1).trim();
   }
-  return { record: { status: statusText, where, pointer, seed, command, invalidReason }, error: null };
+  return { record: { status: statusText, where, pointer, seed, command, outdir, invalidReason }, error: null };
 }
 
-/** 写回一行。空的「在哪」、空指针、空种子、空命令、空原因都省掉，读回来仍是同一条。 */
+/** 写回一行。空的「在哪」、空指针、空种子、空命令、空目录、空原因都省掉，读回来仍是同一条。 */
 export function formatRunRecord(record: RunRecord): string {
   const where = record.where.trim();
   const pointer = record.pointer.trim();
   const seed = (record.seed ?? "").trim();
   const command = (record.command ?? "").trim();
+  const outdir = (record.outdir ?? "").trim();
   const reason = (record.invalidReason ?? "").trim();
   const head = reason ? `${record.status}#${reason}` : record.status;
   let line: string;
@@ -419,7 +441,8 @@ export function formatRunRecord(record: RunRecord): string {
   else if (pointer) line = `${head}|${pointer}`;
   else line = head;
   if (seed) line = `${line}~${seed}`;
-  return command ? `${line}~~${command}` : line;
+  if (command) line = `${line}~~${command}`;
+  return outdir ? `${line}~~~${outdir}` : line;
 }
 
 /**
@@ -457,6 +480,7 @@ export function sameRunRecord(left: RunRecord, right: RunRecord): boolean {
     left.pointer.trim() === right.pointer.trim() &&
     (left.seed ?? "").trim() === (right.seed ?? "").trim() &&
     (left.command ?? "").trim() === (right.command ?? "").trim() &&
+    (left.outdir ?? "").trim() === (right.outdir ?? "").trim() &&
     (left.invalidReason ?? "").trim() === (right.invalidReason ?? "").trim()
   );
 }

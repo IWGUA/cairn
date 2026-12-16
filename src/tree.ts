@@ -215,6 +215,8 @@ export interface TreeRun {
   seed: string;
   /** 这一次实际跑的命令。空串表示没写。不是方法，也不是判决。没写不是空命令。 */
   command: string;
+  /** 这一次的产物目录。空串表示没写。不是产物，也不是判决。没写不是空目录。 */
+  outdir: string;
   /** 这一次跑的数字不算。空串表示没这么说。不是判决，也不是测量不可信。 */
   invalidReason: string;
 }
@@ -235,12 +237,26 @@ function parseTreeRun(value: string): { run: TreeRun | null; error: string | nul
   const text = value.trim();
   if (!text) return { run: null, error: "跑的记录不能为空" };
   if (/[\n\r]/.test(text)) return { run: null, error: `跑的记录 "${text}" 不能跨行` };
-  const commandAt = text.indexOf("~~");
+  // 目录先切。`~~~` 也以 `~~` 开头，后切会把目录吞进命令。与 parseRunRecord 同一口径。
+  const outdirAt = text.indexOf("~~~");
+  let outdir = "";
+  let beforeOutdir = text;
+  if (outdirAt >= 0) {
+    outdir = text.slice(outdirAt + 3).trim();
+    beforeOutdir = text.slice(0, outdirAt).trim();
+    if (!outdir) {
+      return {
+        run: null,
+        error: `跑的记录 "${text}" 写了产物目录，但没写是哪一个。格式是 状态@在哪|指针~~~目录，例如 completed@runner|runs://id~~~/tmp/run_7`,
+      };
+    }
+  }
+  const commandAt = beforeOutdir.indexOf("~~");
   let command = "";
-  let head = text;
+  let head = beforeOutdir;
   if (commandAt >= 0) {
-    command = text.slice(commandAt + 2).trim();
-    head = text.slice(0, commandAt).trim();
+    command = beforeOutdir.slice(commandAt + 2).trim();
+    head = beforeOutdir.slice(0, commandAt).trim();
     if (!command) {
       return {
         run: null,
@@ -300,7 +316,7 @@ function parseTreeRun(value: string): { run: TreeRun | null; error: string | nul
   } else if (bar >= 0) {
     pointer = rest.slice(bar + 1).trim();
   }
-  return { run: { status, where, pointer, seed, command, invalidReason }, error: null };
+  return { run: { status, where, pointer, seed, command, outdir, invalidReason }, error: null };
 }
 
 function treeRuns(value: unknown, id: string): TreeRun[] {
@@ -2248,8 +2264,9 @@ function experimentBody(ctx: RenderCtx, entry: TreeEntry, experiment: Experiment
       const pointer = run.pointer ? ` ${run.pointer}` : "";
       const seed = run.seed.trim() ? ` 种子 ${run.seed.trim()}` : "";
       const command = run.command.trim() ? ` 命令 ${run.command.trim()}` : "";
+      const outdir = run.outdir.trim() ? ` 目录 ${run.outdir.trim()}` : "";
       const invalid = run.invalidReason.trim() ? `（不算: ${run.invalidReason.trim()}）` : "";
-      lines.push(`  - ${run.status}${where}${pointer}${seed}${command}${invalid}`);
+      lines.push(`  - ${run.status}${where}${pointer}${seed}${command}${outdir}${invalid}`);
     }
   }
   if (experiment.artifacts.length > 0) {

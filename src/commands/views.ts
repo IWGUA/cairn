@@ -783,6 +783,14 @@ function commandedRunLines(node: AnyNode): string[] {
     .map((run) => `   这次的命令: ${formatRunRecord(run)}`);
 }
 
+/** 命中时只把写了产物目录的那几条写出来。没写目录不提，也不当成空目录。 */
+function outdirRunLines(node: AnyNode): string[] {
+  if (node.kind !== "experiment") return [];
+  return node.runs
+    .filter((run) => run.outdir.trim())
+    .map((run) => `   这次的产物目录: ${formatRunRecord(run)}`);
+}
+
 function checkItemLines(ctx: Ctx, item: CheckItem): string[] {
   const graph = ctx.session.graph;
   const node = item.node;
@@ -802,6 +810,7 @@ function checkItemLines(ctx: Ctx, item: CheckItem): string[] {
   if (poisonScope) lines.push(`   测量范围: ${poisonScope}`);
   lines.push(...seededRunLines(node));
   lines.push(...commandedRunLines(node));
+  lines.push(...outdirRunLines(node));
   lines.push(...voidedRunLines(node));
   lines.push(...continuationLines(graph, node));
   lines.push(...replicationLines(graph, node));
@@ -943,6 +952,13 @@ export function cmdCheck(ctx: Ctx): number {
                 .map((run) => formatRunRecord(run)),
             }
           : {}),
+        ...(item.node.kind === "experiment" && item.node.runs.some((run) => run.outdir.trim())
+          ? {
+              outdirRuns: item.node.runs
+                .filter((run) => run.outdir.trim())
+                .map((run) => formatRunRecord(run)),
+            }
+          : {}),
         ...(item.node.kind === "experiment" && item.node.runs.some((run) => run.invalidReason.trim())
           ? {
               voidedRuns: item.node.runs
@@ -1066,8 +1082,9 @@ export function cmdWhy(ctx: Ctx): number {
       for (const run of node.runs) {
         const seed = run.seed.trim() ? "（种子，不是判决）" : "";
         const command = run.command.trim() ? "（命令，不是判决）" : "";
+        const outdir = run.outdir.trim() ? "（产物目录，不是产物）" : "";
         const note = run.invalidReason.trim() ? "（数字不算，不是判决）" : "";
-        lines.push(`     - ${formatRunRecord(run)}${seed}${command}${note}`);
+        lines.push(`     - ${formatRunRecord(run)}${seed}${command}${outdir}${note}`);
       }
     }
     if (node.artifacts.length > 0) {
