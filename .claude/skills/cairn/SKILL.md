@@ -84,6 +84,8 @@ cairn edit <实验> --poison-scope "<坏测量落在哪一段>"
 cairn log "<这次>" --against <对照实验> --verdict support --final --conditions k=128 --evidence runs://...
 # 来源不是接续。--inspired-by 只记看见谁才做的，不改 check 的退出码。看见一条死路再做另一次，死路仍是 exit 3。
 cairn log "<这次>" --inspired-by <实验或结论> --verdict support --final --conditions order=fixed --evidence runs://...
+# 接着做不是接续。--continues 只记这次把哪条还没做完的线拿起来。上次的判决还是上次的，也不改 check 的退出码。
+cairn log "<这次>" --continues <实验或结论> --verdict support --final --conditions k=128 --evidence runs://...
 # 复现不是接续，也不是对照。--replicates 只记这次在把谁再做一遍，不改原来那次的判决，也不改 check 的退出码。
 cairn log "<这次>" --replicates <实验或结论> --verdict support --final --conditions host=other --evidence runs://...
 # 用过不是前提。--uses 只记这次用了谁的结果，对方作废也不重开，也不改 check 的退出码。
@@ -149,6 +151,7 @@ cairn-tree --direction <方向> --out <目录>         # 单方向全量导出�
 - 假设的 `of`（要解释的观察）不是树的父子。单亲树仍按方向挂假设，`of` 只出现在假设节点的「跨边关系」里。
 - 实验的 `against`（对照的是哪次实验）也不是树的父子。它只出现在实验节点的「跨边关系」里。
 - 实验的 `inspiredBy`（看见谁才做的）也不是树的父子。它只出现在实验节点的「跨边关系」里。
+- 实验的 `continues`（这次接着做谁）也不是树的父子。它只出现在实验节点的「跨边关系」里。上次的判决还是上次的。
 - 实验的 `replicates`（这次在把谁再做一遍）也不是树的父子。它只出现在实验节点的「跨边关系」里。
 - 实验的 `uses`（这次用了谁的结果）也不是树的父子。它只出现在实验节点的「跨边关系」里。对方作废也不重开。
 - 结论的 `gathers`（收了哪几次实验）也不是树的父子。结论不进树；实验节点的「跨边关系」里写一行「被汇总」。

@@ -66,6 +66,9 @@ const FLAG_HELP: Record<string, string> = {
   "against-remove": "edit 摘除对照实验（可重复）",
   "inspired-by": "看见谁才做的这次（实验或结论，可重复）。不是 --from：来源没有产出这次，也不改判决",
   "inspired-by-remove": "edit 摘除来源（可重复）",
+  continues:
+    "这次接着做谁（实验或结论，可重复）。不是 --from：接续是下次从上次长出来；接着做是上次还没做完，这次把同一条线拿起来。不改上次的判决，也不改 check 退出码",
+  "continues-remove": "edit 摘除接着做（可重复）",
   replicates:
     "这次在复现谁（实验或结论，可重复）。不是 --from，也不是对照或来源：把那次主张再做一遍，不改判决，也不改 check 退出码",
   "replicates-remove": "edit 摘除复现（可重复）",
@@ -166,7 +169,7 @@ const COMMANDS: Record<string, CommandSpec> = {
   log: {
     summary: "记录一次实验，可一步到定案",
     usage:
-      'cairn log "<标题>" [--verdict …] [--final] [--reopen "<一句>"] [--exit "<一句>"] [--scope "<一句>"] [--confidence low|medium|high] [--of <观察>] [--hyp new:<解释>] [--against <实验>] [--inspired-by <实验或结论>] [--replicates <实验或结论>] [--uses <实验或结论>] [--ran 状态@在哪|指针] [--artifact 产物|指针] [--bead bd-…] [--hits …] [--yields …] …',
+      'cairn log "<标题>" [--verdict …] [--final] [--reopen "<一句>"] [--exit "<一句>"] [--scope "<一句>"] [--confidence low|medium|high] [--of <观察>] [--hyp new:<解释>] [--against <实验>] [--inspired-by <实验或结论>] [--continues <实验或结论>] [--replicates <实验或结论>] [--uses <实验或结论>] [--ran 状态@在哪|指针] [--artifact 产物|指针] [--bead bd-…] [--hits …] [--yields …] …',
     flags: {
       verdict: "value",
       final: "bool",
@@ -180,6 +183,7 @@ const COMMANDS: Record<string, CommandSpec> = {
       from: "value",
       against: "value",
       "inspired-by": "value",
+      continues: "value",
       replicates: "value",
       uses: "value",
       ran: "value",
@@ -226,7 +230,7 @@ const COMMANDS: Record<string, CommandSpec> = {
   edit: {
     summary: "编辑节点（不改已定案 verdict）；可追加 evidence，可用 --hyp/--dir 事后补挂，可标测量不可信",
     usage:
-      'cairn edit <id> [--title …] [--bead …] [--exit "<一句>"] [--scope "<一句>"] [--confidence low|medium|high] [--hyp …] [--dir …] [--of …] [--of-remove …] [--against …] [--against-remove …] [--inspired-by …] [--inspired-by-remove …] [--replicates …] [--replicates-remove …] [--uses …] [--uses-remove …] [--gathers …] [--gathers-remove …] [--objects …] [--objects-remove …] [--generalizes …] [--generalizes-remove …] [--narrows …] [--narrows-remove …] [--withstands …] [--withstands-remove …] [--ran …] [--ran-remove …] [--artifact …] [--artifact-remove …] [--poison-by …] [--poison-reason …] [--poison-scope "<一句>"] [--poison-clear] [--alias +a/−a …] [--status …] [--type …] [--conditions-append …]',
+      'cairn edit <id> [--title …] [--bead …] [--exit "<一句>"] [--scope "<一句>"] [--confidence low|medium|high] [--hyp …] [--dir …] [--of …] [--of-remove …] [--against …] [--against-remove …] [--inspired-by …] [--inspired-by-remove …] [--continues …] [--continues-remove …] [--replicates …] [--replicates-remove …] [--uses …] [--uses-remove …] [--gathers …] [--gathers-remove …] [--objects …] [--objects-remove …] [--generalizes …] [--generalizes-remove …] [--narrows …] [--narrows-remove …] [--withstands …] [--withstands-remove …] [--ran …] [--ran-remove …] [--artifact …] [--artifact-remove …] [--poison-by …] [--poison-reason …] [--poison-scope "<一句>"] [--poison-clear] [--alias +a/−a …] [--status …] [--type …] [--conditions-append …]',
     flags: {
       title: "value",
       bead: "value",
@@ -240,6 +244,8 @@ const COMMANDS: Record<string, CommandSpec> = {
       "against-remove": "value",
       "inspired-by": "value",
       "inspired-by-remove": "value",
+      continues: "value",
+      "continues-remove": "value",
       replicates: "value",
       "replicates-remove": "value",
       uses: "value",

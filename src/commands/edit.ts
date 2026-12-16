@@ -24,6 +24,7 @@ import {
 } from "../model.ts";
 import {
   assertComparisonLink,
+  assertContinuationLink,
   assertExplanationLink,
   assertGatherLink,
   assertGeneralizesLink,
@@ -147,6 +148,8 @@ export function cmdEdit(ctx: Ctx): number {
   const againstRemove = getValues(ctx.args, "against-remove");
   const inspiredAdd = getValues(ctx.args, "inspired-by");
   const inspiredRemove = getValues(ctx.args, "inspired-by-remove");
+  const continuesAdd = getValues(ctx.args, "continues");
+  const continuesRemove = getValues(ctx.args, "continues-remove");
   const replicatesAdd = getValues(ctx.args, "replicates");
   const replicatesRemove = getValues(ctx.args, "replicates-remove");
   const usesAdd = getValues(ctx.args, "uses");
@@ -191,6 +194,9 @@ export function cmdEdit(ctx: Ctx): number {
   }
   if ((inspiredAdd.length > 0 || inspiredRemove.length > 0) && node.kind !== "experiment") {
     throw new CairnError("wrong-kind", `--inspired-by 只用于实验节点（${node.id} 是${node.kind}）`);
+  }
+  if ((continuesAdd.length > 0 || continuesRemove.length > 0) && node.kind !== "experiment") {
+    throw new CairnError("wrong-kind", `--continues 只用于实验节点（${node.id} 是${node.kind}）`);
   }
   if ((replicatesAdd.length > 0 || replicatesRemove.length > 0) && node.kind !== "experiment") {
     throw new CairnError("wrong-kind", `--replicates 只用于实验节点（${node.id} 是${node.kind}）`);
@@ -261,6 +267,14 @@ export function cmdEdit(ctx: Ctx): number {
   const inspiredRemoveIds =
     inspiredRemove.length > 0
       ? resolveRefs(ctx, inspiredRemove, { field: "--inspired-by-remove", expect: ["experiment", "finding"] })
+      : [];
+  const continuesAddIds =
+    continuesAdd.length > 0
+      ? resolveRefs(ctx, continuesAdd, { field: "--continues", expect: ["experiment", "finding"] })
+      : [];
+  const continuesRemoveIds =
+    continuesRemove.length > 0
+      ? resolveRefs(ctx, continuesRemove, { field: "--continues-remove", expect: ["experiment", "finding"] })
       : [];
   const replicatesAddIds =
     replicatesAdd.length > 0
@@ -402,6 +416,15 @@ export function cmdEdit(ctx: Ctx): number {
           ]),
         ];
         assertInspirationLink(ctx.session.graph, experiment.id, experiment.inspiredBy);
+      }
+      if (continuesAddIds.length > 0 || continuesRemoveIds.length > 0) {
+        experiment.continues = [
+          ...new Set([
+            ...experiment.continues.filter((id) => !continuesRemoveIds.includes(id)),
+            ...continuesAddIds.filter((id) => !continuesRemoveIds.includes(id)),
+          ]),
+        ];
+        assertContinuationLink(ctx.session.graph, experiment.id, experiment.continues);
       }
       if (replicatesAddIds.length > 0 || replicatesRemoveIds.length > 0) {
         experiment.replicates = [

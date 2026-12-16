@@ -79,6 +79,11 @@ const TOOLS: ToolDefinition[] = [
           description:
             "Experiment or finding this run was sparked by. Not a parent and not --from. Does not change the verdict. An inspiration cycle is rejected.",
         },
+        continues: {
+          ...STRING_OR_ARRAY,
+          description:
+            "Experiment or finding this run picks up because that line was not finished. Not --from: a parent is the next run grown out of the last one. Does not change the earlier verdict or check's exit code. A continuation cycle is rejected.",
+        },
         replicates: {
           ...STRING_OR_ARRAY,
           description:
@@ -291,6 +296,7 @@ function toolArgs(name: string, input: Record<string, unknown>, root: string): s
         addList(args, `--${flag}`, input[flag]);
       }
       addList(args, "--inspired-by", input.inspiredBy);
+      addList(args, "--continues", input.continues);
       addList(args, "--replicates", input.replicates);
       addList(args, "--uses", input.uses);
       addList(args, "--ran", input.ran);

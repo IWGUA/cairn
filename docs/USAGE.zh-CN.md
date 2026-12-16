@@ -85,6 +85,7 @@ cairn log "关闭 sourcemap 能否缩短构建" \
 - 已定案（`final`）的实验**不可再用 `verdict` 改写**；推翻结论用新实验 `--from` 或新结论 `--supersedes`。
 - 这次比的是哪次实验，用 `--against <实验>`。这不是 `--from`：对照不是父节点，也不改 `check` 的退出码。对照不能绕回自己；已经写进文件的环，`doctor` 报 `compares-cycle`。事后用 `edit --against` 追加、`--against-remove` 摘除。
 - 看见谁才做的这次，用 `--inspired-by <实验或结论>`。这不是 `--from`：来源没有产出这次，也不改 `check` 的退出码。来源不能绕回自己；已经写进文件的环，`doctor` 报 `inspired-cycle`。事后用 `edit --inspired-by` 追加、`--inspired-by-remove` 摘除。
+- 这次接着做谁，用 `--continues <实验或结论>`。这不是 `--from`：接续是下次从上次长出来；接着做是上次那条线还没做完，这次把它拿起来。不改上次的判决，也不改 `check` 的退出码。接着做不能绕回自己；已经写进文件的环，`doctor` 报 `continues-cycle`。事后用 `edit --continues` 追加、`--continues-remove` 摘除。
 - 这次在把谁再做一遍，用 `--replicates <实验或结论>`。这不是 `--from`，也不是 `--against` 或 `--inspired-by`：复现不改原来那次的判决，也不改 `check` 的退出码。复现不能绕回自己；已经写进文件的环，`doctor` 报 `replicates-cycle`。事后用 `edit --replicates` 追加、`--replicates-remove` 摘除。
 - 这次用了谁的结果，用 `--uses <实验或结论>`。这不是 `--assumes`：用过不是前提，对方作废也不让这次重开，也不改 `check` 的退出码。用过不能绕回自己；已经写进文件的环，`doctor` 报 `uses-cycle`。事后用 `edit --uses` 追加、`--uses-remove` 摘除。
 - 一条结论收了哪几次实验，用 `fnd --gathers <实验>`。这不是 `--yields`：汇总不是产出，也不改 `check` 的退出码。绕回自己的汇总会被拒绝；已经写进文件的环，`doctor` 报 `gathers-cycle`。事后用 `edit --gathers` 追加、`--gathers-remove` 摘除。

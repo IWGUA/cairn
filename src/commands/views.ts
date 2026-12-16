@@ -484,6 +484,54 @@ function objectionJson(graph: Ctx["session"]["graph"], node: AnyNode): Record<st
   return extra;
 }
 
+/** 接着做。只给 check 看，不改退出码：上次的判决还是它自己的。 */
+function continuationLines(graph: Ctx["session"]["graph"], node: AnyNode): string[] {
+  const lines: string[] = [];
+  if (node.kind === "experiment" && node.continues.length > 0) {
+    const bits = node.continues.map((id) => {
+      const target = graph.node(id);
+      if (target?.kind === "experiment") return `${id}（${experimentVerdictMark(target)}）`;
+      if (target?.kind === "finding" && graph.isSuperseded(target.id)) return `${id}（已作废）`;
+      return id;
+    });
+    lines.push(`   接着做: ${bits.join(" · ")}`);
+  }
+  if (node.kind === "experiment" || node.kind === "finding") {
+    const incoming = graph.resumedBy(node.id);
+    if (incoming.length > 0) {
+      lines.push(
+        `   被接着做: ${incoming.map((experiment) => `${experiment.id}（${experimentVerdictMark(experiment)}）`).join(" · ")}`,
+      );
+    }
+  }
+  return lines;
+}
+
+function continuationJson(graph: Ctx["session"]["graph"], node: AnyNode): Record<string, unknown> {
+  const extra: Record<string, unknown> = {};
+  if (node.kind === "experiment" && node.continues.length > 0) {
+    extra.continues = node.continues.map((id) => {
+      const target = graph.node(id);
+      if (target?.kind === "experiment") {
+        return { id, kind: "experiment", verdict: target.verdict, final: target.final };
+      }
+      if (target?.kind === "finding") return { id, kind: "finding", superseded: graph.isSuperseded(id) };
+      return { id, kind: target?.kind ?? "missing" };
+    });
+  }
+  if (node.kind === "experiment" || node.kind === "finding") {
+    const incoming = graph.resumedBy(node.id);
+    if (incoming.length > 0) {
+      extra.resumedBy = incoming.map((experiment) => ({
+        id: experiment.id,
+        verdict: experiment.verdict,
+        final: experiment.final,
+      }));
+    }
+  }
+  return extra;
+}
+
 /** 复现关系。只给 check 看，不改退出码：原节点的判决还是它自己的。 */
 function replicationLines(graph: Ctx["session"]["graph"], node: AnyNode): string[] {
   const lines: string[] = [];
@@ -596,6 +644,7 @@ function checkItemLines(ctx: Ctx, item: CheckItem): string[] {
   const poisonScope = item.signals.poisonedEvidence?.poisonScope?.trim() ?? "";
   if (poisonScope) lines.push(`   测量范围: ${poisonScope}`);
   lines.push(...voidedRunLines(node));
+  lines.push(...continuationLines(graph, node));
   lines.push(...replicationLines(graph, node));
   lines.push(...usageLines(graph, node));
   lines.push(...objectionLines(graph, node));
@@ -725,6 +774,7 @@ export function cmdCheck(ctx: Ctx): number {
                 .map((run) => formatRunRecord(run)),
             }
           : {}),
+        ...continuationJson(graph, item.node),
         ...replicationJson(graph, item.node),
         ...usageJson(graph, item.node),
         ...objectionJson(graph, item.node),
@@ -859,6 +909,13 @@ export function cmdWhy(ctx: Ctx): number {
     pushRefSection(lines, "来源", graph, node.inspiredBy);
     const sparked = graph.inspiredFrom(node.id);
     pushRefSection(lines, "被这些实验当来源", graph, sparked.map((experiment) => experiment.id));
+    pushRefSection(lines, "接着做", graph, node.continues);
+    pushRefSection(
+      lines,
+      "被这些实验接着做",
+      graph,
+      graph.resumedBy(node.id).map((experiment) => experiment.id),
+    );
     pushRefSection(lines, "复现", graph, node.replicates);
     pushRefSection(
       lines,
@@ -919,6 +976,12 @@ export function cmdWhy(ctx: Ctx): number {
     );
     pushRefSection(lines, "由实验产出", graph, graph.yieldedBy(node.id).map((experiment) => experiment.id));
     pushRefSection(lines, "被这些实验当来源", graph, graph.inspiredFrom(node.id).map((experiment) => experiment.id));
+    pushRefSection(
+      lines,
+      "被这些实验接着做",
+      graph,
+      graph.resumedBy(node.id).map((experiment) => experiment.id),
+    );
     pushRefSection(
       lines,
       "被这些实验复现",

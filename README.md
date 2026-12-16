@@ -268,6 +268,21 @@ cairn log "换一种顺序再量" --id exp-reorder --inspired-by exp-k64 \
 
 cairn-tree 不把 `inspiredBy` 当成树的父子。这条边写在实验节点的「跨边关系」里。
 
+### 接着做
+
+这次接着做谁，用 `continues` 指那次实验或那条结论。这不是 `--from`：接续是下次从上次长出来，上次成了下次的父节点。接着做是上次那条线还没做完，这次把它拿起来。上次的判决还是上次的。这次成立，也不会把上次的定案否定改成没死。
+
+```bash
+cairn log "k=64 在长尾上还没跑完" --id exp-old \
+  --verdict refute --final --conditions k=64 --evidence runs://old
+cairn log "把长尾那条线拿起来" --id exp-next --continues exp-old \
+  --verdict support --final --conditions k=128 --evidence runs://next
+```
+
+`edit --continues` 追加，`--continues-remove` 摘除。接着做不能绕回自己；已经写进文件的环，`doctor` 报 `continues-cycle`。`check` 仍按各节点自己的判决给退出码。命中时会写出接着做了谁、被谁接着做，免得把「这条线还有人接着做」读成「上次已经没死」，也免得把接着做读成接续。
+
+cairn-tree 不把 `continues` 当成树的父子。这条边写在实验节点的「跨边关系」里。
+
 ### 复现
 
 这次在把谁再做一遍，用 `replicates` 指那次实验或那条结论。这不是 `--from`：复现没有从它长出下一次。也不是对照，也不是来源。判决、假设状态和重开信号都不看它。原来那次是定案否定，复现成立也不会把它改成没死。
@@ -489,15 +504,15 @@ cairn edit exp-seed --poison-by fnd-bad-metric --poison-reason "脚本把合法�
 |---|---|---|---|
 | `direction` 方向 | 一条进攻路线 / 研究方向 | `goal` `needs` `hits` `assumes` | active / paused / dead / done（手填） |
 | `hypothesis` 假设 | 一条可证伪的断言 | `direction` | **派生**：open / supported / refuted / mixed |
-| `experiment` 实验 | 一次具体尝试 | `hypothesis` `direction` `from` `against` `inspiredBy` `replicates` `uses` `runs` `method` `exitCriteria` `scope` `confidence` `conditions` `result` `verdict` `final` `hits` `yields` `assumes` `evidence` `commit` `reopen`；不可信时才写 `evidenceStatus: poisoned` `poisonedBy` `poisonReason` `poisonScope` | 见“判决” |
+| `experiment` 实验 | 一次具体尝试 | `hypothesis` `direction` `from` `against` `inspiredBy` `continues` `replicates` `uses` `runs` `method` `exitCriteria` `scope` `confidence` `conditions` `result` `verdict` `final` `hits` `yields` `assumes` `evidence` `commit` `reopen`；不可信时才写 `evidenceStatus: poisoned` `poisonedBy` `poisonReason` `poisonScope` | 见“判决” |
 | `blocker` 卡点 | 规范化的障碍（同一堵墙只有一个） | `type` `status` `resolvedBy` | open / resolved |
 | `finding` 结论 | 已立住的一条知识 | `confidence` `scope` `conditions` `supersedes` `assumes` `evidence` `gathers` `objects` `generalizes` `narrows` `withstands` | 被 `supersedes` 指向即“已作废” |
 
 最小用法：只记 **实验 + 卡点 + 结论** 也能跑；方向 / 假设可选。
 
-### 20 类边
+### 21 类边
 
-`属于`(exp/hyp→dir) · `检验`(exp→hyp) · `接续`(exp→exp) · `对照`(exp→exp) · `来源`(exp→exp/fnd) · `复现`(exp→exp/fnd) · `用过`(exp→exp/fnd) · `解释`(hyp→exp/dir) · `撞到`(exp/dir→blk) · `产出`(exp→fnd) ·
+`属于`(exp/hyp→dir) · `检验`(exp→hyp) · `接续`(exp→exp) · `对照`(exp→exp) · `来源`(exp→exp/fnd) · `接着做`(exp→exp/fnd) · `复现`(exp→exp/fnd) · `用过`(exp→exp/fnd) · `解释`(hyp→exp/dir) · `撞到`(exp/dir→blk) · `产出`(exp→fnd) ·
 `依赖前提`(→fnd) · `推翻`(fnd→fnd) · `解掉`(exp/fnd→blk) · `需要`(dir→fnd) · `测量问题`(exp→fnd) · `汇总`(fnd→exp) · `异议`(fnd→exp) · `收宽`(fnd→exp/fnd) · `收窄`(fnd→exp/fnd) · `顶住`(fnd→exp)
 
 ### 文件格式

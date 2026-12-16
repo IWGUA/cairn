@@ -136,6 +136,7 @@ function refFields(node: AnyNode): RefField[] {
         { field: "from", values: node.from, expect: ["experiment"] },
         { field: "against", values: node.against, expect: ["experiment"] },
         { field: "inspiredBy", values: node.inspiredBy, expect: ["experiment", "finding"] },
+        { field: "continues", values: node.continues, expect: ["experiment", "finding"] },
         { field: "replicates", values: node.replicates, expect: ["experiment", "finding"] },
         { field: "uses", values: node.uses, expect: ["experiment", "finding"] },
         { field: "hits", values: node.hits, expect: ["blocker"] },
@@ -175,6 +176,7 @@ export class Graph {
     this.flagExplanationCycles();
     this.flagComparisonCycles();
     this.flagInspirationCycles();
+    this.flagContinuationCycles();
     this.flagReplicationCycles();
     this.flagUsageCycles();
     this.flagGatherCycles();
@@ -283,6 +285,53 @@ export class Graph {
             severity: "error",
             code: "inspired-cycle",
             message: `来源绕回了自己: ${[...cycle, cycle[0]!].join(" → ")}。来源不是接续，也不能成环`,
+            ...(node.file ? { file: node.file } : {}),
+          });
+        }
+      }
+      stack.pop();
+      onStack[index] = false;
+      state[index] = 2;
+    };
+
+    for (let index = 0; index < ids.length; index++) {
+      if (state[index] === 0) visit(index);
+    }
+  }
+
+  /** 接着做不能绕回自己。接着做不是父链，但互相指、或隔着几跳指回来，仍是环。 */
+  private flagContinuationCycles(): void {
+    const ids = [...this.nodes.keys()];
+    const indexOf = new Map(ids.map((id, index) => [id, index]));
+    const outgoing = ids.map((id) => {
+      const node = this.nodes.get(id);
+      if (node?.kind !== "experiment") return [];
+      return [...new Set(node.continues.filter((target) => indexOf.has(target)))];
+    });
+    const state = new Array<number>(ids.length).fill(0);
+    const stack: number[] = [];
+    const onStack = new Array<boolean>(ids.length).fill(false);
+    const reported = new Set<string>();
+
+    const visit = (index: number): void => {
+      state[index] = 1;
+      stack.push(index);
+      onStack[index] = true;
+      for (const nextId of outgoing[index] ?? []) {
+        const next = indexOf.get(nextId);
+        if (next === undefined) continue;
+        if (state[next] === 0) visit(next);
+        else if (onStack[next]) {
+          const start = stack.indexOf(next);
+          const cycle = stack.slice(start).map((item) => ids[item]!);
+          const key = [...cycle].sort().join(",");
+          if (reported.has(key)) continue;
+          reported.add(key);
+          const node = this.nodes.get(ids[index]!)!;
+          this.issues.push({
+            severity: "error",
+            code: "continues-cycle",
+            message: `接着做绕回了自己: ${[...cycle, cycle[0]!].join(" → ")}。接着做不是接续，也不能成环`,
             ...(node.file ? { file: node.file } : {}),
           });
         }
@@ -888,6 +937,13 @@ export class Graph {
   comparedBy(experimentId: string): ExperimentNode[] {
     return this.experiments()
       .filter((experiment) => experiment.against.includes(experimentId))
+      .sort((left, right) => left.id.localeCompare(right.id));
+  }
+
+  /** 接着做这个节点的实验，按 id 排序。接着做不是子节点，也不是 --from 的入边。 */
+  resumedBy(targetId: string): ExperimentNode[] {
+    return this.experiments()
+      .filter((experiment) => experiment.continues.includes(targetId))
       .sort((left, right) => left.id.localeCompare(right.id));
   }
 

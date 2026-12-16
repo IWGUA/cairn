@@ -65,6 +65,7 @@ const LIST_FIELDS = [
   "from",
   "against",
   "inspiredBy",
+  "continues",
   "replicates",
   "uses",
   "runs",

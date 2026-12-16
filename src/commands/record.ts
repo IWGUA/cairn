@@ -36,6 +36,7 @@ import {
 import { Store, todayIso } from "../store.ts";
 import {
   assertComparisonLink,
+  assertContinuationLink,
   assertExplanationLink,
   assertGatherLink,
   assertGeneralizesLink,
@@ -368,6 +369,11 @@ export function cmdLog(ctx: Ctx): number {
     expect: ["experiment", "finding"],
   });
   assertInspirationLink(ctx.session.graph, node.id, node.inspiredBy);
+  node.continues = resolveRefs(ctx, getValues(ctx.args, "continues"), {
+    field: "--continues",
+    expect: ["experiment", "finding"],
+  });
+  assertContinuationLink(ctx.session.graph, node.id, node.continues);
   node.replicates = resolveRefs(ctx, getValues(ctx.args, "replicates"), {
     field: "--replicates",
     expect: ["experiment", "finding"],
@@ -448,6 +454,7 @@ export function cmdVerdict(ctx: Ctx): number {
     from: [...experiment.from],
     against: [...experiment.against],
     inspiredBy: [...experiment.inspiredBy],
+    continues: [...experiment.continues],
     replicates: [...experiment.replicates],
     uses: [...experiment.uses],
     hits: [...experiment.hits],

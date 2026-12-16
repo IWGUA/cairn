@@ -128,6 +128,12 @@ export interface ExperimentNode extends NodeBase {
   /** 看见谁才做的这次。不是 --from：来源没有产出这次。 */
   inspiredBy: string[];
   /**
+   * 这次接着做哪次（实验或结论）。
+   * 不是 --from：接续是下次从上次长出来，接着做是上次还没做完、这次把同一条线拿起来。
+   * 空数组不写入文件，也不参与判决。
+   */
+  continues: string[];
+  /**
    * 这次在复现谁（实验或结论）。
    * 不是 --from，也不是对照或来源：复现是把那次主张再做一遍。
    * 空数组不写入文件，也不参与判决。
@@ -518,6 +524,7 @@ export function newExperiment(id = "", title = ""): ExperimentNode {
     from: [],
     against: [],
     inspiredBy: [],
+    continues: [],
     replicates: [],
     uses: [],
     runs: [],
@@ -699,6 +706,7 @@ export function validateNode(node: AnyNode): string[] {
       (node.from.includes(node.id) ||
         node.against.includes(node.id) ||
         node.inspiredBy.includes(node.id) ||
+        node.continues.includes(node.id) ||
         node.replicates.includes(node.id) ||
         node.uses.includes(node.id) ||
         node.hypothesis.includes(node.id) ||
@@ -936,6 +944,7 @@ const KIND_KEYS: Record<Kind, string[]> = {
     "from",
     "against",
     "inspiredBy",
+    "continues",
     "replicates",
     "uses",
     "runs",
@@ -1070,6 +1079,7 @@ export function parseNode(text: string, file?: string): ParseOutcome {
         from: asArray(data.from),
         against: asArray(data.against),
         inspiredBy: asArray(data.inspiredBy),
+        continues: asArray(data.continues),
         replicates: asArray(data.replicates),
         uses: asArray(data.uses),
         runs,
@@ -1166,6 +1176,7 @@ function relationGroups(node: AnyNode): RelationGroup[] {
         { label: "接续", ids: node.from },
         { label: "对照", ids: node.against },
         { label: "来源", ids: node.inspiredBy },
+        { label: "接着做", ids: node.continues },
         { label: "复现", ids: node.replicates },
         { label: "用过", ids: node.uses },
         { label: "撞到卡点", ids: node.hits },
@@ -1295,6 +1306,7 @@ export function serializeNode(node: AnyNode, options: SerializeOptions = {}): st
       emitList(lines, "from", node.from);
       emitList(lines, "against", node.against);
       emitList(lines, "inspiredBy", node.inspiredBy);
+      emitList(lines, "continues", node.continues);
       emitList(lines, "replicates", node.replicates);
       emitList(lines, "uses", node.uses);
       emitList(lines, "runs", node.runs.map(formatRunRecord));
