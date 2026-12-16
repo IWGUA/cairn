@@ -26,6 +26,7 @@ cairn-tree 已经是另一条命令，因为它做的不是判决。记录也一
 - 账本路径和 v18、progress、findings 都不写死。调用方把账本放在 `ledger.file`，把要追加的文件放在 `appends`。账本加在「日期」那张表的最后一行数据后面。表中间的空行不断开它；非表格正文或下一个标题才停。不改旧行。空单元格写「未记录」，不猜。单元格里的竖线写成 `\|`。`start` 没写状态时用「进行中」。`end` 必须自己写状态。同一行已经在表里就不再加。追加的正文若已经整段在文件里，就不再贴一次。
 - 已有记录内容不同时拒绝，除非 `--force`。内容相同则不改。`--dry-run` 只打印路径和正文，不落盘，也不调 cairn。
 - JSON 里带了 `experiment` 时，落盘前先确认 PATH 上有 cairn、该节点是实验。对不上就不写记录、账本和追加。通过之后才写文件，再子进程调用本机 `cairn edit <id> --artifact "<名字>|<相对路径>"`。这不是 `--evidence`，不改判决，不改 `check` 的退出码。没传实验 id 就不碰图。`edit` 失败或写入中断：把这次写下的文件改回去，退出码 1，JSON 的 `details.rolledBack` 列出改回了哪些。
+- `preflight`（`cairn-record preflight` 和 `window` JSON 的 `preflight`）在任何写入前只读核对 manifest / prereg。`gate` 是调用方显式提供的 shell 命令，只在显式给出时执行；不给不跑。失败零写入、退出码 1，JSON 的 `details.preflight` 说明失败项。
 
 ## 后果
 

@@ -419,7 +419,8 @@ const COMMANDS: Record<string, CommandSpec> = {
     flags: { "fix-hints": "bool" },
   },
   config: {
-    summary: "读取 / 修改 .cairn/config.json（evidenceRoots、conditions、name、treeAutoRefresh、treeRefreshCommand）",
+    summary:
+      "读取 / 修改 .cairn/config.json（evidenceRoots、conditions、name、requireHypothesis、treeAutoRefresh、treeRefreshCommand）",
     usage: "cairn config get [键] | cairn config set <键> <值>",
     flags: {},
   },

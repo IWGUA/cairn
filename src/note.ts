@@ -76,6 +76,28 @@ export interface AppendFields {
   text: string;
 }
 
+export interface PreflightInput {
+  manifest: string;
+  prereg: string;
+  gate: string;
+}
+
+/** 空的 manifest / prereg 留给 runPreflight 报失败项，不在这里抛。 */
+export function parsePreflightInput(raw: unknown): PreflightInput | null {
+  if (raw === null || raw === undefined) return null;
+  const object = asObject(raw, "preflight");
+  const known = new Set(["manifest", "prereg", "gate"]);
+  const extra = Object.keys(object).filter((key) => !known.has(key));
+  if (extra.length > 0) throw new NoteError("bad-json", `preflight 不认识的字段: ${extra.join(", ")}`);
+  const read = (key: string): string => {
+    const value = object[key];
+    if (value === undefined) return "";
+    if (typeof value !== "string") throw new NoteError("bad-json", `preflight.${key} 必须是字符串`);
+    return value;
+  };
+  return { manifest: read("manifest"), prereg: read("prereg"), gate: read("gate") };
+}
+
 const MONTH_LENGTHS = [0, 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 
 function isLeapYear(year: number): boolean {
@@ -390,6 +412,7 @@ const WINDOW_KEYS = new Set([
   "sections",
   "ledger",
   "appends",
+  "preflight",
 ]);
 
 export interface WindowInput {
@@ -408,6 +431,7 @@ export interface WindowInput {
   sections: Record<NoteSection, string>;
   ledger: LedgerFields | null;
   appends: AppendFields[];
+  preflight: PreflightInput | null;
 }
 
 function parseAppends(raw: unknown): AppendFields[] {
@@ -486,5 +510,6 @@ export function parseWindow(raw: unknown, now = new Date()): WindowInput {
     sections: parseSections(object.sections),
     ledger: parseLedger(object.ledger, date, ""),
     appends: parseAppends(object.appends),
+    preflight: parsePreflightInput(object.preflight),
   };
 }

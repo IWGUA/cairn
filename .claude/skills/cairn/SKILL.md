@@ -134,6 +134,12 @@ cairn render --direction <方向> --out docs/trail.md
 
 窗记录不走上面的 `log`。`cairn-record` 是另一条命令：`window` 从标准输入读 JSON，一次写记录、账本一行和 `appends`。范例在 `cairn-record window --help`。不改判决，退出码只有 0 和 1。九个章节每次都留着，空的也写标题。`判决段` 不是 verdict。账本加在「日期」表最后一行数据后面，中间空行不会把表切断。没给 `time` 和 `file`、同一天同一标题已有记录时拒绝。JSON 里的 `experiment` 会在落盘前先确认 PATH 上有 cairn、该节点是实验；对不上就不写文件。通过后才调 `cairn edit --artifact`，那是产物指针，不是证据。挂接或写入失败会把这次写下的文件改回去。没写实验 id 就不碰图。
 
+`cairn-record preflight --manifest <相对路径> --prereg <相对路径> [--gate <shell命令>]`（或 `--json -`）只读核对 manifest / prereg 与可选 gate，失败列出具体项并 exit 1。`window` JSON 的 `preflight` 在任何写入（记录、账本、appends、`cairn edit`）之前先跑同一套检查，失败零写入；`error.details.preflight` 说明原因。`gate` 只在显式给出时执行，不给不跑。
+
+想强制每次 `log` 都挂假设时 `cairn config set requireHypothesis true`（默认关；`config get` 未设置读 `false`）。开启后 `log` 缺非空 `--hyp` 会失败并给出 `cairn hyp ...` 的下一步；单独的 `--hyp new:<标题>` 同命令建假设并挂上（方向取自 `--dir`）；`edit --hyp-remove` 不能摘掉最后一个假设；`doctor` 报 `experiment-no-hypothesis` warning，不自动回填旧节点。关闭时行为不变，`import` 不受影响。
+
+`cairn-hook` 是与 cairn 同级的独立命令，不是 `cairn` 子命令，也不写 `.cairn/`。`cairn-hook print-settings` 输出项目级 `.claude/settings.json` 片段（只放项目，不装全局）：`pre-tool-use` 拦缺非空 `--hyp` 的 `cairn log` 与手改 `.cairn/nodes/` 的 Write/Edit/MultiEdit，`session-start` 在本项目能跑 cairn 时把 `cairn brief` 注入上下文。hook 恒 exit 0，解析不确定或非 cairn 命令静默放行。
+
 ## 3. 数据模型与退出码
 
 见仓库 [README.md](../../../README.md)、[docs/USAGE.zh-CN.md](../../../docs/USAGE.zh-CN.md)。

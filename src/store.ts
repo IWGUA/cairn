@@ -55,6 +55,8 @@ export interface TrailConfig {
   treeAutoRefresh?: boolean;
   /** 自动刷新导出后在项目根执行的 shell 命令（消费者钩子，如重写索引脚本）。 */
   treeRefreshCommand?: string;
+  /** log 必须挂至少一条假设、edit 不能摘掉最后一个假设。默认 false（不存在即关闭）。 */
+  requireHypothesis?: boolean;
 }
 
 export interface LoadIssue {
@@ -235,6 +237,7 @@ export function loadConfig(dataDir: string): TrailConfig {
     if (Object.keys(evidenceRoots).length === 0) evidenceRoots = undefined;
   }
   const treeAutoRefresh = object.treeAutoRefresh === true;
+  const requireHypothesis = object.requireHypothesis === true;
   const treeRefreshCommand =
     typeof object.treeRefreshCommand === "string" && object.treeRefreshCommand.trim()
       ? object.treeRefreshCommand.trim()
@@ -248,6 +251,7 @@ export function loadConfig(dataDir: string): TrailConfig {
     ...(evidenceRoots ? { evidenceRoots } : {}),
     ...(treeAutoRefresh ? { treeAutoRefresh } : {}),
     ...(treeRefreshCommand ? { treeRefreshCommand } : {}),
+    ...(requireHypothesis ? { requireHypothesis } : {}),
   };
 }
 

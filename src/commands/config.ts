@@ -18,7 +18,7 @@ function expandHome(value: string): string {
 function splitKey(key: string): string[] {
   const parts = key.split(".");
   if (parts.length === 0 || parts.length > 2 || parts.some((part) => !part.trim())) {
-    throw new CairnError("bad-config-key", `配置键必须是 name / treeAutoRefresh / treeRefreshCommand / conditions.<轴> / evidenceRoots.<namespace>: ${key}`);
+    throw new CairnError("bad-config-key", `配置键必须是 name / requireHypothesis / treeAutoRefresh / treeRefreshCommand / conditions.<轴> / evidenceRoots.<namespace>: ${key}`);
   }
   return parts;
 }
@@ -46,11 +46,19 @@ function setAt(object: Record<string, unknown>, parts: string[], value: string):
       object.treeAutoRefresh = normalized === "true" || normalized === "1";
       return;
     }
+    if (parts[0] === "requireHypothesis") {
+      const normalized = value.trim().toLowerCase();
+      if (!["true", "false", "1", "0"].includes(normalized)) {
+        throw new CairnError("bad-config-value", `requireHypothesis 只接受 true/false 或 1/0: ${value}`);
+      }
+      object.requireHypothesis = normalized === "true" || normalized === "1";
+      return;
+    }
     if (parts[0] === "treeRefreshCommand") {
       object.treeRefreshCommand = value;
       return;
     }
-    throw new CairnError("bad-config-key", `只支持 set name / treeAutoRefresh / treeRefreshCommand / conditions.<轴> / evidenceRoots.<namespace>: ${parts[0]}`);
+    throw new CairnError("bad-config-key", `只支持 set name / requireHypothesis / treeAutoRefresh / treeRefreshCommand / conditions.<轴> / evidenceRoots.<namespace>: ${parts[0]}`);
   }
 
   const [group, key] = parts as [string, string];
@@ -96,7 +104,10 @@ export function cmdConfig(ctx: Ctx): number {
     if (value !== undefined) {
       throw new CairnError("bad-config-action", "config get 只接受一个可选键");
     }
-    const result = key === undefined ? object : getAt(object, splitKey(key));
+    let result = key === undefined ? object : getAt(object, splitKey(key));
+    if (result === undefined && key === "requireHypothesis") {
+      result = false;
+    }
     if (result === undefined) {
       throw new CairnError("config-key-not-found", `配置键不存在: ${key}`);
     }

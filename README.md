@@ -80,7 +80,7 @@ bd close bd-a1b2            # 或保留为后续任务
 ```bash
 git clone https://github.com/IWGUA/cairn.git && cd cairn
 bun install                 # 只装 devDependencies（类型检查），运行时零依赖
-bun link                    # 推荐：全局 cairn、cairn-tree、cairn-record
+bun link                    # 推荐：全局 cairn、cairn-tree、cairn-record、cairn-hook
 cairn --help
 
 # 未 link 时：bun src/cli.ts --help
@@ -166,7 +166,7 @@ cairn frontier                            # ♻ 原实验变为可重试
 | `cairn ls` | 列表（按类型 / 判决 / 状态 / 方向 / bead id 过滤） | ✅ M1 |
 | `cairn stats` | 统计、已判读覆盖率、疑似重复实验 | ✅ M2 |
 | `cairn doctor [--fix-hints]` | 健康检查：悬空引用、缺失证据、未映射 namespace、疑似重复；证据只在已注册根能找到时报 `evidence-relocated`（唯一候选，warning）或 `evidence-ambiguous`（多根同名，error）；`--fix-hints` 只打印修复命令，不改写 `.cairn`，同 namespace 的 `config set` 聚合为一条并附预检。确无候选时建议 `cairn edit <id> --evidence-append …` 追加（不删既有证据）。`commit:sha` 不在仓库时建议 `git -C <repo> log -1 <sha>`，不自动 fetch | ✅ M2 |
-| `cairn config get/set` | 读取 / 修改 `config.json`（`evidenceRoots`、`conditions`、`name`、`treeAutoRefresh`、`treeRefreshCommand`），原子写、`~` 展开 | ✅ |
+| `cairn config get/set` | 读取 / 修改 `config.json`（`evidenceRoots`、`conditions`、`name`、`requireHypothesis`、`treeAutoRefresh`、`treeRefreshCommand`），原子写、`~` 展开 | ✅ |
 | `cairn render [--direction D \| --blocker B] [--out file.md]` | 导出 Mermaid 子图；`--out` 写成 GUI 可直接渲染的 Markdown | ✅ M2 |
 | `cairn import <file.jsonl\|->… [--dry-run]` | 从 JSONL 回填为未判读实验；`-` 表示标准输入，可与文件混用；已有 id 跳过，坏行记错不中断 | ✅ M2 |
 | `cairn brief` | 给新会话 / agent 的 ~1KB 前沿摘要 | ✅ M3 |
@@ -174,7 +174,63 @@ cairn frontier                            # ♻ 原实验变为可重试
 
 所有命令支持 `--json`；`--root <项目根>` 可以放在命令前后。
 
-`cairn-record` 是另一条命令，不是上面的子命令。它在项目里写实验记录、账本一行和调用方点名的追加，不写 `.cairn/`，不改判决，也不改 `check` 的退出码。带了实验 id 时只读那一个节点，写完再调用 `cairn edit --artifact`。见 [0035](docs/decisions/0035-a-record-is-not-a-node.md)。
+### 假设必填（requireHypothesis，opt-in）
+
+默认关闭（不存在即关闭）。开启后：
+
+```bash
+cairn config set requireHypothesis true
+cairn log "实验" --hyp hyp-xxx          # 已有假设
+cairn log "实验" --hyp "new:解释标题"    # 同命令建假设并挂上（方向取自 --dir）
+```
+
+- `cairn log` 缺至少一条非空 `--hyp` 时 exit 1，中文报错给出下一步。
+- `cairn edit <实验> --hyp-remove …` 不能摘掉实验的最后一个假设。
+- `cairn doctor` 对没有挂假设的实验报 `experiment-no-hypothesis`（warning，不自动回填旧节点）。
+- 关闭时行为不变；已有图与 `cairn import` 不受影响。`cairn config get requireHypothesis` 未设置时读 `false`。
+
+### cairn-record（窗记录、账本、追加、preflight）
+
+`cairn-record` 是另一条命令，不是上面的子命令（入口 `src/record-cli.ts`）。它在项目里写实验记录、账本一行和调用方点名的追加，不写 `.cairn/`，不改判决，也不改 `check` 的退出码。退出码只有 0 和 1。带了实验 id 时只读那一个节点，写完再调用 `cairn edit --artifact`；挂接或写入失败会把这次写下的文件改回。见 [0035](docs/decisions/0035-a-record-is-not-a-node.md)。
+
+- `window` 从 stdin 读 JSON（`--json -` 也可）；`write "<标题>"` 只写记录；`ledger --op start|end --file <路径>` 只追加账本一行；`preflight --manifest <相对路径> --prereg <相对路径> [--gate <shell命令>]`（或 `--json -` 读 `{ manifest, prereg, gate? }`）。各子命令 `--help` 有完整范例。
+- `preflight` 只读检查、exit 0/1：manifest 每行 `<32位hex md5>   <相对路径>`，逐行核对文件存在且 md5 一致；prereg 必须在 manifest 里且 md5 匹配；manifest / prereg 及 manifest 行内路径必须是项目根内相对路径、不逃出根，manifest / prereg 输入不能落在 `.cairn/` 下。失败列出具体失败项。
+- `gate` 是调用方显式提供的 shell 命令，只在显式给出、且前面的检查都通过时，在项目根用 `sh -c` 执行；**不给不跑**。失败时带命令输出尾部摘要与明确错误。
+- `window` JSON 可带 `"preflight": { "manifest": "...", "prereg": "...", "gate": "..." }`：在任何写入（记录文件 / ledger 行 / appends / `cairn edit` 挂接）之前先跑同一套检查；失败则零写入、不追加账本、不调 `cairn edit`，exit 1，JSON 的 `error.details.preflight` 说明失败原因。
+
+### cairn-hook（Claude Code hook 适配器）
+
+`cairn-hook` 是同级的独立 bin（入口 `src/hook-cli.ts`），不是 `cairn` 的子命令；不 import `Session` / `Store` / `Graph` / `model`，不写 `.cairn/`。给 Claude Code 当安全网：
+
+- `cairn-hook pre-tool-use`：stdin 读 PreToolUse JSON，恒 exit 0，stdout 输出单个决定 JSON（放行时什么都不输出）。
+  - `Bash`：`cairn log` 段缺非空 `--hyp <值>` 或 `--hyp=<值>` 就 deny；能识别完整路径、`cairn.exe`、`FOO=bar` 前缀、`--root <值>` 等全局 flag 与多段命令，任一段违规都 deny。解析不确定（`$()`、反引号、heredoc 等）或非 cairn 命令静默放行（fail open）。
+  - `Write` / `Edit` / `MultiEdit`：路径规范化后落在 `.cairn/nodes/` 下就 deny，提示改用 cairn CLI；其它路径静默。
+- `cairn-hook session-start`：stdin 读 SessionStart JSON；PATH 上有 `cairn` 且项目已初始化时，在 hook 输入的 `cwd` / `project_dir` 跑 `cairn brief`，把输出作为 `additionalContext`。找不到 cairn、未初始化或 brief 失败时静默 exit 0，不自动 `init`。
+- `cairn-hook print-settings`：打印项目级 `.claude/settings.json` 片段，不写文件。**只放项目 `.claude/settings.json`，不要装到全局 `~/.claude/settings.json`。**
+
+```json
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Edit|Write|MultiEdit",
+        "hooks": [
+          { "type": "command", "command": "cairn-hook pre-tool-use" }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          { "type": "command", "command": "cairn-hook session-start" }
+        ]
+      }
+    ]
+  }
+}
+```
+
+取舍见 [0036](docs/decisions/0036-a-hook-is-not-a-node.md)。
 
 每个项目只读自己根目录下的 `.cairn/`。未给 `--root` 时：当前目录有 `.cairn/config.json` 就用它；否则只在 Git 仓库内向上找到最近一层含 `.git` 的目录为止。没有 `.git` 时不离开当前目录，非 Git 项目在子目录里必须带 `--root`。也不会去读祖先项目或 `$HOME` 上的 `.cairn/`。Git 仓库里若上级已有库，子目录里的 `cairn init` 会拒绝，除非 `--force`。没有 `.git` 时，子目录 `init` 不会把祖先目录的 `.cairn/` 当成当前项目。`config.roots` 不再并入其他目录；残留这个键时 `doctor` 以 exit 1 报错，删掉 `roots` 键即可。证据指针仍可按 `evidenceRoots` 检查项目外的文件是否存在，但那些文件的内容不会读进图。
 
@@ -789,7 +845,7 @@ bun run test:binary      # 编译 host 二进制并冒烟（较慢，单独跑�
 
 - **M1 内核**：完成。
 - **M2 可视化与回填**：`render` / `stats` / `doctor` / `import` 完成。
-- **M3 协作与接入**：`brief`、`mcp` 已完成；Claude Code 开工前查重 hook 示例见 [`docs/examples/claude-code-check-hook.md`](docs/examples/claude-code-check-hook.md)（项目级复制，不装入全局设置）。每个项目只读自己的 `.cairn/`。
+- **M3 协作与接入**：`brief`、`mcp`、`cairn-hook` 已完成；Claude Code 开工前查重 hook 示例见 [`docs/examples/claude-code-check-hook.md`](docs/examples/claude-code-check-hook.md)（项目级复制，不装入全局设置）。每个项目只读自己的 `.cairn/`。
 - **M4 可选**：交互式 HTML 视图、语义辅助、从日志起草节点。
 
 ---

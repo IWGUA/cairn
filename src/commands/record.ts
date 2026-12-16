@@ -280,6 +280,14 @@ export function cmdInit(root: string, ctx: Omit<Ctx, "session">): number {
 export function cmdLog(ctx: Ctx): number {
   const title = titleArg(ctx, "log");
   const bead = takeBead(ctx);
+  const hypRaw = getValues(ctx.args, "hyp");
+  const requireHypothesis = ctx.session.store.config.requireHypothesis === true;
+  if (requireHypothesis && !hypRaw.some((value) => value.trim() !== "")) {
+    throw new CairnError(
+      "hypothesis-required",
+      `已开启 requireHypothesis：cairn log 必须挂至少一条假设。先 cairn hyp "<标题>" --dir <方向> 建假设，再 cairn log "<实验>" --hyp <id>；或同一条命令写 --hyp new:<标题>`,
+    );
+  }
   const hasVerdict = hasValue(ctx.args, "verdict");
   const verdictRaw = getValue(ctx.args, "verdict") ?? "open";
   if (!isVerdictValue(verdictRaw)) {
@@ -323,7 +331,6 @@ export function cmdLog(ctx: Ctx): number {
     field: "--of",
     expect: ["experiment", "direction"],
   });
-  const hypRaw = getValues(ctx.args, "hyp");
   if (ofIds.length > 0 && hypRaw.every((value) => value.trim() === "")) {
     throw new CairnError("usage", "--of 需要至少一个 --hyp（已有假设，或 new:<解释标题>）");
   }
@@ -345,12 +352,12 @@ export function cmdLog(ctx: Ctx): number {
   node.hypothesis = resolveRefs(ctx, hypRaw, {
     field: "--hyp",
     expect: ["hypothesis"],
-    ...(ofIds.length > 0
+    ...(requireHypothesis || ofIds.length > 0
       ? {
           create: "hypothesis" as const,
           onCreate(created: AnyNode) {
             if (created.kind !== "hypothesis") return;
-            created.of = [...ofIds];
+            if (ofIds.length > 0) created.of = [...ofIds];
             if (created.direction.length === 0) {
               created.direction = explanationDirections(ctx, node.direction, ofIds);
             }

@@ -4,6 +4,7 @@
  *
  * 独立于 cairn。不写 `.cairn/`，不改判决，也不改 check 的退出码。
  * 要挂到实验上时，落盘前只读那个节点；写完再子进程调用本机 `cairn edit --artifact`。那不是证据。
+ * preflight 只读核对 manifest / prereg；gate 是调用方显式给的 shell 命令，不给不跑。
  */
 
 import { existsSync, readFileSync, unlinkSync } from "node:fs";
@@ -25,6 +26,7 @@ import {
   ledgerRow,
   noteRelativePath,
   nowTime,
+  parsePreflightInput,
   parseWindow,
   readProjectFile,
   renderNote,
@@ -35,8 +37,10 @@ import {
   type LedgerFields,
   type NoteFields,
   type NoteSection,
+  type PreflightInput,
   type WindowInput,
 } from "./note.ts";
+import { runPreflight, type PreflightReport } from "./preflight.ts";
 
 export interface IO {
   out(text: string): void;
@@ -66,7 +70,7 @@ const VERSION: string = (() => {
   } catch {
     // 独立拷贝运行时没有仓库 package.json。
   }
-  return "0.2.1";
+  return "0.3.0";
 })();
 
 type FlagKind = "bool" | "value";
@@ -122,6 +126,13 @@ const LEDGER_FLAGS: FlagSpec = {
   auth: "value",
   status: "value",
   note: "value",
+};
+
+const PREFLIGHT_FLAGS: FlagSpec = {
+  ...OUTPUT_FLAGS,
+  manifest: "value",
+  prereg: "value",
+  gate: "value",
 };
 
 function parseArgs(argv: readonly string[], spec: FlagSpec): ParsedArgs {
@@ -209,7 +220,12 @@ const WINDOW_EXAMPLE = `{
     "status": "完成",
     "note": ""
   },
-  "appends": [{ "file": "progress.md", "text": "窗108：不得判臂" }]
+  "appends": [{ "file": "progress.md", "text": "窗108：不得判臂" }],
+  "preflight": {
+    "manifest": "freeze/113/manifest.txt",
+    "prereg": "doc/ios26_research/window113-prereg-20261216.md",
+    "gate": "bash m13n_gate_check_chain36.sh"
+  }
 }`;
 
 function helpText(command?: string): string {
@@ -231,9 +247,28 @@ function helpText(command?: string): string {
       "",
       "time 缺省是现在的 HHMMSS。同一天同一标题已经有记录、又没给 time 和 file 时拒绝，避免账本多一行。--force 才另开一份。",
       "账本插在「日期」那张表的最后一行数据后面。表中间的空行不会把表切断。单元格里的竖线写成 \\|。",
+      "preflight（可选）在任何写入前先跑：只读核对 manifest / prereg，gate 只在显式给出时执行。失败就零写入。",
       "",
-      "JSON 范例（空字符串的键可以省略）:",
+      "JSON 范例（空字符串的键可以省略；不需要 preflight 就省略或写 null）:",
       WINDOW_EXAMPLE,
+    ].join("\n");
+  }
+  if (command === "preflight") {
+    return [
+      "cairn-record preflight — 写入前只读核对 manifest / prereg（可选 gate）",
+      "",
+      "用法:",
+      "  cairn-record preflight --manifest <相对路径> --prereg <相对路径> [--gate <shell命令>] [--json]",
+      "  cairn-record preflight --json -          标准输入读 JSON：{ manifest, prereg, gate? }",
+      "",
+      "只读检查，不写文件、不改图、不改判决。退出码只有 0 和 1。",
+      "manifest / prereg 必须是项目根内相对路径、文件存在，不能逃出项目根，也不能落在 .cairn/ 下。",
+      "manifest 每个非空行是 \"<32位hex md5>   <相对路径>\"（空白分隔）；逐行核对文件存在且 md5 一致。",
+      "prereg 必须出现在 manifest 里且 md5 匹配。",
+      "gate 是调用方显式提供的 shell 命令，在项目根用 sh -c 执行；只在显式给出、且前面检查都通过时执行。不给不跑。",
+      "",
+      "JSON 输入范例:",
+      `{ "manifest": "freeze/113/manifest.txt", "prereg": "doc/ios26_research/window113-prereg-20261216.md", "gate": "bash m13n_gate_check_chain36.sh" }`,
     ].join("\n");
   }
   if (command === "write") {
@@ -280,6 +315,7 @@ function helpText(command?: string): string {
     "  cairn-record window [--json -]          标准输入一份 JSON。cairn-record window --help 看范例",
     '  cairn-record write "<标题>"             只写记录。长正文用 --json -',
     "  cairn-record ledger --op start|end --file <路径>",
+    "  cairn-record preflight --manifest <相对路径> --prereg <相对路径> [--gate <shell命令>]",
     "",
     "各子命令的旗标和范例：cairn-record <命令> --help",
   ].join("\n");
@@ -533,6 +569,22 @@ interface RunSummary {
   link: { experiment: string; artifact: string; linked: boolean } | null;
 }
 
+function printPreflight(report: PreflightReport, json: boolean, io: IO): void {
+  if (json) {
+    io.out(JSON.stringify(report, null, 2));
+    return;
+  }
+  if (report.ok) {
+    const gate = report.gate?.ran ? ` · gate exit ${report.gate.exitCode}` : "";
+    io.out(
+      `✓ preflight 通过：manifest ${report.manifest}（${report.verified}/${report.entries} 项）· prereg ${report.prereg}${gate}`,
+    );
+    return;
+  }
+  io.out(`✗ preflight 没通过（${report.failures.length} 项）`);
+  for (const failure of report.failures) io.out(`  - [${failure.code}] ${failure.message}`);
+}
+
 function printSummary(io: IO, json: boolean, summary: RunSummary): void {
   if (json) {
     io.out(JSON.stringify(summary, null, 2));
@@ -655,6 +707,7 @@ function flagWindow(args: ParsedArgs, now: Date): WindowInput {
     sections,
     ledger: null,
     appends: [],
+    preflight: null,
   };
 }
 
@@ -704,6 +757,13 @@ function assertNoWriteFlags(args: ParsedArgs): void {
 }
 
 function runWindow(root: string, input: WindowInput, dryRun: boolean, force: boolean, json: boolean, io: IO): number {
+  if (input.preflight) {
+    const report = runPreflight(root, input.preflight);
+    if (!report.ok) {
+      const detail = report.failures.map((failure) => `[${failure.code}] ${failure.message}`).join("；");
+      throw new NoteError("preflight-failed", `preflight 没通过，没有写任何文件：${detail}`, { preflight: report });
+    }
+  }
   const record = planRecord(root, input, force);
   const ledgerFields = input.ledger
     ? { ...input.ledger, note: input.ledger.note.trim() || record.relative }
@@ -763,6 +823,9 @@ const VALUE_FLAGS = new Set([
   "auth",
   "status",
   "note",
+  "manifest",
+  "prereg",
+  "gate",
 ]);
 
 /** 子命令可以写在全局选项后面，和 cairn 一样。`--json -` 仍是输入，不把后面的子命令吃掉。 */
@@ -897,6 +960,38 @@ export async function main(argv: readonly string[], io: IO = defaultIO, stdinTex
         fields = flagLedger(args, now);
       }
       return ledgerOnly(rootOf(args), fields, args.bools.has("dry-run"), json, io);
+    }
+    if (command === "preflight") {
+      const inputSplit = splitJsonInput(argsAfter);
+      const args = parseArgs(inputSplit.rest, PREFLIGHT_FLAGS);
+      json = args.bools.has("json") || inputSplit.jsonIn !== undefined;
+      if (args.bools.has("help")) {
+        io.out(helpText("preflight"));
+        return 0;
+      }
+      if (args.bools.has("version")) {
+        io.out(`cairn-record ${VERSION}`);
+        return 0;
+      }
+      if (args.positionals.length > 0) throw new NoteError("usage", "preflight 不收位置参数");
+      let input: PreflightInput;
+      if (inputSplit.jsonIn !== undefined) {
+        const used = ["manifest", "prereg", "gate"].filter((name) => args.values.has(name));
+        if (used.length > 0) throw new NoteError("usage", `已经用 --json 读入了，不要再写 --${used[0]}`);
+        const raw = parseJson(await readJsonText(inputSplit.jsonIn, stdinText));
+        const parsed = parsePreflightInput(raw);
+        if (!parsed) throw new NoteError("bad-json", "preflight 需要 JSON 对象");
+        input = parsed;
+      } else {
+        input = {
+          manifest: last(args, "manifest") ?? "",
+          prereg: last(args, "prereg") ?? "",
+          gate: last(args, "gate") ?? "",
+        };
+      }
+      const report = runPreflight(rootOf(args), input);
+      printPreflight(report, json, io);
+      return report.ok ? 0 : 1;
     }
     throw new NoteError("unknown-command", `未知命令: ${command}\n运行 cairn-record --help 查看命令`);
   } catch (error) {

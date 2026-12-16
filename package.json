@@ -1,12 +1,13 @@
 {
   "name": "cairn",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "探索路线图 CLI：两层属性图，记录方向、假设、实验、卡点与结论",
   "type": "module",
   "bin": {
     "cairn": "./src/cli.ts",
     "cairn-tree": "./src/tree-cli.ts",
-    "cairn-record": "./src/record-cli.ts"
+    "cairn-record": "./src/record-cli.ts",
+    "cairn-hook": "./src/hook-cli.ts"
   },
   "files": [
     "src",

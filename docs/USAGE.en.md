@@ -98,7 +98,16 @@ cairn log "Disable sourcemaps to shorten build" \
 - `--artifact <label>|<pointer>` records a file this experiment produced. It is not `--evidence` and not `--ran`: the pointer is not what closed the verdict, and it does not change `check`'s exit code. Add one later with `edit --artifact`, drop the same line with `--artifact-remove`. A line missing the label or the pointer is rejected; a bad line already in the file makes the whole node unreadable.
 - New nodes and `import` reject impossible Gregorian dates such as `2026-13-01` and `2026-02-30`; leap day `2024-02-29` is accepted. A bad date already in a file is reported by `doctor` as `bad-date` and is not rewritten.
 
+**Required hypothesis (opt-in)**: off by default (`requireHypothesis` absent means off). After `cairn config set requireHypothesis true` (also accepts `1` / `false` / `0`):
+
+- `cairn log` must carry at least one non-empty `--hyp <id>` or `--hyp new:<title>`; otherwise it exits 1 and the error gives the next step: `cairn hyp "<title>" --dir <direction>` then `cairn log ... --hyp <id>`, or `--hyp new:<title>` in the same command. While the flag is on, a standalone `--hyp new:<title>` creates the hypothesis and attaches it in the same command (direction taken from `--dir`); while off, standalone `--hyp` still rejects `new:` and only creates it together with `--of`.
+- `cairn edit <experiment> --hyp-remove ...` cannot remove the experiment's last hypothesis; the error says at least one must remain.
+- `cairn doctor` reports `experiment-no-hypothesis` (warning) for experiments with no hypothesis and never backfills old nodes.
+- When off, behavior is unchanged; existing graphs and `cairn import` are unaffected. `cairn config get requireHypothesis` reads `false` when unset.
+
 A window note is not a node. `cairn-record` is a separate binary, not a `cairn` subcommand. It writes the note, one ledger row, and caller-named appends in the project tree. It does not read `.cairn/`, and its exit codes are only 0 and 1. The reading section is prose, not a verdict. Passing `experiment` checks that `cairn` is on `PATH` and the node is an experiment before anything is written. It then calls `cairn edit --artifact`; that pointer is not evidence. A failed edit rolls the files back. A ledger row is inserted after the last data row of the date table, so a blank line does not split the table. `cairn-record window --help` prints a full JSON example. See [0035](decisions/0035-a-record-is-not-a-node.md).
+
+`cairn-record preflight --manifest <relative path> --prereg <relative path> [--gate <shell command>]` (or `--json -` reading `{ manifest, prereg, gate? }`) is a read-only check before writing; exit codes are 0 and 1. Every non-empty manifest line is `<32-hex md5>   <relative path>` (whitespace separated); each file must exist with matching md5; `prereg` must appear in the manifest and match md5; manifest / prereg inputs and manifest paths must be relative to the project root, must not escape it, and the manifest / prereg inputs must not live under `.cairn/`. Failures list each item and exit 1. `gate` is a shell command **explicitly supplied by the caller**: it runs via `sh -c` in the project root only when explicitly given and after earlier checks pass; **omit it and it does not run**. A failing gate includes a tail of its output. `window` JSON may include `"preflight": { "manifest": "...", "prereg": "...", "gate": "..." }`: the same checks run before any write (record file / ledger row / appends / `cairn edit` link); on failure nothing is written, no ledger row is appended, `cairn edit` is not called, exit 1, and JSON `error.details.preflight` explains why. `gate` again runs only when explicitly given.
 
 Verdict on an existing open experiment:
 
@@ -138,9 +147,11 @@ cairn doctor --fix-hints    # print fix commands only; never executes them
 cairn config set evidenceRoots.memory ~/notes/memory
 cairn config get evidenceRoots.memory
 cairn config set conditions.ios 26.0
+cairn config set requireHypothesis true
 ```
 
 - `config set` writes `.cairn/config.json` atomically, preserves unknown fields and version 1, and expands `~`.
+- `requireHypothesis` is off by default (`config get` reads `false` when unset); see §2.2 for the rules when enabled.
 - Every `doctor --json` issue carries `id/code/evidence/reason/field/repo/suggestedCommand`; `--fix-hints` adds `fix:` lines to text output.
 - Untracked `test_records` suggest `git -C <repo> add -f <path>`; missing method suggests `cairn edit <id> --method ...`; orphan hypotheses suggest `cairn log ... --hyp <id>`. The CLI never runs these commands.
 
@@ -282,6 +293,44 @@ cp -r .claude/skills/cairn /path/to/your-research-project/.claude/skills/
 
 - If `.cairn/` exists, run **`cairn check` before trying a path**; record with **`cairn log`**; respect exit codes `3` and `4`.
 - A copy under `~/.claude/skills/cairn/` is optional; treat the repo path as source of truth.
+
+### cairn-hook (Claude Code hook adapter)
+
+`cairn-hook` is a sibling binary, not a `cairn` subcommand; it imports no graph modules and never writes `.cairn/`. See [0036](decisions/0036-a-hook-is-not-a-node.md).
+
+```bash
+cairn-hook pre-tool-use     # stdin PreToolUse JSON, stdout one decision JSON, always exit 0
+cairn-hook session-start    # stdin SessionStart JSON; runs cairn brief when available and returns additionalContext, always exit 0
+cairn-hook print-settings   # prints the project-level .claude/settings.json snippet; writes no files
+```
+
+- `pre-tool-use`: for `Bash`, any segment whose program basename is `cairn` / `cairn.exe` and whose first subcommand is `log` (supports full paths, `FOO=bar` prefixes, global flags such as `--root <value>`, multi-segment commands, and quotes) must carry a non-empty `--hyp <value>` or `--hyp=<value>`; otherwise the whole command is denied with a hint to run `cairn hyp ...` then `cairn log --hyp ...` (or `--hyp new:<title>`). Any violating segment denies. For `Write` / `Edit` / `MultiEdit`, a normalized `file_path` under `.cairn/nodes/` is denied with a hint to use the cairn CLI. Other tools, bad JSON, missing fields, and uncertain parses (`$()`, backticks, heredocs, subshells, unclosed quotes) or non-cairn commands are silent exit 0 (fail open).
+- `session-start`: runs `cairn brief` with the hook's `cwd` / `project_dir` and returns `<hookSpecificOutput hookEventName="SessionStart" additionalContext="...">`. When cairn is not on `PATH`, the project is uninitialized, or brief fails, it is silent exit 0 and never runs `init`.
+- Merge the output of `cairn-hook print-settings` into the **project-level** `.claude/settings.json`:
+
+```json
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Edit|Write|MultiEdit",
+        "hooks": [
+          { "type": "command", "command": "cairn-hook pre-tool-use" }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          { "type": "command", "command": "cairn-hook session-start" }
+        ]
+      }
+    ]
+  }
+}
+```
+
+**Project `.claude/settings.json` only; do not install into global `~/.claude/settings.json`.** The hook is a safety net, not a replacement for `cairn check` / `cairn log`; when parsing is uncertain it stays out of the way.
 
 ### MCP server
 

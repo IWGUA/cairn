@@ -137,9 +137,31 @@ export function collectHealth(graph: Ctx["session"]["graph"], evidenceOptions: E
       details: { id: node.id, field: "date", reason: "bad-date" },
     });
   }
+  // 只有 config 显式开启 requireHypothesis 才报；旧节点不自动回填。
+  const hypothesisWarnings: LoadIssue[] =
+    evidenceOptions.config.requireHypothesis === true
+      ? graph
+          .experiments()
+          .filter((experiment) => experiment.hypothesis.length === 0)
+          .map((experiment) => ({
+            severity: "warning" as const,
+            code: "experiment-no-hypothesis",
+            message: `${experiment.id}: 没有挂假设（已开启 requireHypothesis）。用 cairn edit ${experiment.id} --hyp <假设> 补挂`,
+            ...(experiment.file ? { file: experiment.file } : {}),
+            details: { id: experiment.id, field: "hypothesis", reason: "experiment-no-hypothesis" },
+          }))
+      : [];
 
   const seen = new Set<string>();
-  const issues = [...graph.issues, ...graph.invariantIssues(), ...evidence, ...methodWarnings, ...beadWarnings, ...dateWarnings]
+  const issues = [
+    ...graph.issues,
+    ...graph.invariantIssues(),
+    ...evidence,
+    ...methodWarnings,
+    ...beadWarnings,
+    ...dateWarnings,
+    ...hypothesisWarnings,
+  ]
     .filter((item) => {
       const key = `${item.code}\u0000${item.message}`;
       if (seen.has(key)) return false;

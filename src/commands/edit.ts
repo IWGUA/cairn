@@ -426,10 +426,21 @@ export function cmdEdit(ctx: Ctx): number {
     case "experiment": {
       const experiment = node as ExperimentNode;
       if (hypAddIds.length > 0 || hypRemoveIds.length > 0) {
-        experiment.hypothesis = [...new Set([
+        const nextHypothesis = [...new Set([
           ...experiment.hypothesis.filter((id) => !hypRemoveIds.includes(id)),
           ...hypAddIds.filter((id) => !hypRemoveIds.includes(id)),
         ])];
+        if (
+          ctx.session.store.config.requireHypothesis === true &&
+          experiment.hypothesis.length > 0 &&
+          nextHypothesis.length === 0
+        ) {
+          throw new CairnError(
+            "hypothesis-required",
+            `已开启 requireHypothesis：实验 ${experiment.id} 至少要保留一条假设，不能把最后一个假设摘掉。先 cairn edit ${experiment.id} --hyp <新假设> 挂上别的，再摘这一条`,
+          );
+        }
+        experiment.hypothesis = nextHypothesis;
       }
       if (dirAddIds.length > 0 || dirRemoveIds.length > 0) {
         experiment.direction = [...new Set([

@@ -104,7 +104,16 @@ cairn log "关闭 sourcemap 能否缩短构建" \
 - 坏测量落在哪一段，用 `edit --poison-scope "<一句>"`，写进 `poisonScope`。这不是 `scope`：只能记在已经标成测量不可信的实验上，不改 `check` 的退出码；没写不等于坏测量到处都算数，写了也不把 exit 4 变回 3。搜到这句话只是正文命中。`--poison-scope ""` 只去掉这句，`--poison-clear` 连标记一起去掉。
 - 新建和 `import` 拒绝不存在的公历日，例如 `2026-13-01`、`2026-02-30`；闰年 `2024-02-29` 接受。已经写在文件里的坏日期，`doctor` 报 `bad-date`，不自动改。
 
+**假设必填（opt-in）**：默认关闭（`requireHypothesis` 不存在即关闭）。`cairn config set requireHypothesis true`（也收 `1` / `false` / `0`）之后：
+
+- `cairn log` 必须带至少一条非空 `--hyp <id>` 或 `--hyp new:<标题>`，缺了 exit 1，报错给出 `cairn hyp "<标题>" --dir <方向>` 再 `cairn log ... --hyp <id>`，或同命令 `--hyp new:<标题>` 的下一步。开启时单独的 `--hyp new:<标题>` 会同命令新建假设并挂上（方向取自 `--dir`）；关闭时单独的 `--hyp` 仍不接受 `new:`，只在同时给了 `--of` 时新建。
+- `cairn edit <实验> --hyp-remove …` 不能摘掉实验的最后一个假设，报错要求至少保留一条。
+- `cairn doctor` 对没有挂假设的实验报 `experiment-no-hypothesis`（warning，不自动回填旧节点）。
+- 关闭时行为与之前一致；已有图和 `cairn import` 不受影响。`cairn config get requireHypothesis` 未设置时读 `false`。
+
 窗记录、账本和进度追加不进 `log`。用另一条命令 `cairn-record`（`bun link` 之后在 PATH 上）。它不读 `.cairn/`，退出码只有 0 和 1。`window` 从标准输入读一份 JSON，一次写下记录文件、账本一行和 `appends`。九个章节每次都写，空的也留标题。`判决段` 不是 `verdict`。要让图知道这份文件，JSON 里带 `experiment`。落盘前先确认 PATH 上有 cairn、该节点是实验；对不上就不写。通过后才调 `cairn edit --artifact`，那是产物指针，不是证据。挂接失败会把这次写下的文件改回去。账本加在「日期」表最后一行数据后面，空行不会把表切断。`cairn-record window --help` 有一份完整 JSON。没带实验就不碰图。取舍见 [0035](decisions/0035-a-record-is-not-a-node.md)。
+
+`cairn-record preflight --manifest <相对路径> --prereg <相对路径> [--gate <shell命令>]`（或 `--json -` 读 `{ manifest, prereg, gate? }`）是写入前的只读检查：manifest 每个非空行是 `<32位hex md5>   <相对路径>`（空白分隔），逐行核对文件存在且 md5 一致；prereg 必须在 manifest 里且 md5 匹配；manifest / prereg 及 manifest 行内路径必须是项目根内相对路径、不逃出根，manifest / prereg 输入不能落在 `.cairn/` 下。失败列出具体失败项，exit 1。`gate` 是调用方**显式提供的 shell 命令**，只在显式给出、且前面的检查都通过时，在项目根用 `sh -c` 执行；**不给不跑**；失败时带命令输出尾部摘要。`window` JSON 可加可选 `"preflight": { "manifest": "...", "prereg": "...", "gate": "..." }`：在任何写入（记录文件 / 账本行 / appends / `cairn edit` 挂接）之前先跑同一套检查；失败则零写入、不追加账本、不调 `cairn edit`，exit 1，JSON 的 `error.details.preflight` 说明失败原因。`gate` 同样只在显式给出时执行。
 
 给**已有、未定案**实验定判：
 
@@ -147,9 +156,11 @@ cairn doctor --fix-hints    # 只打印修复命令，不执行
 cairn config set evidenceRoots.memory ~/notes/memory
 cairn config get evidenceRoots.memory
 cairn config set conditions.ios 26.0
+cairn config set requireHypothesis true
 ```
 
 - `config set` 原子写 `.cairn/config.json`，保留未知字段与 version 1；`~` 会展开。
+- `requireHypothesis` 默认关闭（`config get` 未设置时读 `false`）；开启后的规则见 §2.2。
 - `doctor --json` 每条 issue 带 `id/code/evidence/reason/field/repo/suggestedCommand`；`--fix-hints` 在文本输出里附 `fix:` 命令。
 - 未入库的 `test_records` 建议 `git -C <repo> add -f <path>`；缺 method 建议 `cairn edit <id> --method ...`；孤立假设建议 `cairn log ... --hyp <id>`。CLI 不会自动执行这些命令。
 
@@ -296,6 +307,44 @@ cp -r .claude/skills/cairn /path/to/your-research-project/.claude/skills/
 
 - 有 `.cairn/` 时，**动手试路线前先** `cairn check`；记录用 `cairn log`；遵守退出码 3/4。
 - 本机若还保留 `~/.claude/skills/cairn/`，可与仓库版本对齐：以 Git 里 `.claude/skills/cairn` 为准。
+
+### cairn-hook（Claude Code hook 适配器）
+
+`cairn-hook` 是同级的独立 bin（不是 `cairn` 子命令；不 import 图模块，不写 `.cairn/`）。取舍见 [0036](decisions/0036-a-hook-is-not-a-node.md)。
+
+```bash
+cairn-hook pre-tool-use     # stdin 读 PreToolUse JSON，stdout 输出单个决定 JSON，恒 exit 0
+cairn-hook session-start    # stdin 读 SessionStart JSON；能跑 cairn brief 时注入 additionalContext，恒 exit 0
+cairn-hook print-settings   # 打印项目级 .claude/settings.json 片段，不写文件
+```
+
+- `pre-tool-use`：`Bash` 中 basename 为 `cairn` / `cairn.exe` 且首个子命令为 `log` 的段（支持完整路径、`FOO=bar` 前缀、`--root <值>` 等全局 flag、多段命令与引号）缺非空 `--hyp <值>` 或 `--hyp=<值>` 时，整条 deny 并给出先 `cairn hyp ...` 再 `cairn log --hyp ...`（或 `--hyp new:<标题>`）的提示；多段里任一段违规就 deny。`Write` / `Edit` / `MultiEdit` 的 `file_path` 规范化后落在 `.cairn/nodes/` 下就 deny，提示不要手改、改用 cairn CLI。其它工具、坏 JSON、缺字段，以及解析不确定（`$()`、反引号、heredoc、子 shell、未闭合引号等）或非 cairn 命令，静默 exit 0（fail open）。
+- `session-start`：以 hook 输入的 `cwd` / `project_dir` 为 cwd 跑 `cairn brief`，输出 `<hookSpecificOutput hookEventName="SessionStart" additionalContext="...">`。PATH 上没有 cairn、项目未初始化或 brief 失败都静默 exit 0，不自动 `init`。
+- 把 `cairn-hook print-settings` 的输出合并进**项目级** `.claude/settings.json`：
+
+```json
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Edit|Write|MultiEdit",
+        "hooks": [
+          { "type": "command", "command": "cairn-hook pre-tool-use" }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          { "type": "command", "command": "cairn-hook session-start" }
+        ]
+      }
+    ]
+  }
+}
+```
+
+**只放项目 `.claude/settings.json`，不要装到全局 `~/.claude/settings.json`。** hook 是安全网，不替代 `cairn check` / `cairn log`；解析不确定时宁可不拦。
 
 ### MCP server
 
