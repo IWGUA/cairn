@@ -775,6 +775,14 @@ function seededRunLines(node: AnyNode): string[] {
     .map((run) => `   这次的种子: ${formatRunRecord(run)}`);
 }
 
+/** 命中时只把写了命令的那几条写出来。没写命令不提，也不当成空命令。 */
+function commandedRunLines(node: AnyNode): string[] {
+  if (node.kind !== "experiment") return [];
+  return node.runs
+    .filter((run) => run.command.trim())
+    .map((run) => `   这次的命令: ${formatRunRecord(run)}`);
+}
+
 function checkItemLines(ctx: Ctx, item: CheckItem): string[] {
   const graph = ctx.session.graph;
   const node = item.node;
@@ -793,6 +801,7 @@ function checkItemLines(ctx: Ctx, item: CheckItem): string[] {
   const poisonScope = item.signals.poisonedEvidence?.poisonScope?.trim() ?? "";
   if (poisonScope) lines.push(`   测量范围: ${poisonScope}`);
   lines.push(...seededRunLines(node));
+  lines.push(...commandedRunLines(node));
   lines.push(...voidedRunLines(node));
   lines.push(...continuationLines(graph, node));
   lines.push(...replicationLines(graph, node));
@@ -927,6 +936,13 @@ export function cmdCheck(ctx: Ctx): number {
                 .map((run) => formatRunRecord(run)),
             }
           : {}),
+        ...(item.node.kind === "experiment" && item.node.runs.some((run) => run.command.trim())
+          ? {
+              commandedRuns: item.node.runs
+                .filter((run) => run.command.trim())
+                .map((run) => formatRunRecord(run)),
+            }
+          : {}),
         ...(item.node.kind === "experiment" && item.node.runs.some((run) => run.invalidReason.trim())
           ? {
               voidedRuns: item.node.runs
@@ -1049,8 +1065,9 @@ export function cmdWhy(ctx: Ctx): number {
       lines.push("   跑过:");
       for (const run of node.runs) {
         const seed = run.seed.trim() ? "（种子，不是判决）" : "";
+        const command = run.command.trim() ? "（命令，不是判决）" : "";
         const note = run.invalidReason.trim() ? "（数字不算，不是判决）" : "";
-        lines.push(`     - ${formatRunRecord(run)}${seed}${note}`);
+        lines.push(`     - ${formatRunRecord(run)}${seed}${command}${note}`);
       }
     }
     if (node.artifacts.length > 0) {

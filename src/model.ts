@@ -286,6 +286,7 @@ export type RunStatus = (typeof RUN_STATUSES)[number];
  * 挂在实验上的一次跑。一行一条，日志只留指针。
  * where 是在哪跑的标签（runner、机器名）；空串表示没写。
  * seed 是这一次的种子。空串表示没写。不是方法，也不是判决。
+ * command 是这一次实际跑的命令。空串表示没写。不是方法，也不是判决。没写也不是空命令。
  * invalidReason 是「这一次的数字不算」。空串表示没这么说。不是判决，也不是测量不可信。
  */
 export interface RunRecord {
@@ -293,6 +294,7 @@ export interface RunRecord {
   where: string;
   pointer: string;
   seed: string;
+  command: string;
   invalidReason: string;
 }
 
@@ -316,7 +318,9 @@ export function isRunStatusValue(value: string): value is RunStatus {
  * 在哪可省（`状态|指针`），指针可省（`状态@在哪`）。
  * 这一次的种子紧挨在指针后面：`状态@在哪|指针~seed`。没有指针也可以：`状态@在哪~seed`。
  * 种子在第一个 `~` 处开始，所以在哪、指针和种子里面都不能再写这个符号。没写种子不是 seed 0。
- * 这一次的数字不算时，原因紧挨在状态后面：`状态#原因@在哪|指针~seed`。
+ * 这一次实际跑的命令紧挨在种子后面：`状态@在哪|指针~seed~~命令`。没有种子也可以：`状态@在哪|指针~~命令`。
+ * 命令在第一个 `~~` 处开始，所以在哪、指针和种子里面都不能再写这两个连着的符号。命令自己可以写 `~`。没写命令不是空命令。
+ * 这一次的数字不算时，原因紧挨在状态后面：`状态#原因@在哪|指针~seed~~命令`。
  * 原因在第一个 `@` 或 `|` 之前结束，所以原因里面不能写这两个符号。
  * 状态必填。合法返回记录，否则返回给用户看的原因。
  *
@@ -330,12 +334,28 @@ export function parseRunRecord(value: string): { record: RunRecord | null; error
   const text = value.trim();
   if (!text) return { record: null, error: "跑的记录不能为空" };
   if (/[\n\r]/.test(text)) return { record: null, error: `跑的记录 "${text}" 不能跨行` };
-  const tilde = text.indexOf("~");
+  const commandAt = text.indexOf("~~");
+  let command = "";
+  let head = text;
+  if (commandAt >= 0) {
+    command = text.slice(commandAt + 2).trim();
+    head = text.slice(0, commandAt).trim();
+    if (!command) {
+      return {
+        record: null,
+        error: `跑的记录 "${text}" 写了命令，但没写是哪一条。格式是 状态@在哪|指针~~命令，例如 completed@runner|runs://id~~python eval.py`,
+      };
+    }
+    if (/[\n\r]/.test(command)) {
+      return { record: null, error: `跑的记录 "${text}" 的命令不能跨行` };
+    }
+  }
+  const tilde = head.indexOf("~");
   let seed = "";
-  let rest = text;
+  let rest = head;
   if (tilde >= 0) {
-    seed = text.slice(tilde + 1).trim();
-    rest = text.slice(0, tilde).trim();
+    seed = head.slice(tilde + 1).trim();
+    rest = head.slice(0, tilde).trim();
     if (!seed) {
       return {
         record: null,
@@ -382,14 +402,15 @@ export function parseRunRecord(value: string): { record: RunRecord | null; error
   } else if (bar >= 0) {
     pointer = rest.slice(bar + 1).trim();
   }
-  return { record: { status: statusText, where, pointer, seed, invalidReason }, error: null };
+  return { record: { status: statusText, where, pointer, seed, command, invalidReason }, error: null };
 }
 
-/** 写回一行。空的「在哪」、空指针、空种子、空原因都省掉，读回来仍是同一条。 */
+/** 写回一行。空的「在哪」、空指针、空种子、空命令、空原因都省掉，读回来仍是同一条。 */
 export function formatRunRecord(record: RunRecord): string {
   const where = record.where.trim();
   const pointer = record.pointer.trim();
   const seed = (record.seed ?? "").trim();
+  const command = (record.command ?? "").trim();
   const reason = (record.invalidReason ?? "").trim();
   const head = reason ? `${record.status}#${reason}` : record.status;
   let line: string;
@@ -397,7 +418,8 @@ export function formatRunRecord(record: RunRecord): string {
   else if (where) line = `${head}@${where}`;
   else if (pointer) line = `${head}|${pointer}`;
   else line = head;
-  return seed ? `${line}~${seed}` : line;
+  if (seed) line = `${line}~${seed}`;
+  return command ? `${line}~~${command}` : line;
 }
 
 /**
@@ -434,6 +456,7 @@ export function sameRunRecord(left: RunRecord, right: RunRecord): boolean {
     left.where.trim() === right.where.trim() &&
     left.pointer.trim() === right.pointer.trim() &&
     (left.seed ?? "").trim() === (right.seed ?? "").trim() &&
+    (left.command ?? "").trim() === (right.command ?? "").trim() &&
     (left.invalidReason ?? "").trim() === (right.invalidReason ?? "").trim()
   );
 }

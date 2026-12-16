@@ -213,6 +213,8 @@ export interface TreeRun {
   pointer: string;
   /** 这一次的种子。空串表示没写。不是方法，也不是判决。没写不是 seed 0。 */
   seed: string;
+  /** 这一次实际跑的命令。空串表示没写。不是方法，也不是判决。没写不是空命令。 */
+  command: string;
   /** 这一次跑的数字不算。空串表示没这么说。不是判决，也不是测量不可信。 */
   invalidReason: string;
 }
@@ -233,12 +235,25 @@ function parseTreeRun(value: string): { run: TreeRun | null; error: string | nul
   const text = value.trim();
   if (!text) return { run: null, error: "跑的记录不能为空" };
   if (/[\n\r]/.test(text)) return { run: null, error: `跑的记录 "${text}" 不能跨行` };
-  const tilde = text.indexOf("~");
+  const commandAt = text.indexOf("~~");
+  let command = "";
+  let head = text;
+  if (commandAt >= 0) {
+    command = text.slice(commandAt + 2).trim();
+    head = text.slice(0, commandAt).trim();
+    if (!command) {
+      return {
+        run: null,
+        error: `跑的记录 "${text}" 写了命令，但没写是哪一条。格式是 状态@在哪|指针~~命令，例如 completed@runner|runs://id~~python eval.py`,
+      };
+    }
+  }
+  const tilde = head.indexOf("~");
   let seed = "";
-  let rest = text;
+  let rest = head;
   if (tilde >= 0) {
-    seed = text.slice(tilde + 1).trim();
-    rest = text.slice(0, tilde).trim();
+    seed = head.slice(tilde + 1).trim();
+    rest = head.slice(0, tilde).trim();
     if (!seed) {
       return {
         run: null,
@@ -285,7 +300,7 @@ function parseTreeRun(value: string): { run: TreeRun | null; error: string | nul
   } else if (bar >= 0) {
     pointer = rest.slice(bar + 1).trim();
   }
-  return { run: { status, where, pointer, seed, invalidReason }, error: null };
+  return { run: { status, where, pointer, seed, command, invalidReason }, error: null };
 }
 
 function treeRuns(value: unknown, id: string): TreeRun[] {
@@ -2232,8 +2247,9 @@ function experimentBody(ctx: RenderCtx, entry: TreeEntry, experiment: Experiment
       const where = run.where ? `@${run.where}` : "";
       const pointer = run.pointer ? ` ${run.pointer}` : "";
       const seed = run.seed.trim() ? ` 种子 ${run.seed.trim()}` : "";
+      const command = run.command.trim() ? ` 命令 ${run.command.trim()}` : "";
       const invalid = run.invalidReason.trim() ? `（不算: ${run.invalidReason.trim()}）` : "";
-      lines.push(`  - ${run.status}${where}${pointer}${seed}${invalid}`);
+      lines.push(`  - ${run.status}${where}${pointer}${seed}${command}${invalid}`);
     }
   }
   if (experiment.artifacts.length > 0) {

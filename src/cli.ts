@@ -98,7 +98,7 @@ const FLAG_HELP: Record<string, string> = {
   "rules-out":
     "这条还成立的结论旁边，哪次已经定案否定的实验是别再走的死路（可重复）。不是 --withstands：顶住是反证在质疑这条结论。也不是 --objects 或 --broken-by。不改 check 退出码。对象的范围不会被收成到处都不行",
   "rules-out-remove": "edit 摘除排除（可重复）",
-  ran: "一次跑的存档，格式 状态@在哪|指针（可重复）。种子写成 状态@在哪|指针~seed，没写不是 seed 0。这一次的数字不算写成 状态#原因。只记记录，不启动进程，也不改判决",
+  ran: "一次跑的存档，格式 状态@在哪|指针（可重复）。种子写成 状态@在哪|指针~seed，没写不是 seed 0。这一次的命令写成 状态@在哪|指针~~命令，没写不是空命令，也不是 method。这一次的数字不算写成 状态#原因。只记记录，不启动进程，也不改判决",
   "ran-remove": "edit 摘除一条跑的记录（可重复，须与写入时同一行）",
   artifact: "一份产物，格式 产物|指针（可重复）。不是 --evidence：只记文件在哪，不改判决",
   "artifact-remove": "edit 摘除一份产物（可重复，须与写入时同一行）",
@@ -178,7 +178,7 @@ const COMMANDS: Record<string, CommandSpec> = {
   log: {
     summary: "记录一次实验，可一步到定案",
     usage:
-      'cairn log "<标题>" [--verdict …] [--final] [--reopen "<一句>"] [--exit "<一句>"] [--scope "<一句>"] [--confidence low|medium|high] [--of <观察>] [--hyp new:<解释>] [--against <实验>] [--inspired-by <实验或结论>] [--continues <实验或结论>] [--replicates <实验或结论>] [--uses <实验或结论>] [--relies-on <实验或结论>] [--ran 状态@在哪|指针~seed] [--artifact 产物|指针] [--bead bd-…] [--hits …] [--yields …] …',
+      'cairn log "<标题>" [--verdict …] [--final] [--reopen "<一句>"] [--exit "<一句>"] [--scope "<一句>"] [--confidence low|medium|high] [--of <观察>] [--hyp new:<解释>] [--against <实验>] [--inspired-by <实验或结论>] [--continues <实验或结论>] [--replicates <实验或结论>] [--uses <实验或结论>] [--relies-on <实验或结论>] [--ran 状态@在哪|指针~seed~~命令] [--artifact 产物|指针] [--bead bd-…] [--hits …] [--yields …] …',
     flags: {
       verdict: "value",
       final: "bool",
