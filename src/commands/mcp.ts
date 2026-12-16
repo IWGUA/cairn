@@ -94,6 +94,11 @@ const TOOLS: ToolDefinition[] = [
           description:
             "Experiment or finding whose result this run used. Not a premise: the other side being superseded does not reopen this run, and check's exit code stays the same. A usage cycle is rejected.",
         },
+        reliesOn: {
+          ...STRING_OR_ARRAY,
+          description:
+            "Experiment or finding this run's work rests on still standing. Not a premise and not uses: the other side being superseded does not reopen this run or change check's exit code, but the link says the work should be reread. A reliance cycle is rejected, and the same node cannot be both used and relied on.",
+        },
         ran: {
           ...STRING_OR_ARRAY,
           description:
@@ -299,6 +304,7 @@ function toolArgs(name: string, input: Record<string, unknown>, root: string): s
       addList(args, "--continues", input.continues);
       addList(args, "--replicates", input.replicates);
       addList(args, "--uses", input.uses);
+      addList(args, "--relies-on", input.reliesOn);
       addList(args, "--ran", input.ran);
       addList(args, "--artifact", input.artifact);
       for (const flag of ["method", "result", "commit", "date", "id", "body", "reopen", "exit", "scope", "confidence"]) {

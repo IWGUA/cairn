@@ -48,6 +48,7 @@ import {
   assertWithstandsDistinct,
   assertWithstandsLink,
   assertInspirationLink,
+  assertRelianceLink,
   assertReplicationLink,
   assertUsageLink,
   findOne,
@@ -386,6 +387,11 @@ export function cmdLog(ctx: Ctx): number {
     expect: ["experiment", "finding"],
   });
   assertUsageLink(ctx.session.graph, node.id, node.uses);
+  node.reliesOn = resolveRefs(ctx, getValues(ctx.args, "relies-on"), {
+    field: "--relies-on",
+    expect: ["experiment", "finding"],
+  });
+  assertRelianceLink(ctx.session.graph, node.id, node.reliesOn, node.uses);
   node.runs = takeRuns(ctx);
   node.artifacts = takeArtifacts(ctx);
   node.hits = resolveRefs(ctx, node.hits, {
@@ -459,6 +465,7 @@ export function cmdVerdict(ctx: Ctx): number {
     continues: [...experiment.continues],
     replicates: [...experiment.replicates],
     uses: [...experiment.uses],
+    reliesOn: [...experiment.reliesOn],
     hits: [...experiment.hits],
     yields: [...experiment.yields],
     assumes: [...experiment.assumes],

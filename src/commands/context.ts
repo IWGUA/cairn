@@ -608,6 +608,47 @@ export function assertInspirationLink(
   }
 }
 
+/**
+ * 依靠不能绕回这条实验。已有环由 doctor 报，这里只拦即将写入的那一跳。
+ * 同一条不能既记用过又记依靠。已有的冲突由 doctor 报。
+ */
+export function assertRelianceLink(
+  graph: Graph,
+  experimentId: string,
+  targetIds: readonly string[],
+  uses: readonly string[],
+): void {
+  const next = new Set(targetIds);
+  const both = uses.filter((id) => next.has(id));
+  if (both.length > 0) {
+    throw new CairnError(
+      "relies-conflict",
+      `同一条不能既用过又依靠 ${both.join("、")}。用过不是依靠：一个只说数字进了这次，一个说对方不再成立时这次要重看`,
+    );
+  }
+  if (experimentId && next.has(experimentId)) {
+    throw new CairnError("relies-cycle", "实验不能依靠自己");
+  }
+  const seen = new Set<string>();
+  const stack = [...targetIds];
+  while (stack.length > 0) {
+    const id = stack.pop()!;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    if (experimentId && id === experimentId) {
+      throw new CairnError(
+        "relies-cycle",
+        `依靠绕回了 ${experimentId}。依靠不是前提，也不能成环`,
+      );
+    }
+    const node = graph.node(id);
+    if (node?.kind !== "experiment") continue;
+    for (const targetId of node.reliesOn) {
+      if (!seen.has(targetId)) stack.push(targetId);
+    }
+  }
+}
+
 /** 用过不能绕回这条实验。已有环由 doctor 报，这里只拦即将写入的那一跳。 */
 export function assertUsageLink(graph: Graph, experimentId: string, targetIds: readonly string[]): void {
   const next = new Set(targetIds);

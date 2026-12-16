@@ -140,6 +140,7 @@ function refFields(node: AnyNode): RefField[] {
         { field: "continues", values: node.continues, expect: ["experiment", "finding"] },
         { field: "replicates", values: node.replicates, expect: ["experiment", "finding"] },
         { field: "uses", values: node.uses, expect: ["experiment", "finding"] },
+        { field: "reliesOn", values: node.reliesOn, expect: ["experiment", "finding"] },
         { field: "hits", values: node.hits, expect: ["blocker"] },
         { field: "yields", values: node.yields, expect: ["finding"] },
         { field: "assumes", values: node.assumes, expect: ["finding"] },
@@ -182,6 +183,8 @@ export class Graph {
     this.flagContinuationCycles();
     this.flagReplicationCycles();
     this.flagUsageCycles();
+    this.flagRelianceCycles();
+    this.flagRelianceConflicts();
     this.flagGatherCycles();
     this.flagObjectionCycles();
     this.flagGeneralizeCycles();
@@ -443,6 +446,69 @@ export class Graph {
 
     for (let index = 0; index < ids.length; index++) {
       if (state[index] === 0) visit(index);
+    }
+  }
+
+  /** 依靠不能绕回自己。依靠不是父链，也不是前提，但互相指、或隔着几跳指回来，仍是环。 */
+  private flagRelianceCycles(): void {
+    const ids = [...this.nodes.keys()];
+    const indexOf = new Map(ids.map((id, index) => [id, index]));
+    const outgoing = ids.map((id) => {
+      const node = this.nodes.get(id);
+      if (node?.kind !== "experiment") return [];
+      return [...new Set(node.reliesOn.filter((target) => indexOf.has(target)))];
+    });
+    const state = new Array<number>(ids.length).fill(0);
+    const stack: number[] = [];
+    const onStack = new Array<boolean>(ids.length).fill(false);
+    const reported = new Set<string>();
+
+    const visit = (index: number): void => {
+      state[index] = 1;
+      stack.push(index);
+      onStack[index] = true;
+      for (const nextId of outgoing[index] ?? []) {
+        const next = indexOf.get(nextId);
+        if (next === undefined) continue;
+        if (state[next] === 0) visit(next);
+        else if (onStack[next]) {
+          const start = stack.indexOf(next);
+          const cycle = stack.slice(start).map((item) => ids[item]!);
+          const key = [...cycle].sort().join(",");
+          if (reported.has(key)) continue;
+          reported.add(key);
+          const node = this.nodes.get(ids[index]!)!;
+          this.issues.push({
+            severity: "error",
+            code: "relies-cycle",
+            message: `依靠绕回了自己: ${[...cycle, cycle[0]!].join(" → ")}。依靠不是前提，也不能成环`,
+            ...(node.file ? { file: node.file } : {}),
+          });
+        }
+      }
+      stack.pop();
+      onStack[index] = false;
+      state[index] = 2;
+    };
+
+    for (let index = 0; index < ids.length; index++) {
+      if (state[index] === 0) visit(index);
+    }
+  }
+
+  /** 同一条不能既记用过又记依靠。用过是数字进了这次，依靠是对方不再成立时这次要重看。 */
+  private flagRelianceConflicts(): void {
+    for (const experiment of this.experiments()) {
+      if (experiment.reliesOn.length === 0) continue;
+      const relied = new Set(experiment.reliesOn);
+      const both = experiment.uses.filter((id) => relied.has(id));
+      if (both.length === 0) continue;
+      this.issues.push({
+        severity: "error",
+        code: "relies-conflict",
+        message: `${experiment.id} 既用过又依靠 ${both.join("、")}。用过不是依靠：一个只说数字进了这次，一个说对方不再成立时这次要重看`,
+        ...(experiment.file ? { file: experiment.file } : {}),
+      });
     }
   }
 
@@ -1156,6 +1222,13 @@ export class Graph {
       .sort((left, right) => left.id.localeCompare(right.id));
   }
 
+  /** 做工依靠这个节点还成立的实验，按 id 排序。依靠不是前提，也不是子节点。 */
+  reliedBy(targetId: string): ExperimentNode[] {
+    return this.experiments()
+      .filter((experiment) => experiment.reliesOn.includes(targetId))
+      .sort((left, right) => left.id.localeCompare(right.id));
+  }
+
   /** 把这个观察当成要解释的对象的假设，按 id 排序。 */
   alternativesOf(observationId: string): HypothesisNode[] {
     return this.hypotheses()
@@ -1581,6 +1654,7 @@ export class Graph {
         ...experiment.inspiredBy,
         ...experiment.replicates,
         ...experiment.uses,
+        ...experiment.reliesOn,
       ]) {
         ids.add(id);
       }
@@ -1611,6 +1685,7 @@ export class Graph {
         ...experiment.inspiredBy,
         ...experiment.replicates,
         ...experiment.uses,
+        ...experiment.reliesOn,
         ...experiment.yields,
         ...experiment.assumes,
       ]) {

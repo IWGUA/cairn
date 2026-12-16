@@ -140,6 +140,8 @@ export interface ExperimentNode extends NodeBase {
   replicates: string[];
   /** 这次用了谁的结果。不是前提，也不是父子。空数组表示没有。 */
   uses: string[];
+  /** 这次做工依靠谁还成立。不是前提，也不是父子。空数组表示没有。 */
+  reliesOn: string[];
   /** 这次实验实际跑过的记录。不是证据，也不是判决。空数组表示没有。 */
   runs: TreeRun[];
   /** 这次实验产出的文件。不是证据，也不是跑的记录。空数组表示没有。 */
@@ -531,6 +533,7 @@ const KIND_NODE_KEYS: Record<Kind, string[]> = {
     "continues",
     "replicates",
     "uses",
+    "reliesOn",
     "runs",
     "artifacts",
     "method",
@@ -650,6 +653,7 @@ function parseTreeNodeFile(text: string, file: string): AnyNode {
         continues: yamlAsArray(data.continues),
         replicates: yamlAsArray(data.replicates),
         uses: yamlAsArray(data.uses),
+        reliesOn: yamlAsArray(data.reliesOn),
         runs,
         artifacts,
         method: yamlAsString(data.method),
@@ -732,6 +736,7 @@ function treeRefLists(node: AnyNode): string[][] {
         node.continues,
         node.replicates,
         node.uses,
+        node.reliesOn,
         node.hits,
         node.yields,
         node.assumes,
@@ -2107,6 +2112,13 @@ function narrowedBy(graph: TreeGraph, targetId: string): FindingNode[] {
     .sort((left, right) => left.id.localeCompare(right.id));
 }
 
+function reliedBy(graph: TreeGraph, targetId: string): ExperimentNode[] {
+  return graph
+    .experiments()
+    .filter((experiment) => experiment.reliesOn.includes(targetId))
+    .sort((left, right) => left.id.localeCompare(right.id));
+}
+
 function resumedBy(graph: TreeGraph, targetId: string): ExperimentNode[] {
   return graph
     .experiments()
@@ -2239,6 +2251,8 @@ function experimentBody(ctx: RenderCtx, entry: TreeEntry, experiment: Experiment
     ...relationLines(ctx, "被接着做", resumedBy(ctx.graph, experiment.id).map((item) => item.id)),
     ...relationLines(ctx, "复现", experiment.replicates),
     ...relationLines(ctx, "用过", experiment.uses),
+    ...relationLines(ctx, "依靠", experiment.reliesOn),
+    ...relationLines(ctx, "被依靠", reliedBy(ctx.graph, experiment.id).map((item) => item.id)),
     ...relationLines(ctx, "hits", experiment.hits),
     ...relationLines(ctx, "被汇总", gatheredBy(ctx.graph, experiment.id).map((finding) => finding.id)),
     ...relationLines(ctx, "被记为异议", objectedBy(ctx.graph, experiment.id).map((finding) => finding.id)),

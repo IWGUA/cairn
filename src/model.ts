@@ -146,6 +146,13 @@ export interface ExperimentNode extends NodeBase {
    */
   uses: string[];
   /**
+   * 这次做工依靠谁的结果还成立（实验或结论）。
+   * 不是 assumes：依靠不是前提，对方作废也不会让这次重开。
+   * 也不是 uses：用过只说数字进了这次，依靠说对方不再成立时这次要重看。
+   * 空数组不写入文件，也不参与判决。
+   */
+  reliesOn: string[];
+  /**
    * 这次实验实际跑过的记录。不是证据，也不是判决：
    * 产物仍在 evidence，跑没跑完记在这里。
    * 某一条可以另写「数字不算」的原因，那也不是测量不可信。
@@ -540,6 +547,7 @@ export function newExperiment(id = "", title = ""): ExperimentNode {
     continues: [],
     replicates: [],
     uses: [],
+    reliesOn: [],
     runs: [],
     artifacts: [],
     method: "",
@@ -747,6 +755,7 @@ export function validateNode(node: AnyNode): string[] {
         node.continues.includes(node.id) ||
         node.replicates.includes(node.id) ||
         node.uses.includes(node.id) ||
+        node.reliesOn.includes(node.id) ||
         node.hypothesis.includes(node.id) ||
         node.direction.includes(node.id))
     ) {
@@ -985,6 +994,7 @@ const KIND_KEYS: Record<Kind, string[]> = {
     "continues",
     "replicates",
     "uses",
+    "reliesOn",
     "runs",
     "artifacts",
     "method",
@@ -1120,6 +1130,7 @@ export function parseNode(text: string, file?: string): ParseOutcome {
         continues: asArray(data.continues),
         replicates: asArray(data.replicates),
         uses: asArray(data.uses),
+        reliesOn: asArray(data.reliesOn),
         runs,
         artifacts,
         method: asString(data.method),
@@ -1219,6 +1230,7 @@ function relationGroups(node: AnyNode): RelationGroup[] {
         { label: "接着做", ids: node.continues },
         { label: "复现", ids: node.replicates },
         { label: "用过", ids: node.uses },
+        { label: "依靠", ids: node.reliesOn },
         { label: "撞到卡点", ids: node.hits },
         { label: "产出结论", ids: node.yields },
         { label: "依赖前提", ids: node.assumes },
@@ -1351,6 +1363,7 @@ export function serializeNode(node: AnyNode, options: SerializeOptions = {}): st
       emitList(lines, "continues", node.continues);
       emitList(lines, "replicates", node.replicates);
       emitList(lines, "uses", node.uses);
+      emitList(lines, "reliesOn", node.reliesOn);
       emitList(lines, "runs", node.runs.map(formatRunRecord));
       emitList(lines, "artifacts", node.artifacts.map(formatArtifactRecord));
       emitString(lines, "method", node.method);

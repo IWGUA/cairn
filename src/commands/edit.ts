@@ -37,6 +37,7 @@ import {
   assertWithstandsLink,
   assertScopeRetainedIfWidened,
   assertInspirationLink,
+  assertRelianceLink,
   assertReplicationLink,
   assertUsageLink,
   findOne,
@@ -156,6 +157,8 @@ export function cmdEdit(ctx: Ctx): number {
   const replicatesRemove = getValues(ctx.args, "replicates-remove");
   const usesAdd = getValues(ctx.args, "uses");
   const usesRemove = getValues(ctx.args, "uses-remove");
+  const reliesAdd = getValues(ctx.args, "relies-on");
+  const reliesRemove = getValues(ctx.args, "relies-on-remove");
   const gathersAdd = getValues(ctx.args, "gathers");
   const gathersRemove = getValues(ctx.args, "gathers-remove");
   const objectsAdd = getValues(ctx.args, "objects");
@@ -209,6 +212,9 @@ export function cmdEdit(ctx: Ctx): number {
   }
   if ((usesAdd.length > 0 || usesRemove.length > 0) && node.kind !== "experiment") {
     throw new CairnError("wrong-kind", `--uses 只用于实验节点（${node.id} 是${node.kind}）`);
+  }
+  if ((reliesAdd.length > 0 || reliesRemove.length > 0) && node.kind !== "experiment") {
+    throw new CairnError("wrong-kind", `--relies-on 只用于实验节点（${node.id} 是${node.kind}）`);
   }
   if ((gathersAdd.length > 0 || gathersRemove.length > 0) && node.kind !== "finding") {
     throw new CairnError("wrong-kind", `--gathers 只用于结论节点（${node.id} 是${node.kind}）`);
@@ -301,6 +307,14 @@ export function cmdEdit(ctx: Ctx): number {
   const usesRemoveIds =
     usesRemove.length > 0
       ? resolveRefs(ctx, usesRemove, { field: "--uses-remove", expect: ["experiment", "finding"] })
+      : [];
+  const reliesAddIds =
+    reliesAdd.length > 0
+      ? resolveRefs(ctx, reliesAdd, { field: "--relies-on", expect: ["experiment", "finding"] })
+      : [];
+  const reliesRemoveIds =
+    reliesRemove.length > 0
+      ? resolveRefs(ctx, reliesRemove, { field: "--relies-on-remove", expect: ["experiment", "finding"] })
       : [];
   const gathersAddIds =
     gathersAdd.length > 0 ? resolveRefs(ctx, gathersAdd, { field: "--gathers", expect: ["experiment"] }) : [];
@@ -467,6 +481,22 @@ export function cmdEdit(ctx: Ctx): number {
           ]),
         ];
         assertUsageLink(ctx.session.graph, experiment.id, experiment.uses);
+      }
+      if (reliesAddIds.length > 0 || reliesRemoveIds.length > 0) {
+        experiment.reliesOn = [
+          ...new Set([
+            ...experiment.reliesOn.filter((id) => !reliesRemoveIds.includes(id)),
+            ...reliesAddIds.filter((id) => !reliesRemoveIds.includes(id)),
+          ]),
+        ];
+      }
+      if (
+        usesAddIds.length > 0 ||
+        usesRemoveIds.length > 0 ||
+        reliesAddIds.length > 0 ||
+        reliesRemoveIds.length > 0
+      ) {
+        assertRelianceLink(ctx.session.graph, experiment.id, experiment.reliesOn, experiment.uses);
       }
       if (ranAdded.length > 0 || ranRemoved.length > 0) {
         experiment.runs = mergeRuns(experiment.runs, ranAdded, ranRemoved);

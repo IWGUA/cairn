@@ -90,6 +90,8 @@ cairn log "<这次>" --continues <实验或结论> --verdict support --final --c
 cairn log "<这次>" --replicates <实验或结论> --verdict support --final --conditions host=other --evidence runs://...
 # 用过不是前提。--uses 只记这次用了谁的结果，对方作废也不重开，也不改 check 的退出码。
 cairn log "<这次>" --uses <实验或结论> --verdict support --final --conditions tail=long --evidence runs://...
+# 依靠不是前提，也不是用过。--relies-on 只记这次做工依靠谁还成立。对方作废也不重开，也不改 check 的退出码。
+cairn log "<这次>" --relies-on <实验或结论> --verdict support --final --conditions tail=long --evidence runs://...
 # 汇总不是产出。--gathers 只记这条结论收了哪几次，不改 check 的退出码。
 cairn fnd "<结论>" --gathers <实验> --gathers <另一次> --evidence runs://...
 # 异议不是推翻。--objects 只记哪次实验对这条提过还没回答的反对，不把结论作废，也不改 check 的退出码。
@@ -158,6 +160,7 @@ cairn-tree --direction <方向> --out <目录>         # 单方向全量导出�
 - 实验的 `continues`（这次接着做谁）也不是树的父子。它只出现在实验节点的「跨边关系」里。上次的判决还是上次的。
 - 实验的 `replicates`（这次在把谁再做一遍）也不是树的父子。它只出现在实验节点的「跨边关系」里。
 - 实验的 `uses`（这次用了谁的结果）也不是树的父子。它只出现在实验节点的「跨边关系」里。对方作废也不重开。
+- 实验的 `reliesOn`（这次做工依靠谁还成立）也不是树的父子。它只出现在实验节点的「跨边关系」里。对方作废也不重开，和用过不是同一条边。
 - 结论的 `gathers`（收了哪几次实验）也不是树的父子。结论不进树；实验节点的「跨边关系」里写一行「被汇总」。
 - 结论的 `objects`（哪次实验提过还没回答的反对）也不是树的父子。结论不进树；实验节点的「跨边关系」里写一行「被记为异议」。它不把结论作废。
 - 结论的 `generalizes`（把哪段已经写了范围的结果收得更宽）也不是树的父子。结论不进树；实验节点的「跨边关系」里写一行「被收宽」。对象不作废，范围没写也不能收。

@@ -311,6 +311,20 @@ cairn log "用 k=64 的数字再量长尾" --id exp-tail --uses exp-k64 \
 
 cairn-tree 不把 `uses` 当成树的父子。这条边写在实验节点的「跨边关系」里。
 
+### 依靠
+
+这次做工依靠谁的结果还成立，用 `reliesOn` 指那次实验或那条结论。这不是 `assumes`：前提被推翻会让依赖它的节点重开，依靠不会。也不是 `uses`：用过只说数字进了这次，依靠说对方不再成立时这次要重看。重看不是重开，`check` 仍按这次自己的判决给退出码。
+
+```bash
+cairn log "k=64 的覆盖率" --id exp-k64 --verdict support --final --conditions k=64 --evidence runs://k64
+cairn log "靠覆盖率去改长尾" --id exp-tail --relies-on exp-k64 \
+  --verdict support --final --conditions tail=long --evidence runs://tail
+```
+
+`edit --relies-on` 追加，`--relies-on-remove` 摘除。已定案也能补，因为这不改 `verdict` / `final`。依靠不能绕回自己；已经写进文件的环，`doctor` 报 `relies-cycle`。同一条不能既用过又依靠同一个节点，报 `relies-conflict`。`check` 仍按各次实验自己的判决给退出码。命中时会写出依靠谁，结论已作废也会标出来，但不把这次改成可重开。
+
+cairn-tree 不把 `reliesOn` 当成树的父子。这条边写在实验节点的「跨边关系」里。
+
 ### 跑过
 
 这次实验实际跑过哪几次，用 `runs` 记。一条是 `状态@在哪|指针`，状态是 `running` / `completed` / `failed` / `canceled`。这一次的数字不算，写成 `状态#原因@在哪|指针`：原因只说这一条，不把整次实验标成测量不可信。原因里不能写 `@` 或 `|`，因为这两个符号用来切开在哪和指针。这不是 `evidence`：产物和日志仍用证据指针，跑没跑完记在这里。判决、假设状态和重开信号都不看它。cairn 不启动、也不停任何进程。
@@ -532,15 +546,15 @@ cairn edit exp-seed --poison-by fnd-bad-metric --poison-reason "脚本把合法�
 |---|---|---|---|
 | `direction` 方向 | 一条进攻路线 / 研究方向 | `goal` `needs` `hits` `assumes` | active / paused / dead / done（手填） |
 | `hypothesis` 假设 | 一条可证伪的断言 | `direction` | **派生**：open / supported / refuted / mixed |
-| `experiment` 实验 | 一次具体尝试 | `hypothesis` `direction` `from` `against` `inspiredBy` `continues` `replicates` `uses` `runs` `method` `exitCriteria` `scope` `confidence` `conditions` `result` `verdict` `final` `hits` `yields` `assumes` `evidence` `commit` `reopen`；不可信时才写 `evidenceStatus: poisoned` `poisonedBy` `poisonReason` `poisonScope` | 见“判决” |
+| `experiment` 实验 | 一次具体尝试 | `hypothesis` `direction` `from` `against` `inspiredBy` `continues` `replicates` `uses` `reliesOn` `runs` `method` `exitCriteria` `scope` `confidence` `conditions` `result` `verdict` `final` `hits` `yields` `assumes` `evidence` `commit` `reopen`；不可信时才写 `evidenceStatus: poisoned` `poisonedBy` `poisonReason` `poisonScope` | 见“判决” |
 | `blocker` 卡点 | 规范化的障碍（同一堵墙只有一个） | `type` `status` `resolvedBy` | open / resolved |
 | `finding` 结论 | 已立住的一条知识 | `confidence` `scope` `conditions` `supersedes` `assumes` `evidence` `gathers` `objects` `generalizes` `narrows` `withstands` `brokenBy` `rulesOut` | 被 `supersedes` 指向即“已作废” |
 
 最小用法：只记 **实验 + 卡点 + 结论** 也能跑；方向 / 假设可选。
 
-### 23 类边
+### 24 类边
 
-`属于`(exp/hyp→dir) · `检验`(exp→hyp) · `接续`(exp→exp) · `对照`(exp→exp) · `来源`(exp→exp/fnd) · `接着做`(exp→exp/fnd) · `复现`(exp→exp/fnd) · `用过`(exp→exp/fnd) · `解释`(hyp→exp/dir) · `撞到`(exp/dir→blk) · `产出`(exp→fnd) ·
+`属于`(exp/hyp→dir) · `检验`(exp→hyp) · `接续`(exp→exp) · `对照`(exp→exp) · `来源`(exp→exp/fnd) · `接着做`(exp→exp/fnd) · `复现`(exp→exp/fnd) · `用过`(exp→exp/fnd) · `依靠`(exp→exp/fnd) · `解释`(hyp→exp/dir) · `撞到`(exp/dir→blk) · `产出`(exp→fnd) ·
 `依赖前提`(→fnd) · `推翻`(fnd→fnd) · `解掉`(exp/fnd→blk) · `需要`(dir→fnd) · `测量问题`(exp→fnd) · `汇总`(fnd→exp) · `异议`(fnd→exp) · `收宽`(fnd→exp/fnd) · `收窄`(fnd→exp/fnd) · `顶住`(fnd→exp) · `打破`(fnd→exp) · `排除`(fnd→exp)
 
 ### 文件格式

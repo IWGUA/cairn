@@ -68,6 +68,7 @@ const LIST_FIELDS = [
   "continues",
   "replicates",
   "uses",
+  "reliesOn",
   "runs",
   "artifacts",
   "yields",

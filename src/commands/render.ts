@@ -135,6 +135,7 @@ export function cmdRender(ctx: Ctx): number {
       for (const targetId of node.continues) edge(node.id, "-.->", targetId, "接着做");
       for (const targetId of node.replicates) edge(node.id, "-.->", targetId, "复现");
       for (const targetId of node.uses) edge(node.id, "-.->", targetId, "用过");
+      for (const targetId of node.reliesOn) edge(node.id, "-.->", targetId, "依靠");
       for (const blockerId of node.hits) edge(node.id, "-->", blockerId, "撞到");
       for (const findingId of node.yields) edge(node.id, "-->", findingId, "产出");
       for (const findingId of node.assumes) edge(node.id, "-.->", findingId, "前提");

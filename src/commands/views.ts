@@ -655,6 +655,46 @@ function replicationLines(graph: Ctx["session"]["graph"], node: AnyNode): string
   return lines;
 }
 
+/** 做工依靠谁还成立。只给 check 看，不改退出码：对方作废也不让这次重开。 */
+function relianceLines(graph: Ctx["session"]["graph"], node: AnyNode): string[] {
+  const lines: string[] = [];
+  if (node.kind === "experiment" && node.reliesOn.length > 0) {
+    const bits = node.reliesOn.map((id) => {
+      const target = graph.node(id);
+      if (target?.kind === "experiment") return `${id}（${experimentVerdictMark(target)}）`;
+      if (target?.kind === "finding" && graph.isSuperseded(target.id)) return `${id}（已作废）`;
+      return id;
+    });
+    lines.push(`   依靠: ${bits.join(" · ")}`);
+  }
+  if (node.kind === "experiment" || node.kind === "finding") {
+    const incoming = graph.reliedBy(node.id);
+    if (incoming.length > 0) {
+      lines.push(`   被这些实验依靠: ${incoming.map((experiment) => experiment.id).join(" · ")}`);
+    }
+  }
+  return lines;
+}
+
+function relianceJson(graph: Ctx["session"]["graph"], node: AnyNode): Record<string, unknown> {
+  const extra: Record<string, unknown> = {};
+  if (node.kind === "experiment" && node.reliesOn.length > 0) {
+    extra.reliesOn = node.reliesOn.map((id) => {
+      const target = graph.node(id);
+      if (target?.kind === "experiment") {
+        return { id, kind: "experiment", verdict: target.verdict, final: target.final };
+      }
+      if (target?.kind === "finding") return { id, kind: "finding", superseded: graph.isSuperseded(id) };
+      return { id, kind: target?.kind ?? "missing" };
+    });
+  }
+  if (node.kind === "experiment" || node.kind === "finding") {
+    const incoming = graph.reliedBy(node.id);
+    if (incoming.length > 0) extra.reliedBy = incoming.map((experiment) => experiment.id);
+  }
+  return extra;
+}
+
 /** 用过谁的结果。只给 check 看，不改退出码：对方作废也不让这次重开。 */
 function usageLines(graph: Ctx["session"]["graph"], node: AnyNode): string[] {
   const lines: string[] = [];
@@ -748,6 +788,7 @@ function checkItemLines(ctx: Ctx, item: CheckItem): string[] {
   lines.push(...continuationLines(graph, node));
   lines.push(...replicationLines(graph, node));
   lines.push(...usageLines(graph, node));
+  lines.push(...relianceLines(graph, node));
   lines.push(...objectionLines(graph, node));
   lines.push(...withstandLines(graph, node));
   lines.push(...brokenLines(graph, node));
@@ -880,6 +921,7 @@ export function cmdCheck(ctx: Ctx): number {
         ...continuationJson(graph, item.node),
         ...replicationJson(graph, item.node),
         ...usageJson(graph, item.node),
+        ...relianceJson(graph, item.node),
         ...objectionJson(graph, item.node),
         ...withstandJson(graph, item.node),
         ...brokenJson(graph, item.node),
@@ -1035,6 +1077,13 @@ export function cmdWhy(ctx: Ctx): number {
       graph,
       graph.usedBy(node.id).map((experiment) => experiment.id),
     );
+    pushRefSection(lines, "依靠", graph, node.reliesOn);
+    pushRefSection(
+      lines,
+      "被这些实验依靠",
+      graph,
+      graph.reliedBy(node.id).map((experiment) => experiment.id),
+    );
     const incoming = graph.continuedBy(node.id);
     pushRefSection(lines, "被这些实验接续", graph, incoming.map((experiment) => experiment.id));
     if (incoming.length === 0) lines.push("   被这些实验接续: 无");
@@ -1108,6 +1157,12 @@ export function cmdWhy(ctx: Ctx): number {
       "被这些实验用过",
       graph,
       graph.usedBy(node.id).map((experiment) => experiment.id),
+    );
+    pushRefSection(
+      lines,
+      "被这些实验依靠",
+      graph,
+      graph.reliedBy(node.id).map((experiment) => experiment.id),
     );
     pushRefSection(lines, "被这些节点依赖", graph, graph.usersOfPremise(node.id).map((user) => user.id));
   } else if (node.kind === "blocker") {
