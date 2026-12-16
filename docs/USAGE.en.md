@@ -1,7 +1,7 @@
 # cairn Usage Guide (English)
 
 > A research trail CLI: a Markdown graph that answers **Was this path tried? Why did it die? Is that conclusion still valid?**
-> Background: [plan.md](plan.md) · Validation: [M0.md](M0.md)
+> Background: [plan.md](plan.md) · Validation: [M0.md](M0.md) · Related systems: [related-systems.en.md](related-systems.en.md)
 
 ---
 

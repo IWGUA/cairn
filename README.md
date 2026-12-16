@@ -13,7 +13,7 @@ cairn（石堆路标）把探索型项目里的路线、实验、卡点与结论
 
 存储是**一节点一 Markdown**，随项目进 Git。没有数据库、没有服务、没有运行时依赖。
 
-设计文档见 [`docs/plan.md`](docs/plan.md)，M0 验证与验收记录见 [`docs/M0.md`](docs/M0.md)。
+设计文档见 [`docs/plan.md`](docs/plan.md)，M0 验证与验收记录见 [`docs/M0.md`](docs/M0.md)。同类系统与 Flywheel / ADR / ELN 等对比见 [`docs/related-systems.zh-CN.md`](docs/related-systems.zh-CN.md)（[English](docs/related-systems.en.md)）。
 
 ---
 

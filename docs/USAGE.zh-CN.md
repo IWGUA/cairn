@@ -1,7 +1,7 @@
 # cairn 使用说明（中文）
 
 > 探索路线图：用 Markdown 图记录「走过吗 / 为什么死 / 结论还成立吗」。
-> 设计背景见 [plan.md](plan.md)，验收与基准见 [M0.md](M0.md)。
+> 设计背景见 [plan.md](plan.md)，验收与基准见 [M0.md](M0.md)。生态与同类产品见 [related-systems.zh-CN.md](related-systems.zh-CN.md)。
 
 ---
 
