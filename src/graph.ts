@@ -14,6 +14,7 @@
 import { CairnError } from "./errors.ts";
 import {
   KIND_LABEL,
+  VERDICT_LABEL,
   stripHeading,
   type AnyNode,
   type BlockerNode,
@@ -156,6 +157,7 @@ function refFields(node: AnyNode): RefField[] {
         { field: "narrows", values: node.narrows, expect: ["experiment", "finding"] },
         { field: "withstands", values: node.withstands, expect: ["experiment"] },
         { field: "brokenBy", values: node.brokenBy, expect: ["experiment"] },
+        { field: "rulesOut", values: node.rulesOut, expect: ["experiment"] },
       ];
   }
 }
@@ -190,6 +192,8 @@ export class Graph {
     this.flagWithstandCycles();
     this.flagWithstandConflicts();
     this.flagBrokenBy();
+    this.flagRulesOutCycles();
+    this.flagRulesOutTargets();
     this.buildSuperseded();
   }
 
@@ -845,6 +849,105 @@ export class Graph {
     }
   }
 
+  /**
+   * 排除不能绕回自己。结论指向死路实验，实验的 yields 又产出结论；
+   * 隔着这几跳指回来仍是环。排除不是产出。
+   */
+  private flagRulesOutCycles(): void {
+    const findings = this.findings();
+    const findingIndex = new Map(findings.map((finding) => [finding.id, finding]));
+    const state = new Map<string, number>();
+    const stack: string[] = [];
+    const onStack = new Set<string>();
+    const reported = new Set<string>();
+
+    const visit = (id: string): void => {
+      state.set(id, 1);
+      stack.push(id);
+      onStack.add(id);
+      const node = this.nodes.get(id);
+      const nextIds: string[] = [];
+      if (node?.kind === "finding") nextIds.push(...node.rulesOut);
+      else if (node?.kind === "experiment") nextIds.push(...node.yields);
+      for (const nextId of [...new Set(nextIds)]) {
+        if (!this.nodes.has(nextId)) continue;
+        const mark = state.get(nextId) ?? 0;
+        if (mark === 0) visit(nextId);
+        else if (onStack.has(nextId)) {
+          const start = stack.indexOf(nextId);
+          const cycle = stack.slice(start);
+          const key = [...cycle].sort().join(",");
+          if (reported.has(key)) continue;
+          reported.add(key);
+          const owner = cycle.map((item) => findingIndex.get(item)).find((item) => item !== undefined);
+          const anchor = owner ?? findings[0];
+          if (!anchor) continue;
+          this.issues.push({
+            severity: "error",
+            code: "rules-out-cycle",
+            message: `排除绕回了自己: ${[...cycle, cycle[0]!].join(" → ")}。排除不是产出，也不能成环`,
+            ...(anchor.file ? { file: anchor.file } : {}),
+          });
+        }
+      }
+      stack.pop();
+      onStack.delete(id);
+      state.set(id, 2);
+    };
+
+    for (const finding of findings) {
+      if ((state.get(finding.id) ?? 0) === 0) visit(finding.id);
+    }
+  }
+
+  /**
+   * 排除只指向已经定案否定、而且测量还可信的实验。
+   * 同一条不能既排除，又把同一次实验记成异议或顶住。
+   */
+  private flagRulesOutTargets(): void {
+    for (const finding of this.findings()) {
+      if (finding.rulesOut.length === 0) continue;
+      const ruled = new Set(finding.rulesOut);
+      const open = finding.objects.filter((id) => ruled.has(id));
+      const stood = finding.withstands.filter((id) => ruled.has(id));
+      if (open.length > 0 || stood.length > 0) {
+        const bits = [
+          open.length > 0 ? `又记为异议 ${open.join("、")}` : "",
+          stood.length > 0 ? `又顶住 ${stood.join("、")}` : "",
+        ].filter(Boolean);
+        this.issues.push({
+          severity: "error",
+          code: "rules-out-conflict",
+          message: `${finding.id} 在排除，但${bits.join("，")}。排除不是还没回答的反对，也不是已经顶住的反证`,
+          ...(finding.file ? { file: finding.file } : {}),
+        });
+      }
+      for (const experimentId of finding.rulesOut) {
+        const target = this.nodes.get(experimentId);
+        if (target?.kind !== "experiment") continue;
+        if (target.verdict !== "refute" || !target.final) {
+          const mark = `${VERDICT_LABEL[target.verdict]}${target.final ? "·定案" : ""}`;
+          this.issues.push({
+            severity: "error",
+            code: "rules-out-verdict",
+            message: `${finding.id} 排除了 ${experimentId}，但它是${mark}。排除只指向已经定案否定的实验`,
+            ...(finding.file ? { file: finding.file } : {}),
+          });
+        }
+        const poison = this.poisonHit(experimentId);
+        if (poison) {
+          const via = poison.id === experimentId ? "" : `，经 ${poison.via.join(" → ")}`;
+          this.issues.push({
+            severity: "error",
+            code: "rules-out-poisoned",
+            message: `${finding.id} 排除了 ${experimentId}${via}，但这测量不可信。坏测量不是一条死路`,
+            ...(finding.file ? { file: finding.file } : {}),
+          });
+        }
+      }
+    }
+  }
+
   /** 同一条不能既收宽又收窄同一个对象，也不能边收窄边推翻它。 */
   private flagNarrowConflicts(): void {
     for (const finding of this.findings()) {
@@ -990,6 +1093,13 @@ export class Graph {
   brokenByFindings(experimentId: string): FindingNode[] {
     return this.findings()
       .filter((finding) => finding.brokenBy.includes(experimentId))
+      .sort((left, right) => left.id.localeCompare(right.id));
+  }
+
+  /** 把这次实验标成别再走的死路的结论，按 id 排序。排除不是顶住。 */
+  ruledOutBy(experimentId: string): FindingNode[] {
+    return this.findings()
+      .filter((finding) => finding.rulesOut.includes(experimentId))
       .sort((left, right) => left.id.localeCompare(right.id));
   }
 
@@ -1613,6 +1723,9 @@ export class Graph {
         }
         if (node.brokenBy.includes(node.id)) {
           issues.push(issue(node, "error", "self-break", `${node.id}: 结论打破自己`));
+        }
+        if (node.rulesOut.includes(node.id)) {
+          issues.push(issue(node, "error", "self-rules-out", `${node.id}: 结论排除自己`));
         }
       }
     }

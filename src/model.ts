@@ -253,6 +253,13 @@ export interface FindingNode extends NodeBase {
    * 空数组不写入文件，也不参与判决、假设状态和重开。
    */
   brokenBy: string[];
+  /**
+   * 这条还成立的结论旁边，哪次已经定案否定的实验是别再走的死路。
+   * 不是顶住：顶住是这次反证在质疑这条结论。也不是异议或打破。
+   * 对象自己的范围仍是那次实验的范围，不会被这条结论收成「到处都不行」。
+   * 空数组不写入文件，也不参与判决、假设状态和重开。
+   */
+  rulesOut: string[];
 }
 
 export type AnyNode = DirectionNode | HypothesisNode | ExperimentNode | BlockerNode | FindingNode;
@@ -584,6 +591,7 @@ export function newFinding(id = "", title = ""): FindingNode {
     narrows: [],
     withstands: [],
     brokenBy: [],
+    rulesOut: [],
   };
 }
 
@@ -709,6 +717,16 @@ export function validateFinding(node: FindingNode): string[] {
   const brokeOpen = node.objects.filter((id) => broke.has(id));
   if (brokeOpen.length > 0) {
     errors.push(`同一条不能既记异议又打破 ${brokeOpen.join("、")}。打破不是还没回答的反对`);
+  }
+  if (node.id && node.rulesOut.includes(node.id)) errors.push("结论不能排除自己");
+  const ruled = new Set(node.rulesOut);
+  const ruledOpen = node.objects.filter((id) => ruled.has(id));
+  if (ruledOpen.length > 0) {
+    errors.push(`同一条不能既记异议又排除 ${ruledOpen.join("、")}。排除不是还没回答的反对`);
+  }
+  const ruledStood = node.withstands.filter((id) => ruled.has(id));
+  if (ruledStood.length > 0) {
+    errors.push(`同一条不能既顶住又排除 ${ruledStood.join("、")}。排除不是已经顶住的反证`);
   }
   return errors;
 }
@@ -990,7 +1008,7 @@ const KIND_KEYS: Record<Kind, string[]> = {
     "poisonScope",
   ],
   blocker: ["type", "status", "resolvedBy", "resolved_by", "resolved-by", "conditions"],
-  finding: ["confidence", "scope", "conditions", "supersedes", "assumes", "evidence", "gathers", "objects", "generalizes", "narrows", "withstands", "brokenBy"],
+  finding: ["confidence", "scope", "conditions", "supersedes", "assumes", "evidence", "gathers", "objects", "generalizes", "narrows", "withstands", "brokenBy", "rulesOut"],
 };
 
 const KNOWN_KEYS = Object.fromEntries(
@@ -1159,6 +1177,7 @@ export function parseNode(text: string, file?: string): ParseOutcome {
         narrows: asArray(data.narrows),
         withstands: asArray(data.withstands),
         brokenBy: asArray(data.brokenBy),
+        rulesOut: asArray(data.rulesOut),
         extra,
       };
       break;
@@ -1217,6 +1236,7 @@ function relationGroups(node: AnyNode): RelationGroup[] {
         { label: "收窄", ids: node.narrows },
         { label: "顶住", ids: node.withstands },
         { label: "打破", ids: node.brokenBy },
+        { label: "排除", ids: node.rulesOut },
       ];
   }
 }
@@ -1374,6 +1394,7 @@ export function serializeNode(node: AnyNode, options: SerializeOptions = {}): st
       emitList(lines, "narrows", node.narrows);
       emitList(lines, "withstands", node.withstands);
       emitList(lines, "brokenBy", node.brokenBy);
+      emitList(lines, "rulesOut", node.rulesOut);
       break;
   }
 

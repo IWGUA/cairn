@@ -494,6 +494,57 @@ function brokenLines(graph: Ctx["session"]["graph"], node: AnyNode): string[] {
   return lines;
 }
 
+/** 别再走的死路。只给 check 看，不改退出码：死路实验仍按它自己的判决算，结论也不作废。 */
+function rulesOutMark(graph: Ctx["session"]["graph"], id: string): string {
+  const target = graph.node(id);
+  if (target?.kind !== "experiment") return id;
+  const scope = target.scope.trim() || "范围未写";
+  const confidence = target.confidence.trim();
+  const confidenceBit = confidence ? `；把握 ${confidence}` : "";
+  const poison = graph.poisonHit(target.id) ? "；测量不可信" : "";
+  return `${id}（${experimentVerdictMark(target)}；${scope}${confidenceBit}${poison}）`;
+}
+
+function rulesOutLines(graph: Ctx["session"]["graph"], node: AnyNode): string[] {
+  const lines: string[] = [];
+  if (node.kind === "finding" && node.rulesOut.length > 0) {
+    lines.push(`   排除: ${node.rulesOut.map((id) => rulesOutMark(graph, id)).join(" · ")}`);
+  }
+  if (node.kind === "experiment") {
+    const incoming = graph.ruledOutBy(node.id);
+    if (incoming.length > 0) {
+      lines.push(`   被排除: ${incoming.map((finding) => finding.id).join(" · ")}`);
+    }
+  }
+  return lines;
+}
+
+function rulesOutJson(graph: Ctx["session"]["graph"], node: AnyNode): Record<string, unknown> {
+  const extra: Record<string, unknown> = {};
+  if (node.kind === "finding" && node.rulesOut.length > 0) {
+    extra.rulesOut = node.rulesOut.map((id) => {
+      const target = graph.node(id);
+      if (target?.kind === "experiment") {
+        return {
+          id,
+          kind: "experiment",
+          verdict: target.verdict,
+          final: target.final,
+          scope: target.scope.trim(),
+          confidence: target.confidence.trim(),
+          poisoned: graph.poisonHit(target.id) !== null,
+        };
+      }
+      return { id, kind: target?.kind ?? "missing" };
+    });
+  }
+  if (node.kind === "experiment") {
+    const incoming = graph.ruledOutBy(node.id);
+    if (incoming.length > 0) extra.ruledOutBy = incoming.map((finding) => finding.id);
+  }
+  return extra;
+}
+
 function brokenJson(graph: Ctx["session"]["graph"], node: AnyNode): Record<string, unknown> {
   const extra: Record<string, unknown> = {};
   if (node.kind === "finding" && node.brokenBy.length > 0) {
@@ -700,6 +751,7 @@ function checkItemLines(ctx: Ctx, item: CheckItem): string[] {
   lines.push(...objectionLines(graph, node));
   lines.push(...withstandLines(graph, node));
   lines.push(...brokenLines(graph, node));
+  lines.push(...rulesOutLines(graph, node));
   lines.push(...generalizeLines(graph, node));
   lines.push(...narrowLines(graph, node));
 
@@ -831,6 +883,7 @@ export function cmdCheck(ctx: Ctx): number {
         ...objectionJson(graph, item.node),
         ...withstandJson(graph, item.node),
         ...brokenJson(graph, item.node),
+        ...rulesOutJson(graph, item.node),
         ...generalizeJson(graph, item.node),
         ...narrowJson(graph, item.node),
         ...(alternativeReads(graph, item.node).length > 0
@@ -992,6 +1045,7 @@ export function cmdWhy(ctx: Ctx): number {
     pushRefSection(lines, "被这些结论记为异议", graph, graph.objectedBy(node.id).map((finding) => finding.id));
     pushRefSection(lines, "被这些结论顶住", graph, graph.withstoodBy(node.id).map((finding) => finding.id));
     pushRefSection(lines, "被这些结论记为打破", graph, graph.brokenByFindings(node.id).map((finding) => finding.id));
+    pushRefSection(lines, "被这些结论排除", graph, graph.ruledOutBy(node.id).map((finding) => finding.id));
     pushRefSection(lines, "被这些结论收宽", graph, graph.generalizedBy(node.id).map((finding) => finding.id));
     pushRefSection(lines, "被这些结论收窄", graph, graph.narrowedBy(node.id).map((finding) => finding.id));
     lines.push(...alternativeLines(graph, node));
@@ -1014,6 +1068,7 @@ export function cmdWhy(ctx: Ctx): number {
     pushRefSection(lines, "异议", graph, node.objects);
     pushRefSection(lines, "顶住", graph, node.withstands);
     pushRefSection(lines, "打破", graph, node.brokenBy);
+    pushRefSection(lines, "排除", graph, node.rulesOut);
     const brokenFor = graph.brokenFor(node.id);
     if (brokenFor.length > 0) {
       lines.push(

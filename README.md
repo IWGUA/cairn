@@ -478,6 +478,18 @@ cairn fnd "长尾才是边界" --id fnd-new \
 
 cairn-tree 的结论不进树。实验节点的「跨边关系」里写一行「被记为打破」，不改变父子。
 
+### 排除
+
+一条还成立的结论旁边，哪次已经定案否定的实验是别再走的死路，用 `rulesOut` 指那次实验。这不是 `withstands`：顶住是这次反证在质疑这条结论，结论仍然成立。也不是 `objects`：异议还没回答。也不是 `brokenBy`：打破要先推翻一条旧结论，回答的是谁把旧结论打掉。排除不改这条结论，也不改那次实验的判决。没写范围不是到处都不行，排除也不会把那次实验的范围收成更宽。
+
+```bash
+cairn edit fnd-stream --rules-out exp-oom
+```
+
+`fnd --rules-out` 也能在新建时写下。`edit --rules-out` 追加，`--rules-out-remove` 摘除。对象必须是定案否定，而且测量还可信。同一条不能既排除又顶住或异议同一次实验。可以和 `brokenBy` 指向同一次。结论不能排除产出自己的那次实验，隔着几跳绕回来也不行；已经写进文件的环，`doctor` 报 `rules-out-cycle`。和异议或顶住撞在同一次实验上，报 `rules-out-conflict`。对象不是定案否定，报 `rules-out-verdict`。对象后来被标成测量不可信，报 `rules-out-poisoned`。`check` 仍按各节点自己的判决给退出码。命中时会写出排除了谁，并带上那次实验自己的范围；没写就标「范围未写」。
+
+cairn-tree 的结论不进树。实验节点的「跨边关系」里写一行「被排除」，不改变父子。
+
 ### 测量不可信
 
 定案否定说的是「这个想法，在这次测量下，不成立」。测量本身不可信是另一件事：脚本、快照或分母坏了，这次数字不能拿来判生死。判决不改。`check` 仍用 3 和 4：这次测量不再把路判死，所以从 3 变成 4。
@@ -522,14 +534,14 @@ cairn edit exp-seed --poison-by fnd-bad-metric --poison-reason "脚本把合法�
 | `hypothesis` 假设 | 一条可证伪的断言 | `direction` | **派生**：open / supported / refuted / mixed |
 | `experiment` 实验 | 一次具体尝试 | `hypothesis` `direction` `from` `against` `inspiredBy` `continues` `replicates` `uses` `runs` `method` `exitCriteria` `scope` `confidence` `conditions` `result` `verdict` `final` `hits` `yields` `assumes` `evidence` `commit` `reopen`；不可信时才写 `evidenceStatus: poisoned` `poisonedBy` `poisonReason` `poisonScope` | 见“判决” |
 | `blocker` 卡点 | 规范化的障碍（同一堵墙只有一个） | `type` `status` `resolvedBy` | open / resolved |
-| `finding` 结论 | 已立住的一条知识 | `confidence` `scope` `conditions` `supersedes` `assumes` `evidence` `gathers` `objects` `generalizes` `narrows` `withstands` `brokenBy` | 被 `supersedes` 指向即“已作废” |
+| `finding` 结论 | 已立住的一条知识 | `confidence` `scope` `conditions` `supersedes` `assumes` `evidence` `gathers` `objects` `generalizes` `narrows` `withstands` `brokenBy` `rulesOut` | 被 `supersedes` 指向即“已作废” |
 
 最小用法：只记 **实验 + 卡点 + 结论** 也能跑；方向 / 假设可选。
 
-### 22 类边
+### 23 类边
 
 `属于`(exp/hyp→dir) · `检验`(exp→hyp) · `接续`(exp→exp) · `对照`(exp→exp) · `来源`(exp→exp/fnd) · `接着做`(exp→exp/fnd) · `复现`(exp→exp/fnd) · `用过`(exp→exp/fnd) · `解释`(hyp→exp/dir) · `撞到`(exp/dir→blk) · `产出`(exp→fnd) ·
-`依赖前提`(→fnd) · `推翻`(fnd→fnd) · `解掉`(exp/fnd→blk) · `需要`(dir→fnd) · `测量问题`(exp→fnd) · `汇总`(fnd→exp) · `异议`(fnd→exp) · `收宽`(fnd→exp/fnd) · `收窄`(fnd→exp/fnd) · `顶住`(fnd→exp) · `打破`(fnd→exp)
+`依赖前提`(→fnd) · `推翻`(fnd→fnd) · `解掉`(exp/fnd→blk) · `需要`(dir→fnd) · `测量问题`(exp→fnd) · `汇总`(fnd→exp) · `异议`(fnd→exp) · `收宽`(fnd→exp/fnd) · `收窄`(fnd→exp/fnd) · `顶住`(fnd→exp) · `打破`(fnd→exp) · `排除`(fnd→exp)
 
 ### 文件格式
 

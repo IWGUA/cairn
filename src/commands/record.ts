@@ -44,6 +44,7 @@ import {
   assertNarrowsLink,
   assertObjectionLink,
   assertBrokenByLink,
+  assertRulesOutLink,
   assertWithstandsDistinct,
   assertWithstandsLink,
   assertInspirationLink,
@@ -655,6 +656,11 @@ export function cmdCreate(ctx: Ctx, kind: Kind): number {
       });
       assertWithstandsLink(ctx.session.graph, node.id, node.withstands);
       assertWithstandsDistinct(node.withstands, node.objects);
+      node.rulesOut = resolveRefs(ctx, getValues(ctx.args, "rules-out"), {
+        field: "--rules-out",
+        expect: ["experiment"],
+      });
+      assertRulesOutLink(ctx.session.graph, node.id, node.rulesOut, node.objects, node.withstands);
       node.brokenBy = resolveRefs(ctx, getValues(ctx.args, "broken-by"), {
         field: "--broken-by",
         expect: ["experiment"],

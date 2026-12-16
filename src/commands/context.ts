@@ -347,6 +347,80 @@ export function assertBrokenByLink(
 }
 
 /**
+ * 排除记在还成立的结论上，指向别再走的死路实验。
+ * 只能是已经定案否定、而且测量还可信的实验。
+ * 顺着 yields 走回这条结论就是环：产出自己的那次不是旁边的死路。
+ * 同一条不能既排除，又把同一次实验记成异议或顶住。
+ * 已有环、手改的判决和事后标上的坏测量由 doctor 报，这里只拦即将写入的那一跳。
+ */
+export function assertRulesOutLink(
+  graph: Graph,
+  findingId: string,
+  experimentIds: readonly string[],
+  objects: readonly string[],
+  withstands: readonly string[],
+): void {
+  if (experimentIds.length === 0) return;
+  const ruled = new Set(experimentIds);
+  const open = objects.filter((id) => ruled.has(id));
+  if (open.length > 0) {
+    throw new CairnError(
+      "rules-out-conflict",
+      `同一条不能既记异议又排除 ${open.join("、")}。排除不是还没回答的反对`,
+    );
+  }
+  const stood = withstands.filter((id) => ruled.has(id));
+  if (stood.length > 0) {
+    throw new CairnError(
+      "rules-out-conflict",
+      `同一条不能既顶住又排除 ${stood.join("、")}。排除不是已经顶住的反证`,
+    );
+  }
+  for (const id of experimentIds) {
+    const target = graph.node(id);
+    if (target?.kind !== "experiment") continue;
+    if (target.verdict !== "refute" || !target.final) {
+      const mark = `${VERDICT_LABEL[target.verdict]}${target.final ? "·定案" : ""}`;
+      throw new CairnError(
+        "rules-out-verdict",
+        `排除只指向已经定案否定的实验（${id} 是${mark}）。还没定案，或不是否定，就不是别再走的死路`,
+      );
+    }
+    const poison = graph.poisonHit(id);
+    if (poison) {
+      const via = poison.id === id ? "" : `，经 ${poison.via.join(" → ")}`;
+      throw new CairnError(
+        "rules-out-poisoned",
+        `排除不能指向测量不可信的实验（${id}${via}）。坏测量不是一条死路`,
+      );
+    }
+  }
+  const seen = new Set<string>();
+  const stack = [...experimentIds];
+  while (stack.length > 0) {
+    const id = stack.pop()!;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    if (findingId && id === findingId) {
+      throw new CairnError(
+        "rules-out-cycle",
+        `排除绕回了 ${findingId}。排除不是产出，也不能成环`,
+      );
+    }
+    const node = graph.node(id);
+    if (node?.kind === "experiment") {
+      for (const finding of node.yields) {
+        if (!seen.has(finding)) stack.push(finding);
+      }
+    } else if (node?.kind === "finding") {
+      for (const experimentId of node.rulesOut) {
+        if (!seen.has(experimentId)) stack.push(experimentId);
+      }
+    }
+  }
+}
+
+/**
  * 收宽不能绕回这条结论，而且结论自己和每个对象都要已经写了范围。
  * 结论指向实验或另一条结论，实验的 yields 又产出结论；顺着这些边走回自己就是环。
  * 已有环和手改掉的范围由 doctor 报，这里只拦即将写入的那一跳。

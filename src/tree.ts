@@ -197,6 +197,8 @@ export interface FindingNode extends NodeBase {
   withstands: string[];
   /** 推翻旧结论时，打破它的是哪次实验。不是推翻本身，也不是树的父子。空数组表示没有。 */
   brokenBy: string[];
+  /** 这条结论标成别再走的定案否定实验。不是顶住，也不是树的父子。空数组表示没有。 */
+  rulesOut: string[];
 }
 
 export type AnyNode = DirectionNode | HypothesisNode | ExperimentNode | BlockerNode | FindingNode;
@@ -550,7 +552,7 @@ const KIND_NODE_KEYS: Record<Kind, string[]> = {
     "poisonScope",
   ],
   blocker: ["type", "status", "resolvedBy", "resolved_by", "resolved-by", "conditions"],
-  finding: ["confidence", "scope", "conditions", "supersedes", "assumes", "evidence", "gathers", "objects", "generalizes", "narrows", "withstands", "brokenBy"],
+  finding: ["confidence", "scope", "conditions", "supersedes", "assumes", "evidence", "gathers", "objects", "generalizes", "narrows", "withstands", "brokenBy", "rulesOut"],
 };
 
 function parseTreeNodeFile(text: string, file: string): AnyNode {
@@ -699,6 +701,7 @@ function parseTreeNodeFile(text: string, file: string): AnyNode {
         narrows: yamlAsArray(data.narrows),
         withstands: yamlAsArray(data.withstands),
         brokenBy: yamlAsArray(data.brokenBy),
+        rulesOut: yamlAsArray(data.rulesOut),
       };
   }
 }
@@ -737,7 +740,7 @@ function treeRefLists(node: AnyNode): string[][] {
     case "blocker":
       return [node.resolvedBy];
     case "finding":
-      return [node.supersedes, node.assumes, node.gathers, node.objects, node.generalizes, node.narrows, node.withstands, node.brokenBy];
+      return [node.supersedes, node.assumes, node.gathers, node.objects, node.generalizes, node.narrows, node.withstands, node.brokenBy, node.rulesOut];
   }
 }
 
@@ -2125,6 +2128,13 @@ function brokenByFindings(graph: TreeGraph, experimentId: string): FindingNode[]
     .sort((left, right) => left.id.localeCompare(right.id));
 }
 
+function ruledOutBy(graph: TreeGraph, experimentId: string): FindingNode[] {
+  return graph
+    .findings()
+    .filter((finding) => finding.rulesOut.includes(experimentId))
+    .sort((left, right) => left.id.localeCompare(right.id));
+}
+
 function relationLines(ctx: RenderCtx, label: string, ids: readonly string[]): string[] {
   if (ids.length === 0) return [];
   return ids.map((id) => `- ${label}: ${refText(ctx, id)}`);
@@ -2234,6 +2244,7 @@ function experimentBody(ctx: RenderCtx, entry: TreeEntry, experiment: Experiment
     ...relationLines(ctx, "被记为异议", objectedBy(ctx.graph, experiment.id).map((finding) => finding.id)),
     ...relationLines(ctx, "被顶住", withstoodBy(ctx.graph, experiment.id).map((finding) => finding.id)),
     ...relationLines(ctx, "被记为打破", brokenByFindings(ctx.graph, experiment.id).map((finding) => finding.id)),
+    ...relationLines(ctx, "被排除", ruledOutBy(ctx.graph, experiment.id).map((finding) => finding.id)),
     ...relationLines(ctx, "被收宽", generalizedBy(ctx.graph, experiment.id).map((finding) => finding.id)),
     ...relationLines(ctx, "被收窄", narrowedBy(ctx.graph, experiment.id).map((finding) => finding.id)),
   ];

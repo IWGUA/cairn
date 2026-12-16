@@ -32,6 +32,7 @@ import {
   assertNarrowsLink,
   assertObjectionLink,
   assertBrokenByLink,
+  assertRulesOutLink,
   assertWithstandsDistinct,
   assertWithstandsLink,
   assertScopeRetainedIfWidened,
@@ -167,6 +168,8 @@ export function cmdEdit(ctx: Ctx): number {
   const withstandsRemove = getValues(ctx.args, "withstands-remove");
   const brokenByAdd = getValues(ctx.args, "broken-by");
   const brokenByRemove = getValues(ctx.args, "broken-by-remove");
+  const rulesOutAdd = getValues(ctx.args, "rules-out");
+  const rulesOutRemove = getValues(ctx.args, "rules-out-remove");
   const ranAdd = getValues(ctx.args, "ran");
   const ranRemove = getValues(ctx.args, "ran-remove");
   const artifactAdd = getValues(ctx.args, "artifact");
@@ -224,6 +227,9 @@ export function cmdEdit(ctx: Ctx): number {
   }
   if ((brokenByAdd.length > 0 || brokenByRemove.length > 0) && node.kind !== "finding") {
     throw new CairnError("wrong-kind", `--broken-by 只用于结论节点（${node.id} 是${node.kind}）`);
+  }
+  if ((rulesOutAdd.length > 0 || rulesOutRemove.length > 0) && node.kind !== "finding") {
+    throw new CairnError("wrong-kind", `--rules-out 只用于结论节点（${node.id} 是${node.kind}）`);
   }
   if ((ranAdd.length > 0 || ranRemove.length > 0) && node.kind !== "experiment") {
     throw new CairnError("wrong-kind", `--ran 只用于实验节点（${node.id} 是${node.kind}）`);
@@ -335,6 +341,12 @@ export function cmdEdit(ctx: Ctx): number {
   const brokenByRemoveIds =
     brokenByRemove.length > 0
       ? resolveRefs(ctx, brokenByRemove, { field: "--broken-by-remove", expect: ["experiment"] })
+      : [];
+  const rulesOutAddIds =
+    rulesOutAdd.length > 0 ? resolveRefs(ctx, rulesOutAdd, { field: "--rules-out", expect: ["experiment"] }) : [];
+  const rulesOutRemoveIds =
+    rulesOutRemove.length > 0
+      ? resolveRefs(ctx, rulesOutRemove, { field: "--rules-out-remove", expect: ["experiment"] })
       : [];
   if (node.kind === "experiment" && node.final && (hasValue(ctx.args, "verdict") || hasFlag(ctx.args, "final"))) {
     throw new CairnError(
@@ -582,6 +594,21 @@ export function cmdEdit(ctx: Ctx): number {
         finding.supersedes,
         finding.withstands,
         finding.objects,
+      );
+      if (rulesOutAddIds.length > 0 || rulesOutRemoveIds.length > 0) {
+        finding.rulesOut = [
+          ...new Set([
+            ...finding.rulesOut.filter((id) => !rulesOutRemoveIds.includes(id)),
+            ...rulesOutAddIds.filter((id) => !rulesOutRemoveIds.includes(id)),
+          ]),
+        ];
+      }
+      assertRulesOutLink(
+        ctx.session.graph,
+        finding.id,
+        finding.rulesOut,
+        finding.objects,
+        finding.withstands,
       );
       if (hasValue(ctx.args, "conditions") || hasValue(ctx.args, "conditions-append")) {
         finding.conditions = applyListField(finding.conditions, ctx, "conditions", force);
