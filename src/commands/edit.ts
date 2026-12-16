@@ -31,6 +31,7 @@ import {
   assertNarrowsDistinct,
   assertNarrowsLink,
   assertObjectionLink,
+  assertBrokenByLink,
   assertWithstandsDistinct,
   assertWithstandsLink,
   assertScopeRetainedIfWidened,
@@ -164,6 +165,8 @@ export function cmdEdit(ctx: Ctx): number {
   const narrowsRemove = getValues(ctx.args, "narrows-remove");
   const withstandsAdd = getValues(ctx.args, "withstands");
   const withstandsRemove = getValues(ctx.args, "withstands-remove");
+  const brokenByAdd = getValues(ctx.args, "broken-by");
+  const brokenByRemove = getValues(ctx.args, "broken-by-remove");
   const ranAdd = getValues(ctx.args, "ran");
   const ranRemove = getValues(ctx.args, "ran-remove");
   const artifactAdd = getValues(ctx.args, "artifact");
@@ -218,6 +221,9 @@ export function cmdEdit(ctx: Ctx): number {
   }
   if ((withstandsAdd.length > 0 || withstandsRemove.length > 0) && node.kind !== "finding") {
     throw new CairnError("wrong-kind", `--withstands 只用于结论节点（${node.id} 是${node.kind}）`);
+  }
+  if ((brokenByAdd.length > 0 || brokenByRemove.length > 0) && node.kind !== "finding") {
+    throw new CairnError("wrong-kind", `--broken-by 只用于结论节点（${node.id} 是${node.kind}）`);
   }
   if ((ranAdd.length > 0 || ranRemove.length > 0) && node.kind !== "experiment") {
     throw new CairnError("wrong-kind", `--ran 只用于实验节点（${node.id} 是${node.kind}）`);
@@ -323,6 +329,12 @@ export function cmdEdit(ctx: Ctx): number {
   const withstandsRemoveIds =
     withstandsRemove.length > 0
       ? resolveRefs(ctx, withstandsRemove, { field: "--withstands-remove", expect: ["experiment"] })
+      : [];
+  const brokenByAddIds =
+    brokenByAdd.length > 0 ? resolveRefs(ctx, brokenByAdd, { field: "--broken-by", expect: ["experiment"] }) : [];
+  const brokenByRemoveIds =
+    brokenByRemove.length > 0
+      ? resolveRefs(ctx, brokenByRemove, { field: "--broken-by-remove", expect: ["experiment"] })
       : [];
   if (node.kind === "experiment" && node.final && (hasValue(ctx.args, "verdict") || hasFlag(ctx.args, "final"))) {
     throw new CairnError(
@@ -556,6 +568,21 @@ export function cmdEdit(ctx: Ctx): number {
         assertWithstandsLink(ctx.session.graph, finding.id, finding.withstands);
       }
       assertWithstandsDistinct(finding.withstands, finding.objects);
+      if (brokenByAddIds.length > 0 || brokenByRemoveIds.length > 0) {
+        finding.brokenBy = [
+          ...new Set([
+            ...finding.brokenBy.filter((id) => !brokenByRemoveIds.includes(id)),
+            ...brokenByAddIds.filter((id) => !brokenByRemoveIds.includes(id)),
+          ]),
+        ];
+      }
+      assertBrokenByLink(
+        ctx.session.graph,
+        finding.brokenBy,
+        finding.supersedes,
+        finding.withstands,
+        finding.objects,
+      );
       if (hasValue(ctx.args, "conditions") || hasValue(ctx.args, "conditions-append")) {
         finding.conditions = applyListField(finding.conditions, ctx, "conditions", force);
       }

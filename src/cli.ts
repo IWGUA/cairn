@@ -89,6 +89,9 @@ const FLAG_HELP: Record<string, string> = {
   withstands:
     "这条结论已经顶住的反证，指向那次实验（可重复）。不是 --objects：异议还没回答；顶住是反证还在，结论仍然成立。也不改 check 退出码",
   "withstands-remove": "edit 摘除顶住的反证（可重复）",
+  "broken-by":
+    "这条结论推翻旧结论时，打破旧结论的是哪次实验（可重复）。不是 --supersedes 本身，也不是 --objects 或 --withstands。不改 check 退出码。要先推翻一条旧结论",
+  "broken-by-remove": "edit 摘除打破（可重复）",
   ran: "一次跑的存档，格式 状态@在哪|指针（可重复）。这一次的数字不算写成 状态#原因。只记记录，不启动进程，也不改判决",
   "ran-remove": "edit 摘除一条跑的记录（可重复，须与写入时同一行）",
   artifact: "一份产物，格式 产物|指针（可重复）。不是 --evidence：只记文件在哪，不改判决",
@@ -230,7 +233,7 @@ const COMMANDS: Record<string, CommandSpec> = {
   edit: {
     summary: "编辑节点（不改已定案 verdict）；可追加 evidence，可用 --hyp/--dir 事后补挂，可标测量不可信",
     usage:
-      'cairn edit <id> [--title …] [--bead …] [--exit "<一句>"] [--scope "<一句>"] [--confidence low|medium|high] [--hyp …] [--dir …] [--of …] [--of-remove …] [--against …] [--against-remove …] [--inspired-by …] [--inspired-by-remove …] [--continues …] [--continues-remove …] [--replicates …] [--replicates-remove …] [--uses …] [--uses-remove …] [--gathers …] [--gathers-remove …] [--objects …] [--objects-remove …] [--generalizes …] [--generalizes-remove …] [--narrows …] [--narrows-remove …] [--withstands …] [--withstands-remove …] [--ran …] [--ran-remove …] [--artifact …] [--artifact-remove …] [--poison-by …] [--poison-reason …] [--poison-scope "<一句>"] [--poison-clear] [--alias +a/−a …] [--status …] [--type …] [--conditions-append …]',
+      'cairn edit <id> [--title …] [--bead …] [--exit "<一句>"] [--scope "<一句>"] [--confidence low|medium|high] [--hyp …] [--dir …] [--of …] [--of-remove …] [--against …] [--against-remove …] [--inspired-by …] [--inspired-by-remove …] [--continues …] [--continues-remove …] [--replicates …] [--replicates-remove …] [--uses …] [--uses-remove …] [--gathers …] [--gathers-remove …] [--objects …] [--objects-remove …] [--generalizes …] [--generalizes-remove …] [--narrows …] [--narrows-remove …] [--withstands …] [--withstands-remove …] [--broken-by …] [--broken-by-remove …] [--ran …] [--ran-remove …] [--artifact …] [--artifact-remove …] [--poison-by …] [--poison-reason …] [--poison-scope "<一句>"] [--poison-clear] [--alias +a/−a …] [--status …] [--type …] [--conditions-append …]',
     flags: {
       title: "value",
       bead: "value",
@@ -260,6 +263,8 @@ const COMMANDS: Record<string, CommandSpec> = {
       "narrows-remove": "value",
       withstands: "value",
       "withstands-remove": "value",
+      "broken-by": "value",
+      "broken-by-remove": "value",
       ran: "value",
       "ran-remove": "value",
       artifact: "value",
@@ -332,7 +337,7 @@ const COMMANDS: Record<string, CommandSpec> = {
   fnd: {
     summary: "新建结论",
     usage:
-      'cairn fnd "<标题>" [--confidence high] [--scope "<一句>"] [--conditions …] [--evidence …] [--supersedes …] [--gathers <实验>] [--objects <实验>] [--generalizes <实验或结论>] [--narrows <实验或结论>] [--withstands <实验>]',
+      'cairn fnd "<标题>" [--confidence high] [--scope "<一句>"] [--conditions …] [--evidence …] [--supersedes …] [--gathers <实验>] [--objects <实验>] [--generalizes <实验或结论>] [--narrows <实验或结论>] [--withstands <实验>] [--broken-by <实验>]',
     flags: {
       confidence: "value",
       scope: "value",
@@ -346,6 +351,7 @@ const COMMANDS: Record<string, CommandSpec> = {
       generalizes: "value",
       narrows: "value",
       withstands: "value",
+      "broken-by": "value",
       date: "value",
       id: "value",
       alias: "value",

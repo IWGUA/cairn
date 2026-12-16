@@ -79,6 +79,7 @@ const LIST_FIELDS = [
   "generalizes",
   "narrows",
   "withstands",
+  "brokenBy",
 ] as const;
 
 const SHORT_FIELD_SET = new Set<string>(SHORT_FIELDS);

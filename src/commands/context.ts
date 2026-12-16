@@ -291,6 +291,62 @@ export function assertWithstandsDistinct(withstands: readonly string[], objects:
 }
 
 /**
+ * 打破记在新结论上，指向把旧结论打破的实验。
+ * 必须已经推翻至少一条旧结论。不顺着 yields 走：
+ * 产出这条新结论的实验也可以是打破旧结论的那次，这不是空环。
+ * 同一条不能既顶住或异议，又说这次实验把主张打破。
+ * 被推翻的那条如果还顶住或异议同一次实验，也拒绝。
+ */
+export function assertBrokenByLink(
+  graph: Graph,
+  brokenBy: readonly string[],
+  supersedes: readonly string[],
+  withstands: readonly string[],
+  objects: readonly string[],
+): void {
+  if (brokenBy.length === 0) return;
+  if (supersedes.length === 0) {
+    throw new CairnError(
+      "broken-without-supersede",
+      "打破要先推翻一条旧结论。没推翻就不是打破，只是还没回答的异议，或已经顶住的反证",
+    );
+  }
+  const broke = new Set(brokenBy);
+  const selfStood = withstands.filter((id) => broke.has(id));
+  if (selfStood.length > 0) {
+    throw new CairnError(
+      "broken-conflict",
+      `同一条不能既顶住又打破 ${selfStood.join("、")}。打破不是已经顶住的反证`,
+    );
+  }
+  const selfOpen = objects.filter((id) => broke.has(id));
+  if (selfOpen.length > 0) {
+    throw new CairnError(
+      "broken-conflict",
+      `同一条不能既记异议又打破 ${selfOpen.join("、")}。打破不是还没回答的反对`,
+    );
+  }
+  for (const oldId of supersedes) {
+    const old = graph.node(oldId);
+    if (old?.kind !== "finding") continue;
+    const stood = old.withstands.filter((id) => broke.has(id));
+    if (stood.length > 0) {
+      throw new CairnError(
+        "broken-conflict",
+        `${oldId} 仍顶住 ${stood.join("、")}。打破不是已经顶住的反证`,
+      );
+    }
+    const open = old.objects.filter((id) => broke.has(id));
+    if (open.length > 0) {
+      throw new CairnError(
+        "broken-conflict",
+        `${oldId} 仍把 ${open.join("、")} 记为异议。打破不是还没回答的反对`,
+      );
+    }
+  }
+}
+
+/**
  * 收宽不能绕回这条结论，而且结论自己和每个对象都要已经写了范围。
  * 结论指向实验或另一条结论，实验的 yields 又产出结论；顺着这些边走回自己就是环。
  * 已有环和手改掉的范围由 doctor 报，这里只拦即将写入的那一跳。

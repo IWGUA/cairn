@@ -155,6 +155,7 @@ function refFields(node: AnyNode): RefField[] {
         { field: "generalizes", values: node.generalizes, expect: ["experiment", "finding"] },
         { field: "narrows", values: node.narrows, expect: ["experiment", "finding"] },
         { field: "withstands", values: node.withstands, expect: ["experiment"] },
+        { field: "brokenBy", values: node.brokenBy, expect: ["experiment"] },
       ];
   }
 }
@@ -188,6 +189,7 @@ export class Graph {
     this.flagNarrowConflicts();
     this.flagWithstandCycles();
     this.flagWithstandConflicts();
+    this.flagBrokenBy();
     this.buildSuperseded();
   }
 
@@ -792,6 +794,57 @@ export class Graph {
     }
   }
 
+  /**
+   * 打破必须挂在已经推翻了旧结论的那条上。
+   * 不把 yields 算成环：产出这条新结论的实验，也可以是打破旧结论的那次。
+   * 同一条不能既顶住或异议，又说这次实验把主张打破。被推翻的那条也一样。
+   */
+  private flagBrokenBy(): void {
+    for (const finding of this.findings()) {
+      if (finding.brokenBy.length === 0) continue;
+      if (finding.supersedes.length === 0) {
+        this.issues.push({
+          severity: "error",
+          code: "broken-without-supersede",
+          message: `${finding.id} 记了打破，但没有推翻任何旧结论。没推翻就不是打破`,
+          ...(finding.file ? { file: finding.file } : {}),
+        });
+      }
+      const broke = new Set(finding.brokenBy);
+      const selfStood = finding.withstands.filter((id) => broke.has(id));
+      const selfOpen = finding.objects.filter((id) => broke.has(id));
+      if (selfStood.length > 0 || selfOpen.length > 0) {
+        const bits = [
+          selfStood.length > 0 ? `又顶住 ${selfStood.join("、")}` : "",
+          selfOpen.length > 0 ? `又记为异议 ${selfOpen.join("、")}` : "",
+        ].filter(Boolean);
+        this.issues.push({
+          severity: "error",
+          code: "broken-conflict",
+          message: `${finding.id} 在打破，但${bits.join("，")}。打破不是顶住，也不是还没回答的反对`,
+          ...(finding.file ? { file: finding.file } : {}),
+        });
+      }
+      for (const oldId of finding.supersedes) {
+        const old = this.nodes.get(oldId);
+        if (old?.kind !== "finding") continue;
+        const stood = old.withstands.filter((id) => broke.has(id));
+        const open = old.objects.filter((id) => broke.has(id));
+        if (stood.length === 0 && open.length === 0) continue;
+        const bits = [
+          stood.length > 0 ? `仍顶住 ${stood.join("、")}` : "",
+          open.length > 0 ? `仍把 ${open.join("、")} 记为异议` : "",
+        ].filter(Boolean);
+        this.issues.push({
+          severity: "error",
+          code: "broken-conflict",
+          message: `${finding.id} 说这些实验打破了 ${oldId}，但 ${oldId} ${bits.join("，")}。打破不是顶住，也不是还没回答的反对`,
+          ...(finding.file ? { file: finding.file } : {}),
+        });
+      }
+    }
+  }
+
   /** 同一条不能既收宽又收窄同一个对象，也不能边收窄边推翻它。 */
   private flagNarrowConflicts(): void {
     for (const finding of this.findings()) {
@@ -931,6 +984,31 @@ export class Graph {
     return this.findings()
       .filter((finding) => finding.withstands.includes(experimentId))
       .sort((left, right) => left.id.localeCompare(right.id));
+  }
+
+  /** 把这次实验记为打破旧结论的那次的结论，按 id 排序。打破不是推翻本身。 */
+  brokenByFindings(experimentId: string): FindingNode[] {
+    return this.findings()
+      .filter((finding) => finding.brokenBy.includes(experimentId))
+      .sort((left, right) => left.id.localeCompare(right.id));
+  }
+
+  /**
+   * 哪些实验被记为打破了这条结论。
+   * 边写在推翻它的那条新结论上，这里只是读出来。
+   */
+  brokenFor(findingId: string): { experimentId: string; findingId: string }[] {
+    const out: { experimentId: string; findingId: string }[] = [];
+    for (const finding of this.findings()) {
+      if (!finding.supersedes.includes(findingId)) continue;
+      for (const experimentId of finding.brokenBy) {
+        out.push({ experimentId, findingId: finding.id });
+      }
+    }
+    return out.sort(
+      (left, right) =>
+        left.experimentId.localeCompare(right.experimentId) || left.findingId.localeCompare(right.findingId),
+    );
   }
 
   /** 把这次实验当成对照的实验，按 id 排序。对照不是子节点。 */
@@ -1532,6 +1610,9 @@ export class Graph {
         }
         if (node.withstands.includes(node.id)) {
           issues.push(issue(node, "error", "self-withstand", `${node.id}: 结论顶住自己`));
+        }
+        if (node.brokenBy.includes(node.id)) {
+          issues.push(issue(node, "error", "self-break", `${node.id}: 结论打破自己`));
         }
       }
     }

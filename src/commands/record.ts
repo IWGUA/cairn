@@ -43,6 +43,7 @@ import {
   assertNarrowsDistinct,
   assertNarrowsLink,
   assertObjectionLink,
+  assertBrokenByLink,
   assertWithstandsDistinct,
   assertWithstandsLink,
   assertInspirationLink,
@@ -654,6 +655,11 @@ export function cmdCreate(ctx: Ctx, kind: Kind): number {
       });
       assertWithstandsLink(ctx.session.graph, node.id, node.withstands);
       assertWithstandsDistinct(node.withstands, node.objects);
+      node.brokenBy = resolveRefs(ctx, getValues(ctx.args, "broken-by"), {
+        field: "--broken-by",
+        expect: ["experiment"],
+      });
+      assertBrokenByLink(ctx.session.graph, node.brokenBy, node.supersedes, node.withstands, node.objects);
       break;
     }
   }

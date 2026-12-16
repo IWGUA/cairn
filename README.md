@@ -462,6 +462,22 @@ cairn edit fnd-k --withstands exp-tail
 
 cairn-tree 的结论不进树。实验节点的「跨边关系」里写一行「被顶住」，不改变父子。
 
+### 打破
+
+一条新结论推翻旧结论时，打破旧结论的是哪次实验，用 `brokenBy` 指那次实验。这不是 `supersedes`：推翻只说新结论把旧结论作废，不说是哪次实验把它打破。也不是 `objects`：异议是还没回答的反对。也不是 `withstands`：顶住是反证还在，结论仍然成立。判决、假设状态和重开信号都不看它。没推翻一条旧结论，就不能记打破。
+
+```bash
+cairn fnd "k 越大覆盖越好" --id fnd-old --evidence runs://old
+cairn log "大 k 在长尾上把覆盖打穿" --id exp-break \
+  --verdict refute --final --conditions tail=long --evidence runs://break
+cairn fnd "长尾才是边界" --id fnd-new \
+  --supersedes fnd-old --broken-by exp-break --evidence runs://break
+```
+
+产出这条新结论的实验也可以就是打破旧结论的那次。这不是空环：产出只说谁写下了这条，打破说谁把旧主张打掉。`edit --broken-by` 追加，`--broken-by-remove` 摘除。同一条不能既打破又顶住或异议同一次实验。被推翻的那条如果还顶住或异议这次实验，也写不进去。已经写进文件的，`doctor` 报 `broken-without-supersede` 或 `broken-conflict`。`check` 仍按各节点自己的判决给退出码。命中时会写出打破了谁，免得把「新结论作废了旧结论」读成「不知道是哪次实验打破的」，也免得把这次实验读成还没回答的异议。
+
+cairn-tree 的结论不进树。实验节点的「跨边关系」里写一行「被记为打破」，不改变父子。
+
 ### 测量不可信
 
 定案否定说的是「这个想法，在这次测量下，不成立」。测量本身不可信是另一件事：脚本、快照或分母坏了，这次数字不能拿来判生死。判决不改。`check` 仍用 3 和 4：这次测量不再把路判死，所以从 3 变成 4。
@@ -506,14 +522,14 @@ cairn edit exp-seed --poison-by fnd-bad-metric --poison-reason "脚本把合法�
 | `hypothesis` 假设 | 一条可证伪的断言 | `direction` | **派生**：open / supported / refuted / mixed |
 | `experiment` 实验 | 一次具体尝试 | `hypothesis` `direction` `from` `against` `inspiredBy` `continues` `replicates` `uses` `runs` `method` `exitCriteria` `scope` `confidence` `conditions` `result` `verdict` `final` `hits` `yields` `assumes` `evidence` `commit` `reopen`；不可信时才写 `evidenceStatus: poisoned` `poisonedBy` `poisonReason` `poisonScope` | 见“判决” |
 | `blocker` 卡点 | 规范化的障碍（同一堵墙只有一个） | `type` `status` `resolvedBy` | open / resolved |
-| `finding` 结论 | 已立住的一条知识 | `confidence` `scope` `conditions` `supersedes` `assumes` `evidence` `gathers` `objects` `generalizes` `narrows` `withstands` | 被 `supersedes` 指向即“已作废” |
+| `finding` 结论 | 已立住的一条知识 | `confidence` `scope` `conditions` `supersedes` `assumes` `evidence` `gathers` `objects` `generalizes` `narrows` `withstands` `brokenBy` | 被 `supersedes` 指向即“已作废” |
 
 最小用法：只记 **实验 + 卡点 + 结论** 也能跑；方向 / 假设可选。
 
-### 21 类边
+### 22 类边
 
 `属于`(exp/hyp→dir) · `检验`(exp→hyp) · `接续`(exp→exp) · `对照`(exp→exp) · `来源`(exp→exp/fnd) · `接着做`(exp→exp/fnd) · `复现`(exp→exp/fnd) · `用过`(exp→exp/fnd) · `解释`(hyp→exp/dir) · `撞到`(exp/dir→blk) · `产出`(exp→fnd) ·
-`依赖前提`(→fnd) · `推翻`(fnd→fnd) · `解掉`(exp/fnd→blk) · `需要`(dir→fnd) · `测量问题`(exp→fnd) · `汇总`(fnd→exp) · `异议`(fnd→exp) · `收宽`(fnd→exp/fnd) · `收窄`(fnd→exp/fnd) · `顶住`(fnd→exp)
+`依赖前提`(→fnd) · `推翻`(fnd→fnd) · `解掉`(exp/fnd→blk) · `需要`(dir→fnd) · `测量问题`(exp→fnd) · `汇总`(fnd→exp) · `异议`(fnd→exp) · `收宽`(fnd→exp/fnd) · `收窄`(fnd→exp/fnd) · `顶住`(fnd→exp) · `打破`(fnd→exp)
 
 ### 文件格式
 

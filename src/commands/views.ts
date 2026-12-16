@@ -466,6 +466,56 @@ function withstandJson(graph: Ctx["session"]["graph"], node: AnyNode): Record<st
   return extra;
 }
 
+/** 打破旧结论的实验。只给 check 看，不改退出码：旧结论作废仍只看 supersedes，实验仍按自己的判决算。 */
+function brokenLines(graph: Ctx["session"]["graph"], node: AnyNode): string[] {
+  const lines: string[] = [];
+  if (node.kind === "finding" && node.brokenBy.length > 0) {
+    const bits = node.brokenBy.map((id) => {
+      const target = graph.node(id);
+      if (target?.kind === "experiment") return `${id}（${experimentVerdictMark(target)}）`;
+      return id;
+    });
+    lines.push(`   打破: ${bits.join(" · ")}`);
+  }
+  if (node.kind === "finding") {
+    const incoming = graph.brokenFor(node.id);
+    if (incoming.length > 0) {
+      lines.push(
+        `   被打破: ${incoming.map((item) => `${item.experimentId}（经 ${item.findingId}）`).join(" · ")}`,
+      );
+    }
+  }
+  if (node.kind === "experiment") {
+    const incoming = graph.brokenByFindings(node.id);
+    if (incoming.length > 0) {
+      lines.push(`   被记为打破: ${incoming.map((finding) => finding.id).join(" · ")}`);
+    }
+  }
+  return lines;
+}
+
+function brokenJson(graph: Ctx["session"]["graph"], node: AnyNode): Record<string, unknown> {
+  const extra: Record<string, unknown> = {};
+  if (node.kind === "finding" && node.brokenBy.length > 0) {
+    extra.brokenBy = node.brokenBy.map((id) => {
+      const target = graph.node(id);
+      if (target?.kind === "experiment") {
+        return { id, kind: "experiment", verdict: target.verdict, final: target.final };
+      }
+      return { id, kind: target?.kind ?? "missing" };
+    });
+  }
+  if (node.kind === "finding") {
+    const incoming = graph.brokenFor(node.id);
+    if (incoming.length > 0) extra.brokenFor = incoming;
+  }
+  if (node.kind === "experiment") {
+    const incoming = graph.brokenByFindings(node.id);
+    if (incoming.length > 0) extra.brokenByFindings = incoming.map((finding) => finding.id);
+  }
+  return extra;
+}
+
 function objectionJson(graph: Ctx["session"]["graph"], node: AnyNode): Record<string, unknown> {
   const extra: Record<string, unknown> = {};
   if (node.kind === "finding" && node.objects.length > 0) {
@@ -649,6 +699,7 @@ function checkItemLines(ctx: Ctx, item: CheckItem): string[] {
   lines.push(...usageLines(graph, node));
   lines.push(...objectionLines(graph, node));
   lines.push(...withstandLines(graph, node));
+  lines.push(...brokenLines(graph, node));
   lines.push(...generalizeLines(graph, node));
   lines.push(...narrowLines(graph, node));
 
@@ -779,6 +830,7 @@ export function cmdCheck(ctx: Ctx): number {
         ...usageJson(graph, item.node),
         ...objectionJson(graph, item.node),
         ...withstandJson(graph, item.node),
+        ...brokenJson(graph, item.node),
         ...generalizeJson(graph, item.node),
         ...narrowJson(graph, item.node),
         ...(alternativeReads(graph, item.node).length > 0
@@ -939,6 +991,7 @@ export function cmdWhy(ctx: Ctx): number {
     pushRefSection(lines, "被这些结论汇总", graph, graph.gatheredBy(node.id).map((finding) => finding.id));
     pushRefSection(lines, "被这些结论记为异议", graph, graph.objectedBy(node.id).map((finding) => finding.id));
     pushRefSection(lines, "被这些结论顶住", graph, graph.withstoodBy(node.id).map((finding) => finding.id));
+    pushRefSection(lines, "被这些结论记为打破", graph, graph.brokenByFindings(node.id).map((finding) => finding.id));
     pushRefSection(lines, "被这些结论收宽", graph, graph.generalizedBy(node.id).map((finding) => finding.id));
     pushRefSection(lines, "被这些结论收窄", graph, graph.narrowedBy(node.id).map((finding) => finding.id));
     lines.push(...alternativeLines(graph, node));
@@ -960,6 +1013,13 @@ export function cmdWhy(ctx: Ctx): number {
     pushRefSection(lines, "汇总实验", graph, node.gathers);
     pushRefSection(lines, "异议", graph, node.objects);
     pushRefSection(lines, "顶住", graph, node.withstands);
+    pushRefSection(lines, "打破", graph, node.brokenBy);
+    const brokenFor = graph.brokenFor(node.id);
+    if (brokenFor.length > 0) {
+      lines.push(
+        `   被打破: ${brokenFor.map((item) => `${item.experimentId}（经 ${item.findingId}）`).join(" · ")}`,
+      );
+    }
     pushRefSection(lines, "收宽", graph, node.generalizes);
     pushRefSection(lines, "收窄", graph, node.narrows);
     pushRefSection(
