@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { NOTE_SECTIONS } from "../src/note.ts";
@@ -166,6 +166,10 @@ describe("cairn-record", () => {
         "|------|------|------|--------|-----|----------|----------|-----------|",
         "| 2026-12-10 | 12:42–12:44 | 14,7/26.0 | old | 1 | 未记录 | 完成 | 旧行 |",
         "",
+        "| 2026-12-11 | 01:00–01:10 | 14,7/26.0 | later | 2 | 未记录 | 完成 | 第二行 |",
+        "",
+        "说明一句",
+        "",
         "## 别的",
         "",
         "不要改这里",
@@ -189,7 +193,7 @@ describe("cairn-record", () => {
         "--device",
         "14,7/26.0",
         "--runner",
-        "probe.sh",
+        "probe|sh",
         "--pid",
         "3010952",
         "--auth",
@@ -203,8 +207,11 @@ describe("cairn-record", () => {
       const text = readFileSync(join(project.root, ledger), "utf8");
       expect(text).toContain("| 2026-12-10 | 12:42–12:44 | 14,7/26.0 | old | 1 | 未记录 | 完成 | 旧行 |");
       expect(text).toContain("不要改这里");
-      expect(text.indexOf("旧行")).toBeLessThan(text.indexOf("3010952"));
-      expect(text.indexOf("3010952")).toBeLessThan(text.indexOf("## 别的"));
+      expect(text).toContain("probe\\|sh");
+      expect(text.indexOf("旧行")).toBeLessThan(text.indexOf("第二行"));
+      expect(text.indexOf("第二行")).toBeLessThan(text.indexOf("3010952"));
+      expect(text.indexOf("3010952")).toBeLessThan(text.indexOf("说明一句"));
+      expect(text.indexOf("说明一句")).toBeLessThan(text.indexOf("## 别的"));
 
       const again = await runRecord([
         "--root",
@@ -222,7 +229,7 @@ describe("cairn-record", () => {
         "--device",
         "14,7/26.0",
         "--runner",
-        "probe.sh",
+        "probe|sh",
         "--pid",
         "3010952",
         "--auth",
@@ -347,14 +354,110 @@ describe("cairn-record", () => {
         }),
       );
       expect(missing.code).toBe(1);
-      expect(missing.out).toContain("挂到实验");
-      expect(existsSync(join(project.root, "test_records/20261216_205541_窗108-落地门-lb-单读异常.md"))).toBe(true);
+      expect(missing.out).toContain("还没写文件");
+      expect(existsSync(join(project.root, "test_records/20261216_205541_窗108-落地门-lb-单读异常.md"))).toBe(false);
       const nodeAfter = readFileSync(join(project.root, ".cairn/nodes/exp-land.md"), "utf8");
       expect(nodeAfter).not.toContain("205541");
     } finally {
       process.env.PATH = previous;
       if (previousBin === undefined) delete process.env.CAIRN_BIN;
       else process.env.CAIRN_BIN = previousBin;
+      project.cleanup();
+    }
+  });
+
+  test("edit 失败时记录和账本都改回去", async () => {
+    const project = tempDir("cairn-record-rollback-");
+    const previous = process.env.PATH;
+    const previousBin = process.env.CAIRN_BIN;
+    try {
+      const bin = join(project.root, "bin");
+      mkdirSync(bin);
+      const fake = join(bin, "cairn");
+      writeFileSync(fake, "#!/bin/sh\nexit 1\n");
+      chmodSync(fake, 0o755);
+      process.env.PATH = bin;
+      process.env.CAIRN_BIN = fake;
+      mkdirSync(join(project.root, ".cairn/nodes"), { recursive: true });
+      writeFileSync(join(project.root, ".cairn/nodes/exp-land.md"), "---\nid: exp-land\nkind: experiment\ntitle: 落地门\n---\n");
+      const result = await runRecord(
+        ["--root", project.root, "window", "--json"],
+        JSON.stringify({
+          ...WINDOW,
+          time: "205542",
+          experiment: "exp-land",
+          file: "test_records/rolled.md",
+          ledger: { file: "doc/ledger.md", op: "end", span: "20:41–20:55", status: "完成" },
+          appends: [{ file: "progress.md", text: "不该留下" }],
+        }),
+      );
+      expect(result.code).toBe(1);
+      const error = JSON.parse(result.out) as { error: { message: string; details: { rolledBack: string[] } } };
+      expect(error.error.message).toContain("已改回");
+      expect(error.error.details.rolledBack).toEqual(
+        expect.arrayContaining(["test_records/rolled.md", "doc/ledger.md", "progress.md"]),
+      );
+      expect(existsSync(join(project.root, "test_records/rolled.md"))).toBe(false);
+      expect(existsSync(join(project.root, "doc/ledger.md"))).toBe(false);
+      expect(existsSync(join(project.root, "progress.md"))).toBe(false);
+      expect(readFileSync(join(project.root, ".cairn/nodes/exp-land.md"), "utf8")).toContain("kind: experiment");
+    } finally {
+      process.env.PATH = previous;
+      if (previousBin === undefined) delete process.env.CAIRN_BIN;
+      else process.env.CAIRN_BIN = previousBin;
+      project.cleanup();
+    }
+  });
+
+  test("各子命令有自己的帮助，window --json - 吃标准输入", async () => {
+    const project = tempDir("cairn-record-help-");
+    try {
+      const windowHelp = await runRecord(["window", "--help"]);
+      const ledgerHelp = await runRecord(["ledger", "--help"]);
+      const writeHelp = await runRecord(["write", "--help"]);
+      expect(windowHelp.code).toBe(0);
+      expect(windowHelp.out).toContain("阻塞点 / 未决问题");
+      expect(windowHelp.out).toContain('"ledger"');
+      expect(ledgerHelp.out).toContain("--op start|end");
+      expect(ledgerHelp.out).not.toContain("九个");
+      expect(writeHelp.out).toContain("--reading");
+      expect(writeHelp.out).not.toContain('"appends"');
+
+      const fromStdin = await runRecord(
+        ["--root", project.root, "window", "--json", "-"],
+        JSON.stringify({ title: "从标准输入", date: "2026-12-16", time: "101010" }),
+      );
+      expect(fromStdin.code).toBe(0);
+      expect(fromStdin.err).not.toContain("不收标题");
+      expect(existsSync(join(project.root, "test_records/20261216_101010_从标准输入.md"))).toBe(true);
+    } finally {
+      project.cleanup();
+    }
+  });
+
+  test("同一天同一标题、没给 time 时不另开一份", async () => {
+    const project = tempDir("cairn-record-sibling-");
+    try {
+      const first = await runRecord([
+        "--root",
+        project.root,
+        "write",
+        "--date",
+        "2026-12-16",
+        "--time",
+        "120000",
+        "同一标题",
+      ]);
+      expect(first.code).toBe(0);
+      const second = await runRecord(["--root", project.root, "write", "--date", "2026-12-16", "同一标题"]);
+      const names = readdirSync(join(project.root, "test_records"));
+      expect(names).toHaveLength(1);
+      if (second.code === 0) {
+        expect(names[0]).toBe("20261216_120000_同一标题.md");
+      } else {
+        expect(second.err).toContain("已有记录");
+      }
+    } finally {
       project.cleanup();
     }
   });

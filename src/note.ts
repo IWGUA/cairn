@@ -3,16 +3,18 @@
  * 不 import Session / Store / Graph / model。不读、不写 `.cairn/`。
  */
 
-import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 
 export class NoteError extends Error {
   readonly code: string;
+  readonly details?: unknown;
 
-  constructor(code: string, message: string) {
+  constructor(code: string, message: string, details?: unknown) {
     super(message);
     this.name = "NoteError";
     this.code = code;
+    if (details !== undefined) this.details = details;
   }
 }
 
@@ -201,11 +203,11 @@ export function renderNote(fields: NoteFields, relativePath: string): string {
   return lines.join("\n");
 }
 
+/** 竖线写成 \|，表格不会被切开。空单元格写「未记录」，不猜。 */
 function cell(value: string, field: string): string {
   const text = value.trim();
   if (/[\r\n]/.test(text)) throw new NoteError("bad-ledger", `${field} 只能写一行`);
-  if (text.includes("|")) throw new NoteError("bad-ledger", `${field} 不能含竖线，那会把账本表格切开`);
-  return text || "未记录";
+  return (text || "未记录").replaceAll("|", "\\|");
 }
 
 /** 一行八列，只追加。空单元格写「未记录」，不猜。 */
@@ -218,13 +220,13 @@ export function ledgerRow(fields: LedgerFields): string {
   if (!date || badDate) throw new NoteError("bad-date", badDate ?? "账本日期不能为空");
   const span = fields.span.trim();
   if (!span) throw new NoteError("bad-ledger", "时段不能为空");
-  if (/[\r\n|]/.test(span)) throw new NoteError("bad-ledger", "时段只能写一行，且不能含竖线");
+  if (/[\r\n]/.test(span)) throw new NoteError("bad-ledger", "时段只能写一行");
   let status = fields.status.trim();
   if (!status && fields.op === "start") status = "进行中";
   if (!status) throw new NoteError("bad-ledger", "end 要写状态，不猜是完成、中断还是失败");
   const cells = [
     cell(date, "日期"),
-    span,
+    cell(span, "时段"),
     cell(fields.device, "设备"),
     cell(fields.runner, "runner"),
     cell(fields.pid, "PID"),
@@ -238,7 +240,24 @@ export function ledgerRow(fields: LedgerFields): string {
 const LEDGER_HEADER = "| 日期 | 时段 | 设备 | runner | PID | 授权来源 | end 状态 | 产物/读数 |";
 const LEDGER_RULE = "|------|------|------|--------|-----|----------|----------|-----------|";
 
-/** 插到「日期」表的最后一行后面。没有这张表就在文末加一段。同一行已在则不再加。 */
+function isHeading(line: string): boolean {
+  return /^\s{0,3}#{1,6}(\s|$)/.test(line);
+}
+
+function isRuleRow(line: string): boolean {
+  return /^\|[\s|:-]+\|$/.test(line.trim());
+}
+
+function isDataRow(line: string): boolean {
+  const text = line.trim();
+  return text.startsWith("|") && text.endsWith("|") && !isRuleRow(text);
+}
+
+/**
+ * 插到「日期」表的最后一行数据后面。
+ * 空行不断开这张表。非表格正文或下一个标题才停。
+ * 没有这张表就在文末加一段。同一行已在则不再加。
+ */
 export function insertLedgerRow(original: string, row: string): { text: string; appended: boolean } {
   const trimmed = row.trim();
   const newline = original.includes("\r\n") ? "\r\n" : "\n";
@@ -261,11 +280,39 @@ export function insertLedgerRow(original: string, row: string): { text: string; 
     const base = /\n$/.test(original) ? original : `${original}${newline}`;
     return { text: `${base}${block}`, appended: true };
   }
-  let insertAt = header + 1;
-  if (/^\|[\s|:-]+\|$/.test((lines[insertAt] ?? "").trim())) insertAt++;
-  while (insertAt < lines.length && (lines[insertAt] ?? "").trim().startsWith("|")) insertAt++;
-  lines.splice(insertAt, 0, trimmed);
+  let cursor = header + 1;
+  if (isRuleRow(lines[cursor] ?? "")) cursor++;
+  let lastData = cursor - 1;
+  for (let index = cursor; index < lines.length; index++) {
+    const line = lines[index] ?? "";
+    if (line.trim() === "") continue;
+    if (isHeading(line)) break;
+    if (isDataRow(line)) {
+      lastData = index;
+      continue;
+    }
+    if (isRuleRow(line)) continue;
+    break;
+  }
+  lines.splice(lastData + 1, 0, trimmed);
   return { text: lines.join(newline), appended: true };
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** 同一天、同一标题、不同 time 的记录。不含这次要写的那一条。 */
+export function sameDayNotes(root: string, date: string, title: string, except: string): string[] {
+  const dir = join(root, "test_records");
+  if (!existsSync(dir)) return [];
+  const stamp = date.replaceAll("-", "");
+  const pattern = new RegExp(`^${stamp}_(?:\\d{4}|\\d{6})_${escapeRegExp(slug(title))}\.md$`);
+  return readdirSync(dir)
+    .filter((name) => pattern.test(name))
+    .map((name) => `test_records/${name}`)
+    .filter((path) => path !== except)
+    .sort();
 }
 
 /** 文末已经是这一段就不再加。 */
@@ -354,6 +401,8 @@ export interface WindowInput {
   strategy: string;
   result: string;
   file: string;
+  /** 调用方给了 time。缺省时间不能靠分钟差再开一份同标题记录。 */
+  timeGiven: boolean;
   experiment: string;
   label: string;
   sections: Record<NoteSection, string>;
@@ -413,6 +462,7 @@ export function parseWindow(raw: unknown, now = new Date()): WindowInput {
   const badDate = dateError(date);
   if (badDate) throw new NoteError("bad-date", badDate);
   const timeText = optionalString(object, "time");
+  const timeGiven = timeText !== undefined;
   const time = assertTime(timeText === undefined ? nowTime(now) : timeText);
   const file = assertOneLine(optionalString(object, "file") ?? "", "记录路径");
   const experiment = assertOneLine(optionalString(object, "experiment") ?? "", "实验");
@@ -430,6 +480,7 @@ export function parseWindow(raw: unknown, now = new Date()): WindowInput {
     strategy: assertOneLine(optionalString(object, "strategy") ?? "", "strategy"),
     result: assertOneLine(optionalString(object, "result") ?? "", "result"),
     file,
+    timeGiven,
     experiment,
     label,
     sections: parseSections(object.sections),

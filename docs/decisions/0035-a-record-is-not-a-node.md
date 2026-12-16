@@ -18,14 +18,14 @@ cairn-tree 已经是另一条命令，因为它做的不是判决。记录也一
 ## 决定
 
 - 新命令是 `cairn-record`，和 `cairn`、`cairn-tree` 一样注册在自己的 bin 上。入口是 `src/record-cli.ts`。`cairn record` 仍是未知命令。
-- 它不 import Session / Store / Graph / model。不读、不写 `.cairn/`。路径落进 `.cairn/` 就拒绝。不要求先 `cairn init`。
+- 它不 import Session / Store / Graph / model。不写 `.cairn/`。路径落进 `.cairn/` 就拒绝。不要求先 `cairn init`。带了实验 id 时，落盘前只读那一个节点文件，确认 `kind` 是实验。
 - `window` 从标准输入读一份 JSON，一次写下记录、账本一行、以及 JSON 里的 `appends`。`write` 只写记录。`ledger` 只追加账本一行。退出码只有 0 和 1，不用 `check` 的 3 和 4。
-- 记录默认 `test_records/<YYYYMMDD>_<time>_<标题>.md`。`time` 是 4 位或 6 位数字，缺省是本地 `HHMMSS`。标题留下中文，去掉 `\ / : * ? " < > |` 和换行，压空白，最长 80。`--file` 必须在项目里、以 `.md` 结尾。
+- 记录默认 `test_records/<YYYYMMDD>_<time>_<标题>.md`。`time` 是 4 位或 6 位数字，缺省是本地 `HHMMSS`。同一天同一标题已经有记录、又没给 `time` 和 `file` 时拒绝，避免缺省时间每分钟另开一份、账本多一行。`--force` 才另开。标题留下中文，去掉 `\ / : * ? " < > |` 和换行，压空白，最长 80。`--file` 必须在项目里、以 `.md` 结尾。
 - frontmatter 固定六行：`title`、`date`、`branch`、`commit`、`strategy`、`result`。都是单行。冒号允许，用 JSON 字符串写进 YAML 双引号。换行拒绝。`date` 必须是合法公历日，缺省今天。
 - 正文每次都有这九个二级标题，空的也留着：窗配置、关键数字、阶段表、日志分析、进展、判决段、阻塞点 / 未决问题、产物行、已核 / 未核。章节里再写 Markdown 标题就拒绝。阶段表就是这一节里的 Markdown 表，不是单独的结构。文末一行是 `记录文件: <相对路径>`。
-- 账本路径和 v18、progress、findings 都不写死。调用方把账本放在 `ledger.file`，把要追加的文件放在 `appends`。账本只在「日期」那张表的末尾加一行，不改旧行。空单元格写「未记录」，不猜。`start` 没写状态时用「进行中」。`end` 必须自己写状态。同一行已经在表里就不再加。追加的正文若已经整段在文件里，就不再贴一次。
+- 账本路径和 v18、progress、findings 都不写死。调用方把账本放在 `ledger.file`，把要追加的文件放在 `appends`。账本加在「日期」那张表的最后一行数据后面。表中间的空行不断开它；非表格正文或下一个标题才停。不改旧行。空单元格写「未记录」，不猜。单元格里的竖线写成 `\|`。`start` 没写状态时用「进行中」。`end` 必须自己写状态。同一行已经在表里就不再加。追加的正文若已经整段在文件里，就不再贴一次。
 - 已有记录内容不同时拒绝，除非 `--force`。内容相同则不改。`--dry-run` 只打印路径和正文，不落盘，也不调 cairn。
-- JSON 里带了 `experiment` 时，文件写完后子进程调用本机 `cairn edit <id> --artifact "<名字>|<相对路径>"`。这不是 `--evidence`，不改判决，不改 `check` 的退出码。没传实验 id 就不碰图。PATH 上没有 cairn，或 `edit` 失败：文件留下，退出码 1，并写明挂接失败。
+- JSON 里带了 `experiment` 时，落盘前先确认 PATH 上有 cairn、该节点是实验。对不上就不写记录、账本和追加。通过之后才写文件，再子进程调用本机 `cairn edit <id> --artifact "<名字>|<相对路径>"`。这不是 `--evidence`，不改判决，不改 `check` 的退出码。没传实验 id 就不碰图。`edit` 失败或写入中断：把这次写下的文件改回去，退出码 1，JSON 的 `details.rolledBack` 列出改回了哪些。
 
 ## 后果
 

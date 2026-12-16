@@ -2,11 +2,11 @@
 /**
  * cairn-record：在项目里写实验记录、账本一行、调用方点名的追加。
  *
- * 独立于 cairn。不读、不写 `.cairn/`，不改判决，也不改 check 的退出码。
- * 要挂到实验上时，子进程调用本机 `cairn edit --artifact`。那不是证据。
+ * 独立于 cairn。不写 `.cairn/`，不改判决，也不改 check 的退出码。
+ * 要挂到实验上时，落盘前只读那个节点；写完再子进程调用本机 `cairn edit --artifact`。那不是证据。
  */
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, unlinkSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 import {
@@ -28,6 +28,7 @@ import {
   parseWindow,
   readProjectFile,
   renderNote,
+  sameDayNotes,
   todayIso,
   writeProjectFile,
   type AppendFields,
@@ -175,33 +176,112 @@ function last(args: ParsedArgs, name: string): string | undefined {
   return args.values.get(name)?.at(-1);
 }
 
-function helpText(): string {
-  const sectionLines = NOTE_SECTIONS.map((name) => `  --${SECTION_FLAGS[name].padEnd(12)}${name}`).join("\n");
+const WINDOW_EXAMPLE = `{
+  "title": "窗108 落地门",
+  "date": "2026-12-16",
+  "time": "205539",
+  "branch": "guava/new_muse_1.3-fork",
+  "commit": "ac5c7566（可以有冒号）",
+  "strategy": "同包续泵",
+  "result": "INCONCLUSIVE（首样本即停）",
+  "file": "",
+  "experiment": "",
+  "label": "",
+  "sections": {
+    "窗配置": "",
+    "关键数字": "",
+    "阶段表": "| 阶段 | 本窗 |\\n|---|---|\\n| trig | 0 |",
+    "日志分析": "",
+    "进展": "",
+    "判决段": "不得判臂活或死",
+    "阻塞点 / 未决问题": "",
+    "产物行": "",
+    "已核 / 未核": ""
+  },
+  "ledger": {
+    "file": "doc/ledger.md",
+    "op": "end",
+    "span": "20:41–20:55",
+    "device": "14,7/26.0",
+    "runner": "probe.sh",
+    "pid": "3010952",
+    "auth": "L2 同机制",
+    "status": "完成",
+    "note": ""
+  },
+  "appends": [{ "file": "progress.md", "text": "窗108：不得判臂" }]
+}`;
+
+function helpText(command?: string): string {
+  const common = [
+    "不改判决，也不改 check 的退出码。退出码只有 0 和 1。",
+    "路径都由调用方给，命令不认 v18、progress、findings 的固定位置。",
+    "带了实验 id 时，落盘前先确认 PATH 上有 cairn、该节点是实验。对不上就不写文件。",
+    "写完再调用 cairn edit <id> --artifact。那是产物指针，不是证据。挂接失败会把这次写下的文件改回去。",
+  ];
+  if (command === "window") {
+    return [
+      "cairn-record window — 一次写下记录、账本一行和追加",
+      "",
+      "用法:",
+      "  cairn-record window [--dry-run] [--force] [--json]",
+      "  cairn-record window --json -          标准输入就是那份 JSON，- 不是标题",
+      "",
+      ...common,
+      "",
+      "time 缺省是现在的 HHMMSS。同一天同一标题已经有记录、又没给 time 和 file 时拒绝，避免账本多一行。--force 才另开一份。",
+      "账本插在「日期」那张表的最后一行数据后面。表中间的空行不会把表切断。单元格里的竖线写成 \\|。",
+      "",
+      "JSON 范例（空字符串的键可以省略）:",
+      WINDOW_EXAMPLE,
+    ].join("\n");
+  }
+  if (command === "write") {
+    const sectionLines = NOTE_SECTIONS.map((name) => `  --${SECTION_FLAGS[name].padEnd(12)}${name}`).join("\n");
+    return [
+      "cairn-record write — 只写记录文件",
+      "",
+      "用法:",
+      '  cairn-record write "<标题>" [--date YYYY-MM-DD] [--time HHMMSS] [--file 路径]',
+      "    [--branch …] [--commit …] [--strategy …] [--result …]",
+      "    [--experiment <id>] [--label <名字>] [--dry-run] [--force]",
+      "  cairn-record write --json -          长正文走这份 JSON，不要塞进参数",
+      "",
+      ...common,
+      "write 不写账本、不写追加。那两样用 window。",
+      "",
+      "章节（缺的也会写出标题）:",
+      sectionLines,
+    ].join("\n");
+  }
+  if (command === "ledger") {
+    return [
+      "cairn-record ledger — 只在账本表末尾加一行",
+      "",
+      "用法:",
+      "  cairn-record ledger --op start|end --file <路径> --span <时段>",
+      "    [--date YYYY-MM-DD] [--device …] [--runner …] [--pid …] [--auth …] [--status …] [--note …]",
+      "  cairn-record ledger --json -",
+      "",
+      "不改旧行。空单元格写「未记录」。start 没写状态时用「进行中」。end 必须自己写状态。",
+      "插在「日期」表最后一行数据后面，空行不断开这张表。竖线写成 \\|。",
+      "同一行已经在表里就不再加。",
+      "",
+      "JSON 范例:",
+      `{ "file": "doc/ledger.md", "op": "end", "date": "2026-12-16", "span": "20:41–20:55", "device": "14,7/26.0", "runner": "probe.sh", "pid": "3010952", "auth": "L2 同机制", "status": "完成", "note": "test_records/w.md" }`,
+    ].join("\n");
+  }
   return [
     "cairn-record — 写实验记录（不是 cairn 的子命令）",
     "",
-    "不读、不写 .cairn/。不改判决，也不改 check 的退出码。",
-    "判决段是人读的一段，不是 verdict。",
-    "带了实验 id 时，写完后调用本机 cairn edit <id> --artifact。那是产物指针，不是证据。",
+    ...common,
     "",
     "用法:",
-    "  cairn-record window [--dry-run] [--force] [--json]     标准输入一份 JSON，记录、账本、追加一次做完",
-    "  cairn-record write \"<标题>\" [短字段] [--json -]       只写记录。长正文用 --json -，不要塞进参数",
-    "  cairn-record ledger --op start|end --file <路径>       只追加账本一行。也可以 --json -",
+    "  cairn-record window [--json -]          标准输入一份 JSON。cairn-record window --help 看范例",
+    '  cairn-record write "<标题>"             只写记录。长正文用 --json -',
+    "  cairn-record ledger --op start|end --file <路径>",
     "",
-    "记录章节（缺的也会写出标题）:",
-    sectionLines,
-    "",
-    "选项:",
-    "  --root <项目根>     文件写到这里。不向上找 .cairn/",
-    "  --file <路径>       记录或账本的路径，必须在项目里",
-    "  --dry-run           只打印将写的路径和正文，不落盘，也不调 cairn",
-    "  --force             记录已存在且内容不同时覆盖。账本和追加只加不改",
-    "  --json              结果打到 stdout。write / ledger 的 --json - 是改从标准输入读那份 JSON",
-    "  --experiment <id>   write 时挂到哪次实验。不传就不碰图",
-    "  --label <名字>      产物名。缺省用标题。不能含竖线",
-    "",
-    "退出码: 0 成功 | 1 出错。不用 3 和 4。",
+    "各子命令的旗标和范例：cairn-record <命令> --help",
   ].join("\n");
 }
 
@@ -211,7 +291,20 @@ function report(error: unknown, json: boolean, io: IO): number {
       ? error
       : new NoteError("internal", error instanceof Error ? error.message : String(error));
   if (json) {
-    io.out(JSON.stringify({ ok: false, error: { code: note.code, message: note.message } }, null, 2));
+    io.out(
+      JSON.stringify(
+        {
+          ok: false,
+          error: {
+            code: note.code,
+            message: note.message,
+            ...(note.details !== undefined ? { details: note.details } : {}),
+          },
+        },
+        null,
+        2,
+      ),
+    );
   } else {
     io.err(`✗ ${note.message}`);
   }
@@ -287,6 +380,15 @@ function planRecord(root: string, input: WindowInput, force: boolean): { relativ
     sections: input.sections,
   };
   const markdown = renderNote(fields, relativePath);
+  if (!input.file && !input.timeGiven && !force) {
+    const found = sameDayNotes(root, input.date, input.title, relativePath);
+    if (found.length > 0) {
+      throw new NoteError(
+        "note-exists",
+        `同一天同一标题已有记录: ${found.join("、")}。缺省时间会另开一份，账本也会多一行。要另写请给出 time 或 file，或加 --force；要改已有的那份请把 file 指过去。`,
+      );
+    }
+  }
   const before = readProjectFile(root, relativePath);
   if (before !== null && before !== markdown && !force) {
     throw new NoteError("note-exists", `记录已存在: ${relativePath}。内容相同可以再写；要覆盖加 --force`);
@@ -318,16 +420,58 @@ function changed(plan: FilePlan): boolean {
   return (plan.before ?? "") !== plan.after;
 }
 
-function commit(root: string, plans: readonly FilePlan[], dryRun: boolean): void {
-  if (dryRun) return;
-  const seen = new Set<string>();
-  for (const plan of plans) {
-    if (seen.has(plan.relative)) continue;
-    seen.add(plan.relative);
-    const last = [...plans].reverse().find((item) => item.relative === plan.relative)!;
-    if ((last.before ?? "") === last.after) continue;
-    writeProjectFile(root, last.relative, last.after);
+interface WrittenFile {
+  relative: string;
+  before: string | null;
+}
+
+function restoreFile(root: string, item: WrittenFile): void {
+  const absolute = join(root, ...item.relative.split("/"));
+  if (item.before === null) {
+    if (existsSync(absolute)) unlinkSync(absolute);
+    return;
   }
+  writeProjectFile(root, item.relative, item.before);
+}
+
+function rollback(root: string, written: readonly WrittenFile[]): { restored: string[]; left: string[] } {
+  const restored: string[] = [];
+  const left: string[] = [];
+  for (const item of [...written].reverse()) {
+    try {
+      restoreFile(root, item);
+      restored.push(item.relative);
+    } catch {
+      left.push(item.relative);
+    }
+  }
+  return { restored, left };
+}
+
+function commit(root: string, plans: readonly FilePlan[], dryRun: boolean): WrittenFile[] {
+  if (dryRun) return [];
+  const written: WrittenFile[] = [];
+  const seen = new Set<string>();
+  try {
+    for (const plan of plans) {
+      if (seen.has(plan.relative)) continue;
+      seen.add(plan.relative);
+      const last = [...plans].reverse().find((item) => item.relative === plan.relative)!;
+      if ((last.before ?? "") === last.after) continue;
+      writeProjectFile(root, last.relative, last.after);
+      written.push({ relative: last.relative, before: last.before });
+    }
+  } catch (error) {
+    const undone = rollback(root, written);
+    const reason = error instanceof Error ? error.message : String(error);
+    const left = undone.left.length > 0 ? ` 没能改回: ${undone.left.join("、")}。` : "";
+    throw new NoteError(
+      "write-failed",
+      `写入中断，已改回：${undone.restored.join("、") || "无"}。${reason}${left}`,
+      { rolledBack: undone.restored, left: undone.left },
+    );
+  }
+  return written;
 }
 
 /** 按当前 PATH 找。不用 Bun.which：它记住进程启动时的 PATH。 */
@@ -342,11 +486,31 @@ function findCairn(): string | null {
   return null;
 }
 
+function experimentKind(root: string, id: string): string | null {
+  if (!/^[A-Za-z0-9._-]+$/.test(id)) throw new NoteError("bad-note", `实验 id 不合法: ${id}`);
+  const text = readProjectFile(root, `.cairn/nodes/${id}.md`);
+  if (text === null) return null;
+  const fence = text.indexOf("\n---", text.startsWith("---") ? 3 : 0);
+  const head = fence >= 0 ? text.slice(0, fence) : text;
+  const match = head.match(/^kind:\s*"?([A-Za-z]+)"?\s*$/m);
+  return match?.[1] ?? "";
+}
+
+/** 落盘前只读确认。对不上就不写记录、账本和追加。 */
+function assertCanLink(root: string, experiment: string): void {
+  if (!findCairn()) {
+    throw new NoteError("link-failed", `还没写文件。PATH 上没有 cairn，实验 ${experiment} 挂不上`);
+  }
+  const kind = experimentKind(root, experiment);
+  if (kind === null) throw new NoteError("link-failed", `还没写文件。没有实验 ${experiment}`);
+  if (kind !== "experiment") {
+    throw new NoteError("link-failed", `还没写文件。${experiment} 不是实验（${kind || "读不到类型"}）`);
+  }
+}
+
 function linkArtifact(root: string, experiment: string, label: string, relativePath: string): void {
   const bin = findCairn();
-  if (!bin) {
-    throw new NoteError("link-failed", `记录已写入 ${relativePath}，但挂到实验 ${experiment} 失败：PATH 上没有 cairn`);
-  }
+  if (!bin) throw new NoteError("link-failed", `PATH 上没有 cairn`);
   const proc = Bun.spawnSync({
     cmd: [bin, "edit", experiment, "--artifact", `${label}|${relativePath}`, "--root", root],
     cwd: root,
@@ -355,7 +519,7 @@ function linkArtifact(root: string, experiment: string, label: string, relativeP
   });
   if ((proc.exitCode ?? 1) !== 0) {
     const detail = (proc.stderr.toString() || proc.stdout.toString()).trim().split("\n").filter(Boolean).at(-1) ?? "cairn edit 失败";
-    throw new NoteError("link-failed", `记录已写入 ${relativePath}，但挂到实验 ${experiment} 失败：${detail}`);
+    throw new NoteError("link-failed", detail);
   }
 }
 
@@ -412,7 +576,22 @@ function finish(
   link: { experiment: string; label: string } | null,
 ): number {
   const plans = [record?.plan, ledger?.plan, ...appends].filter((item): item is FilePlan => item !== undefined);
-  commit(root, plans, dryRun);
+  if (link) assertCanLink(root, link.experiment);
+  const written = commit(root, plans, dryRun);
+  if (!dryRun && link && record) {
+    try {
+      linkArtifact(root, link.experiment, link.label, record.relative);
+    } catch (error) {
+      const undone = rollback(root, written);
+      const detail = error instanceof Error ? error.message : String(error);
+      const left = undone.left.length > 0 ? ` 没能改回: ${undone.left.join("、")}。` : "";
+      throw new NoteError(
+        "link-failed",
+        `挂到实验 ${link.experiment} 失败：${detail}。这次写过的文件已改回：${undone.restored.join("、") || "无"}。${left}`,
+        { rolledBack: undone.restored, left: undone.left },
+      );
+    }
+  }
   const summary: RunSummary = {
     ok: true,
     command,
@@ -434,7 +613,6 @@ function finish(
     })),
     link: link ? { experiment: link.experiment, artifact: `${link.label}|${record?.relative ?? ""}`, linked: !dryRun } : null,
   };
-  if (!dryRun && link && record) linkArtifact(root, link.experiment, link.label, record.relative);
   printSummary(io, json, summary);
   return 0;
 }
@@ -471,6 +649,7 @@ function flagWindow(args: ParsedArgs, now: Date): WindowInput {
     strategy: assertOneLine(last(args, "strategy") ?? "", "strategy"),
     result: assertOneLine(last(args, "result") ?? "", "result"),
     file: assertOneLine(last(args, "file") ?? "", "记录路径"),
+    timeGiven: timeText !== undefined,
     experiment,
     label,
     sections,
@@ -643,10 +822,11 @@ export async function main(argv: readonly string[], io: IO = defaultIO, stdinTex
     }
     const now = new Date();
     if (command === "window") {
-      const args = parseArgs(argsAfter, OUTPUT_FLAGS);
-      json = args.bools.has("json");
+      const inputSplit = splitJsonInput(argsAfter);
+      const args = parseArgs(inputSplit.rest, OUTPUT_FLAGS);
+      json = args.bools.has("json") || inputSplit.jsonIn !== undefined;
       if (args.bools.has("help")) {
-        io.out(helpText());
+        io.out(helpText("window"));
         return 0;
       }
       if (args.bools.has("version")) {
@@ -654,7 +834,12 @@ export async function main(argv: readonly string[], io: IO = defaultIO, stdinTex
         return 0;
       }
       if (args.positionals.length > 0) throw new NoteError("usage", "window 只从标准输入读 JSON，不收标题");
-      const text = stdinText !== undefined ? stdinText : await Bun.stdin.text();
+      const text =
+        inputSplit.jsonIn !== undefined
+          ? await readJsonText(inputSplit.jsonIn, stdinText)
+          : stdinText !== undefined
+            ? stdinText
+            : await Bun.stdin.text();
       const input = parseWindow(parseJson(text), now);
       return runWindow(rootOf(args), input, args.bools.has("dry-run"), args.bools.has("force"), json, io);
     }
@@ -663,7 +848,7 @@ export async function main(argv: readonly string[], io: IO = defaultIO, stdinTex
       const args = parseArgs(inputSplit.rest, WRITE_FLAGS);
       json = args.bools.has("json");
       if (args.bools.has("help")) {
-        io.out(helpText());
+        io.out(helpText("write"));
         return 0;
       }
       let input: WindowInput;
@@ -685,7 +870,7 @@ export async function main(argv: readonly string[], io: IO = defaultIO, stdinTex
       const args = parseArgs(inputSplit.rest, LEDGER_FLAGS);
       json = args.bools.has("json");
       if (args.bools.has("help")) {
-        io.out(helpText());
+        io.out(helpText("ledger"));
         return 0;
       }
       let fields: LedgerFields;
