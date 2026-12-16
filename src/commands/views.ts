@@ -767,6 +767,14 @@ function voidedRunLines(node: AnyNode): string[] {
     .map((run) => `   这次跑的数字不算: ${formatRunRecord(run)}`);
 }
 
+/** 命中时只把写了种子的那几条写出来。没写种子不提，也不当成 seed 0。 */
+function seededRunLines(node: AnyNode): string[] {
+  if (node.kind !== "experiment") return [];
+  return node.runs
+    .filter((run) => run.seed.trim())
+    .map((run) => `   这次的种子: ${formatRunRecord(run)}`);
+}
+
 function checkItemLines(ctx: Ctx, item: CheckItem): string[] {
   const graph = ctx.session.graph;
   const node = item.node;
@@ -784,6 +792,7 @@ function checkItemLines(ctx: Ctx, item: CheckItem): string[] {
   if (confidence) lines.push(`   置信度: ${confidence}`);
   const poisonScope = item.signals.poisonedEvidence?.poisonScope?.trim() ?? "";
   if (poisonScope) lines.push(`   测量范围: ${poisonScope}`);
+  lines.push(...seededRunLines(node));
   lines.push(...voidedRunLines(node));
   lines.push(...continuationLines(graph, node));
   lines.push(...replicationLines(graph, node));
@@ -911,6 +920,13 @@ export function cmdCheck(ctx: Ctx): number {
         ...(item.signals.poisonedEvidence?.poisonScope
           ? { poisonScope: item.signals.poisonedEvidence.poisonScope }
           : {}),
+        ...(item.node.kind === "experiment" && item.node.runs.some((run) => run.seed.trim())
+          ? {
+              seededRuns: item.node.runs
+                .filter((run) => run.seed.trim())
+                .map((run) => formatRunRecord(run)),
+            }
+          : {}),
         ...(item.node.kind === "experiment" && item.node.runs.some((run) => run.invalidReason.trim())
           ? {
               voidedRuns: item.node.runs
@@ -1032,8 +1048,9 @@ export function cmdWhy(ctx: Ctx): number {
     if (node.runs.length > 0) {
       lines.push("   跑过:");
       for (const run of node.runs) {
+        const seed = run.seed.trim() ? "（种子，不是判决）" : "";
         const note = run.invalidReason.trim() ? "（数字不算，不是判决）" : "";
-        lines.push(`     - ${formatRunRecord(run)}${note}`);
+        lines.push(`     - ${formatRunRecord(run)}${seed}${note}`);
       }
     }
     if (node.artifacts.length > 0) {

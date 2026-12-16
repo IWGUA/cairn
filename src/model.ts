@@ -285,12 +285,14 @@ export type RunStatus = (typeof RUN_STATUSES)[number];
 /**
  * 挂在实验上的一次跑。一行一条，日志只留指针。
  * where 是在哪跑的标签（runner、机器名）；空串表示没写。
+ * seed 是这一次的种子。空串表示没写。不是方法，也不是判决。
  * invalidReason 是「这一次的数字不算」。空串表示没这么说。不是判决，也不是测量不可信。
  */
 export interface RunRecord {
   status: RunStatus;
   where: string;
   pointer: string;
+  seed: string;
   invalidReason: string;
 }
 
@@ -312,7 +314,9 @@ export function isRunStatusValue(value: string): value is RunStatus {
 /**
  * 把一行跑的记录拆开。格式 `状态@在哪|指针`：
  * 在哪可省（`状态|指针`），指针可省（`状态@在哪`）。
- * 这一次的数字不算时，原因紧挨在状态后面：`状态#原因@在哪|指针`。
+ * 这一次的种子紧挨在指针后面：`状态@在哪|指针~seed`。没有指针也可以：`状态@在哪~seed`。
+ * 种子在第一个 `~` 处开始，所以在哪、指针和种子里面都不能再写这个符号。没写种子不是 seed 0。
+ * 这一次的数字不算时，原因紧挨在状态后面：`状态#原因@在哪|指针~seed`。
  * 原因在第一个 `@` 或 `|` 之前结束，所以原因里面不能写这两个符号。
  * 状态必填。合法返回记录，否则返回给用户看的原因。
  *
@@ -326,18 +330,37 @@ export function parseRunRecord(value: string): { record: RunRecord | null; error
   const text = value.trim();
   if (!text) return { record: null, error: "跑的记录不能为空" };
   if (/[\n\r]/.test(text)) return { record: null, error: `跑的记录 "${text}" 不能跨行` };
-  const at = text.indexOf("@");
-  const bar = text.indexOf("|");
-  const hash = text.indexOf("#");
+  const tilde = text.indexOf("~");
+  let seed = "";
+  let rest = text;
+  if (tilde >= 0) {
+    seed = text.slice(tilde + 1).trim();
+    rest = text.slice(0, tilde).trim();
+    if (!seed) {
+      return {
+        record: null,
+        error: `跑的记录 "${text}" 写了种子，但没写是哪一个。格式是 状态@在哪|指针~seed，例如 completed@runner|runs://id~42`,
+      };
+    }
+    if (seed.includes("~")) {
+      return {
+        record: null,
+        error: `跑的记录 "${text}" 的种子里不能再写 ~，因为这个符号用来切开种子`,
+      };
+    }
+  }
+  const at = rest.indexOf("@");
+  const bar = rest.indexOf("|");
+  const hash = rest.indexOf("#");
   const cut = at < 0 ? bar : bar < 0 ? at : Math.min(at, bar);
   const hashIsReason = hash >= 0 && (cut < 0 || hash < cut);
   let statusText: string;
   let invalidReason = "";
   if (hashIsReason) {
-    statusText = text.slice(0, hash).trim();
-    invalidReason = text.slice(hash + 1, cut < 0 ? text.length : cut).trim();
+    statusText = rest.slice(0, hash).trim();
+    invalidReason = rest.slice(hash + 1, cut < 0 ? rest.length : cut).trim();
   } else {
-    statusText = (cut < 0 ? text : text.slice(0, cut)).trim();
+    statusText = (cut < 0 ? rest : rest.slice(0, cut)).trim();
   }
   if (!isRunStatusValue(statusText)) {
     return {
@@ -354,24 +377,27 @@ export function parseRunRecord(value: string): { record: RunRecord | null; error
   let where = "";
   let pointer = "";
   if (at >= 0 && (bar < 0 || at < bar)) {
-    where = text.slice(at + 1, bar >= 0 ? bar : undefined).trim();
-    if (bar >= 0) pointer = text.slice(bar + 1).trim();
+    where = rest.slice(at + 1, bar >= 0 ? bar : undefined).trim();
+    if (bar >= 0) pointer = rest.slice(bar + 1).trim();
   } else if (bar >= 0) {
-    pointer = text.slice(bar + 1).trim();
+    pointer = rest.slice(bar + 1).trim();
   }
-  return { record: { status: statusText, where, pointer, invalidReason }, error: null };
+  return { record: { status: statusText, where, pointer, seed, invalidReason }, error: null };
 }
 
-/** 写回一行。空的「在哪」、空指针、空原因都省掉，读回来仍是同一条。 */
+/** 写回一行。空的「在哪」、空指针、空种子、空原因都省掉，读回来仍是同一条。 */
 export function formatRunRecord(record: RunRecord): string {
   const where = record.where.trim();
   const pointer = record.pointer.trim();
+  const seed = (record.seed ?? "").trim();
   const reason = (record.invalidReason ?? "").trim();
   const head = reason ? `${record.status}#${reason}` : record.status;
-  if (where && pointer) return `${head}@${where}|${pointer}`;
-  if (where) return `${head}@${where}`;
-  if (pointer) return `${head}|${pointer}`;
-  return head;
+  let line: string;
+  if (where && pointer) line = `${head}@${where}|${pointer}`;
+  else if (where) line = `${head}@${where}`;
+  else if (pointer) line = `${head}|${pointer}`;
+  else line = head;
+  return seed ? `${line}~${seed}` : line;
 }
 
 /**
@@ -407,6 +433,7 @@ export function sameRunRecord(left: RunRecord, right: RunRecord): boolean {
     left.status === right.status &&
     left.where.trim() === right.where.trim() &&
     left.pointer.trim() === right.pointer.trim() &&
+    (left.seed ?? "").trim() === (right.seed ?? "").trim() &&
     (left.invalidReason ?? "").trim() === (right.invalidReason ?? "").trim()
   );
 }

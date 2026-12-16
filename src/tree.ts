@@ -211,6 +211,8 @@ export interface TreeRun {
   status: string;
   where: string;
   pointer: string;
+  /** 这一次的种子。空串表示没写。不是方法，也不是判决。没写不是 seed 0。 */
+  seed: string;
   /** 这一次跑的数字不算。空串表示没这么说。不是判决，也不是测量不可信。 */
   invalidReason: string;
 }
@@ -231,18 +233,37 @@ function parseTreeRun(value: string): { run: TreeRun | null; error: string | nul
   const text = value.trim();
   if (!text) return { run: null, error: "跑的记录不能为空" };
   if (/[\n\r]/.test(text)) return { run: null, error: `跑的记录 "${text}" 不能跨行` };
-  const at = text.indexOf("@");
-  const bar = text.indexOf("|");
-  const hash = text.indexOf("#");
+  const tilde = text.indexOf("~");
+  let seed = "";
+  let rest = text;
+  if (tilde >= 0) {
+    seed = text.slice(tilde + 1).trim();
+    rest = text.slice(0, tilde).trim();
+    if (!seed) {
+      return {
+        run: null,
+        error: `跑的记录 "${text}" 写了种子，但没写是哪一个。格式是 状态@在哪|指针~seed，例如 completed@runner|runs://id~42`,
+      };
+    }
+    if (seed.includes("~")) {
+      return {
+        run: null,
+        error: `跑的记录 "${text}" 的种子里不能再写 ~，因为这个符号用来切开种子`,
+      };
+    }
+  }
+  const at = rest.indexOf("@");
+  const bar = rest.indexOf("|");
+  const hash = rest.indexOf("#");
   const cut = at < 0 ? bar : bar < 0 ? at : Math.min(at, bar);
   const hashIsReason = hash >= 0 && (cut < 0 || hash < cut);
   let status: string;
   let invalidReason = "";
   if (hashIsReason) {
-    status = text.slice(0, hash).trim();
-    invalidReason = text.slice(hash + 1, cut < 0 ? text.length : cut).trim();
+    status = rest.slice(0, hash).trim();
+    invalidReason = rest.slice(hash + 1, cut < 0 ? rest.length : cut).trim();
   } else {
-    status = (cut < 0 ? text : text.slice(0, cut)).trim();
+    status = (cut < 0 ? rest : rest.slice(0, cut)).trim();
   }
   if (!(TREE_RUN_STATUSES as readonly string[]).includes(status)) {
     return {
@@ -259,12 +280,12 @@ function parseTreeRun(value: string): { run: TreeRun | null; error: string | nul
   let where = "";
   let pointer = "";
   if (at >= 0 && (bar < 0 || at < bar)) {
-    where = text.slice(at + 1, bar >= 0 ? bar : undefined).trim();
-    if (bar >= 0) pointer = text.slice(bar + 1).trim();
+    where = rest.slice(at + 1, bar >= 0 ? bar : undefined).trim();
+    if (bar >= 0) pointer = rest.slice(bar + 1).trim();
   } else if (bar >= 0) {
-    pointer = text.slice(bar + 1).trim();
+    pointer = rest.slice(bar + 1).trim();
   }
-  return { run: { status, where, pointer, invalidReason }, error: null };
+  return { run: { status, where, pointer, seed, invalidReason }, error: null };
 }
 
 function treeRuns(value: unknown, id: string): TreeRun[] {
@@ -2210,8 +2231,9 @@ function experimentBody(ctx: RenderCtx, entry: TreeEntry, experiment: Experiment
     for (const run of experiment.runs) {
       const where = run.where ? `@${run.where}` : "";
       const pointer = run.pointer ? ` ${run.pointer}` : "";
+      const seed = run.seed.trim() ? ` 种子 ${run.seed.trim()}` : "";
       const invalid = run.invalidReason.trim() ? `（不算: ${run.invalidReason.trim()}）` : "";
-      lines.push(`  - ${run.status}${where}${pointer}${invalid}`);
+      lines.push(`  - ${run.status}${where}${pointer}${seed}${invalid}`);
     }
   }
   if (experiment.artifacts.length > 0) {

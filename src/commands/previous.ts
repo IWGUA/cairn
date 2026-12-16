@@ -123,6 +123,7 @@ function isRunRecord(value: unknown): value is RunRecord {
     typeof record.status === "string" &&
     typeof record.where === "string" &&
     typeof record.pointer === "string" &&
+    typeof record.seed === "string" &&
     typeof record.invalidReason === "string"
   );
 }
