@@ -203,10 +203,14 @@ cairn log "实验" --hyp "new:解释标题"    # 同命令建假设并挂上（�
 `cairn-hook` 是同级的独立 bin（入口 `src/hook-cli.ts`），不是 `cairn` 的子命令；不 import `Session` / `Store` / `Graph` / `model`，不写 `.cairn/`。给 Claude Code 当安全网：
 
 - `cairn-hook pre-tool-use`：stdin 读 PreToolUse JSON，恒 exit 0，stdout 输出单个决定 JSON（放行时什么都不输出）。
-  - `Bash`：`cairn log` 段缺非空 `--hyp <值>` 或 `--hyp=<值>` 就 deny；能识别完整路径、`cairn.exe`、`FOO=bar` 前缀、`--root <值>` 等全局 flag 与多段命令，任一段违规都 deny。解析不确定（`$()`、反引号、heredoc 等）或非 cairn 命令静默放行（fail open）。
+  - `Bash`：`cairn log` 段缺非空 `--hyp <值>` 或 `--hyp=<值>` 就 deny；能识别完整路径、`cairn.exe`、`FOO=bar` 前缀、`--root <值>` 等全局 flag 与多段命令，任一段违规都 deny。重定向（`>` / `>>` / `2>` / `&>`）或 `tee` / `sed -i` / `cp` / `mv` / `rm` 明显写到 `.cairn/nodes/` 也 deny；读节点、写别处、引号里的字面量不动。解析不确定（`$()`、反引号、heredoc 等）或非 cairn 命令静默放行（fail open）。
   - `Write` / `Edit` / `MultiEdit`：路径规范化后落在 `.cairn/nodes/` 下就 deny，提示改用 cairn CLI；其它路径静默。
 - `cairn-hook session-start`：stdin 读 SessionStart JSON；PATH 上有 `cairn` 且项目已初始化时，在 hook 输入的 `cwd` / `project_dir` 跑 `cairn brief`，把输出作为 `additionalContext`。找不到 cairn、未初始化或 brief 失败时静默 exit 0，不自动 `init`。
 - `cairn-hook print-settings`：打印项目级 `.claude/settings.json` 片段，不写文件。**只放项目 `.claude/settings.json`，不要装到全局 `~/.claude/settings.json`。**
+
+**两套开关相互独立**：安装本 hook 就启用上述 Claude Code 拦截；hook 不读 `.cairn/config.json`，所以即使 `requireHypothesis` 关着，Claude Code 里缺 `--hyp` 的 `cairn log` 仍会被拦。`requireHypothesis` 管的是 CLI 侧规则：没有装 hook 时 `cairn log` 自己 exit 1。两边可以单开，也可以同时开。hook 是护栏不是安全边界：解析不确定时放行，`echo > .cairn/nodes/…` 之外的间接写（如脚本内部写文件）也不在拦截范围。
+
+`print-settings` 只打印 cairn-hook 自己的条目；要和旧的「编辑前查重」示例 hook（[`docs/examples/claude-code-check-hook.md`](docs/examples/claude-code-check-hook.md)，先把 `cairn-check.ts` 复制到项目 `.claude/hooks/`）并列使用，把两个 PreToolUse 条目并排写进 `.claude/settings.json`：
 
 ```json
 {
@@ -216,6 +220,15 @@ cairn log "实验" --hyp "new:解释标题"    # 同命令建假设并挂上（�
         "matcher": "Bash|Edit|Write|MultiEdit",
         "hooks": [
           { "type": "command", "command": "cairn-hook pre-tool-use" }
+        ]
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bun \"${CLAUDE_PROJECT_DIR}/.claude/hooks/cairn-check.ts\" cairn check"
+          }
         ]
       }
     ],
@@ -229,6 +242,8 @@ cairn log "实验" --hyp "new:解释标题"    # 同命令建假设并挂上（�
   }
 }
 ```
+
+两条 PreToolUse hook 各自独立执行：`cairn-hook` 管缺假设的 `cairn log` 与手改 `.cairn/nodes/`，旧示例管编辑实验路径前的 `cairn check` 死路拦截；不用旧示例时删掉第二个条目即可。
 
 取舍见 [0036](docs/decisions/0036-a-hook-is-not-a-node.md)。
 

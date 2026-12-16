@@ -138,7 +138,7 @@ cairn render --direction <方向> --out docs/trail.md
 
 想强制每次 `log` 都挂假设时 `cairn config set requireHypothesis true`（默认关；`config get` 未设置读 `false`）。开启后 `log` 缺非空 `--hyp` 会失败并给出 `cairn hyp ...` 的下一步；单独的 `--hyp new:<标题>` 同命令建假设并挂上（方向取自 `--dir`）；`edit --hyp-remove` 不能摘掉最后一个假设；`doctor` 报 `experiment-no-hypothesis` warning，不自动回填旧节点。关闭时行为不变，`import` 不受影响。
 
-`cairn-hook` 是与 cairn 同级的独立命令，不是 `cairn` 子命令，也不写 `.cairn/`。`cairn-hook print-settings` 输出项目级 `.claude/settings.json` 片段（只放项目，不装全局）：`pre-tool-use` 拦缺非空 `--hyp` 的 `cairn log` 与手改 `.cairn/nodes/` 的 Write/Edit/MultiEdit，`session-start` 在本项目能跑 cairn 时把 `cairn brief` 注入上下文。hook 恒 exit 0，解析不确定或非 cairn 命令静默放行。
+`cairn-hook` 是与 cairn 同级的独立命令，不是 `cairn` 子命令，也不写 `.cairn/`。`cairn-hook print-settings` 输出项目级 `.claude/settings.json` 片段（只放项目，不装全局）：`pre-tool-use` 拦缺非空 `--hyp` 的 `cairn log`，拦手改 `.cairn/nodes/` 的 Write/Edit/MultiEdit，也拦 Bash 里明显写 `.cairn/nodes/` 的重定向 / `tee` / `sed -i` / `cp` / `mv` / `rm`（读节点、写别处、引号里的字面量不动）；`session-start` 在本项目能跑 cairn 时把 `cairn brief` 注入上下文。hook 恒 exit 0，解析不确定或非 cairn 命令静默放行。装 hook 本身就是这层约束的开关，hook 不读 `.cairn/config.json`，与 CLI 侧的 `requireHypothesis` 相互独立；可与旧 `cairn-check.ts` 查重示例并列挂 PreToolUse，合并配置见 `docs/USAGE.zh-CN.md` §5。
 
 ## 3. 数据模型与退出码
 

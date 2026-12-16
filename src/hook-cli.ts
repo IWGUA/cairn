@@ -5,6 +5,8 @@
  * 独立实现：不 import Session / Store / Graph / model，不写 `.cairn/`。
  * hook 侧恒 exit 0；放行/拦截只用 stdout 的单个 JSON 决定，不靠退出码。
  * 解析不确定（命令替换、heredoc 等）或不是 cairn 命令时静默放行（fail open）。
+ * 安装本 hook 即启用 `cairn log` 挂假设 / 防手改节点的拦截，不读 `.cairn/config.json`，
+ * 与 cairn 侧的 `requireHypothesis` 开关相互独立。可和旧示例 check hook 并列使用。
  */
 
 import { existsSync, readFileSync } from "node:fs";
@@ -38,7 +40,7 @@ const VERSION: string = (() => {
   } catch {
     // 独立拷贝运行时没有仓库 package.json。
   }
-  return "0.3.0";
+  return "0.3.1";
 })();
 
 export const LOG_HYP_REASON =
@@ -74,29 +76,46 @@ export const HOOK_SETTINGS = {
 export interface ParsedShell {
   ok: boolean;
   segments: string[][];
+  /** 与 segments 对齐：每段里重定向到的文件目标（不含 >&1 这类 fd 复制）。 */
+  redirects: string[][];
 }
 
 /**
- * 按换行、;、&&、||、| 拆成段，处理单/双引号与反斜杠转义。
+ * 按换行、;、&&、||、| 拆成段，处理单/双引号与反斜杠转义，并挑出重定向目标。
  * 遇到 $(、反引号、heredoc（<<）、子 shell 括号、无法确定用途的 &、未闭合引号时 ok=false（fail open）。
  */
 export function parseShellCommand(command: string): ParsedShell {
   const segments: string[][] = [];
+  const redirects: string[][] = [];
   let words: string[] = [];
+  let segmentRedirects: string[] = [];
   let word = "";
   let inWord = false;
   let quote: "'" | '"' | null = null;
+  let redirectTarget = false;
+
+  const fail = (): ParsedShell => ({ ok: false, segments: [], redirects: [] });
 
   const pushWord = () => {
     if (!inWord) return;
-    words.push(word);
+    if (redirectTarget) {
+      if (word !== "") segmentRedirects.push(word);
+      redirectTarget = false;
+    } else {
+      words.push(word);
+    }
     word = "";
     inWord = false;
   };
   const pushSegment = () => {
     pushWord();
-    if (words.length > 0) segments.push(words);
+    redirectTarget = false;
+    if (words.length > 0 || segmentRedirects.length > 0) {
+      segments.push(words);
+      redirects.push(segmentRedirects);
+    }
     words = [];
+    segmentRedirects = [];
   };
 
   for (let index = 0; index < command.length; index++) {
@@ -125,7 +144,7 @@ export function parseShellCommand(command: string): ParsedShell {
         quote = null;
         continue;
       }
-      if (ch === "`" || (ch === "$" && command[index + 1] === "(")) return { ok: false, segments: [] };
+      if (ch === "`" || (ch === "$" && command[index + 1] === "(")) return fail();
       word += ch;
       continue;
     }
@@ -161,9 +180,9 @@ export function parseShellCommand(command: string): ParsedShell {
       pushSegment();
       continue;
     }
-    if (ch === "`" || (ch === "$" && command[index + 1] === "(")) return { ok: false, segments: [] };
-    if (ch === "<" && command[index + 1] === "<") return { ok: false, segments: [] };
-    if (ch === "(" || ch === ")") return { ok: false, segments: [] };
+    if (ch === "`" || (ch === "$" && command[index + 1] === "(")) return fail();
+    if (ch === "<" && command[index + 1] === "<") return fail();
+    if (ch === "(" || ch === ")") return fail();
     if (ch === ";" || ch === "\n") {
       pushSegment();
       continue;
@@ -171,6 +190,38 @@ export function parseShellCommand(command: string): ParsedShell {
     if (ch === "|") {
       pushSegment();
       if (command[index + 1] === "|") index++;
+      continue;
+    }
+    if (ch === ">") {
+      // `2>file` 里紧贴 > 的数字是 fd 编号，不是参数。
+      if (inWord && /^\d+$/.test(word)) {
+        word = "";
+        inWord = false;
+      } else {
+        pushWord();
+      }
+      let after = command[index + 1];
+      if (after === ">" || after === "|") {
+        index++;
+        after = command[index + 1];
+      }
+      if (after === "&") {
+        let cursor = index + 2;
+        let fd = "";
+        while (cursor < command.length && /[0-9-]/.test(command[cursor]!)) {
+          fd += command[cursor]!;
+          cursor++;
+        }
+        if (fd !== "") {
+          index = cursor - 1;
+          redirectTarget = false;
+          continue;
+        }
+        index++;
+        redirectTarget = true;
+        continue;
+      }
+      redirectTarget = true;
       continue;
     }
     if (ch === "&") {
@@ -183,7 +234,8 @@ export function parseShellCommand(command: string): ParsedShell {
         word += ch;
         continue;
       }
-      return { ok: false, segments: [] };
+      if (command[index + 1] === ">") continue;
+      return fail();
     }
     if (ch === " " || ch === "\t" || ch === "\r") {
       pushWord();
@@ -192,9 +244,9 @@ export function parseShellCommand(command: string): ParsedShell {
     word += ch;
     inWord = true;
   }
-  if (quote !== null) return { ok: false, segments: [] };
+  if (quote !== null) return fail();
   pushSegment();
-  return { ok: true, segments };
+  return { ok: true, segments, redirects };
 }
 
 const GLOBAL_BOOL_FLAGS = new Set(["--json", "--help", "--version", "--no-color"]);
@@ -267,6 +319,69 @@ export function isCairnNodesPath(filePath: string): boolean {
   return /(^|\/)\.cairn\/nodes(\/|$)/.test(normalized);
 }
 
+function nonOptionArgs(args: readonly string[]): string[] {
+  const result: string[] = [];
+  let afterDoubleDash = false;
+  for (const arg of args) {
+    if (afterDoubleDash) {
+      result.push(arg);
+      continue;
+    }
+    if (arg === "--") {
+      afterDoubleDash = true;
+      continue;
+    }
+    if (arg.startsWith("-") && arg !== "-") continue;
+    result.push(arg);
+  }
+  return result;
+}
+
+function sedInPlace(args: readonly string[]): boolean {
+  for (const arg of args) {
+    if (arg === "--") break;
+    if (arg === "--in-place" || arg.startsWith("--in-place=")) return true;
+    if (arg.startsWith("-") && !arg.startsWith("--") && /^-[A-Za-z]*i/.test(arg)) return true;
+  }
+  return false;
+}
+
+function cpDestination(args: readonly string[]): string | null {
+  for (let index = 0; index < args.length; index++) {
+    const arg = args[index]!;
+    if (arg === "--") break;
+    if (arg === "-t" || arg === "--target-directory") return args[index + 1] ?? null;
+    if (arg.startsWith("--target-directory=")) return arg.slice("--target-directory=".length);
+    if (arg.startsWith("-t") && arg.length > 2) return arg.slice(2);
+  }
+  const paths = nonOptionArgs(args);
+  return paths.length >= 2 ? paths[paths.length - 1]! : null;
+}
+
+/** 保守识别明显写入 `.cairn/nodes/` 的 Bash 段：重定向、tee、sed -i、cp、mv、rm。 */
+export function bashWritesCairnNodes(words: readonly string[], redirectTargets: readonly string[]): boolean {
+  if (redirectTargets.some((target) => isCairnNodesPath(target))) return true;
+  let index = 0;
+  while (index < words.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[index]!)) index++;
+  if (index >= words.length) return false;
+  const program = programBase(words[index]!);
+  const args = words.slice(index + 1);
+  if (program === "tee") {
+    return nonOptionArgs(args).some((arg) => isCairnNodesPath(arg));
+  }
+  if (program === "sed") {
+    return sedInPlace(args) && args.some((arg) => isCairnNodesPath(arg));
+  }
+  if (program === "cp") {
+    const destination = cpDestination(args);
+    return destination !== null && isCairnNodesPath(destination);
+  }
+  if (program === "mv" || program === "rm") {
+    return nonOptionArgs(args).some((arg) => isCairnNodesPath(arg));
+  }
+  return false;
+}
+
 export function evaluatePreToolUse(payload: unknown): PreToolUseDecision {
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) return { kind: "silent" };
   const record = payload as Record<string, unknown>;
@@ -281,7 +396,11 @@ export function evaluatePreToolUse(payload: unknown): PreToolUseDecision {
     if (typeof command !== "string" || command.trim() === "") return { kind: "silent" };
     const parsed = parseShellCommand(command);
     if (!parsed.ok) return { kind: "silent" };
-    for (const words of parsed.segments) {
+    for (let segmentIndex = 0; segmentIndex < parsed.segments.length; segmentIndex++) {
+      const words = parsed.segments[segmentIndex]!;
+      if (bashWritesCairnNodes(words, parsed.redirects[segmentIndex] ?? [])) {
+        return { kind: "deny", reason: CAIRN_NODES_REASON };
+      }
       let index = 0;
       while (index < words.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[index]!)) index++;
       if (index >= words.length) continue;
@@ -382,8 +501,11 @@ function helpText(): string {
     "  cairn-hook print-settings      打印项目级 .claude/settings.json 片段，不写文件",
     "",
     "pre-tool-use:",
-    "  Bash: cairn log 段缺非空 --hyp <值> / --hyp=<值> → deny；解析不确定或非 cairn 命令静默放行。",
+    "  Bash: cairn log 段缺非空 --hyp <值> / --hyp=<值> → deny；重定向 / tee / sed -i / cp / mv / rm 明显写到 .cairn/nodes/ → deny；",
+    "        解析不确定或非 cairn 命令静默放行。",
     "  Write / Edit / MultiEdit: 路径落在 .cairn/nodes/ 下 → deny；其它路径静默放行。",
+    "  安装本 hook 即启用拦截，不读 .cairn/config.json，与 requireHypothesis 开关无关。",
+    "  可与旧示例 docs/examples/cairn-check.ts 并列挂在 PreToolUse，配置范例见 docs/USAGE.zh-CN.md §5。",
     "session-start:",
     "  PATH 上没有 cairn 或项目未初始化时静默 exit 0，不自动 init。",
     "print-settings:",

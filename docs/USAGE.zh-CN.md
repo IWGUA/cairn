@@ -318,9 +318,10 @@ cairn-hook session-start    # stdin 读 SessionStart JSON；能跑 cairn brief �
 cairn-hook print-settings   # 打印项目级 .claude/settings.json 片段，不写文件
 ```
 
-- `pre-tool-use`：`Bash` 中 basename 为 `cairn` / `cairn.exe` 且首个子命令为 `log` 的段（支持完整路径、`FOO=bar` 前缀、`--root <值>` 等全局 flag、多段命令与引号）缺非空 `--hyp <值>` 或 `--hyp=<值>` 时，整条 deny 并给出先 `cairn hyp ...` 再 `cairn log --hyp ...`（或 `--hyp new:<标题>`）的提示；多段里任一段违规就 deny。`Write` / `Edit` / `MultiEdit` 的 `file_path` 规范化后落在 `.cairn/nodes/` 下就 deny，提示不要手改、改用 cairn CLI。其它工具、坏 JSON、缺字段，以及解析不确定（`$()`、反引号、heredoc、子 shell、未闭合引号等）或非 cairn 命令，静默 exit 0（fail open）。
+- `pre-tool-use`：`Bash` 中 basename 为 `cairn` / `cairn.exe` 且首个子命令为 `log` 的段（支持完整路径、`FOO=bar` 前缀、`--root <值>` 等全局 flag、多段命令与引号）缺非空 `--hyp <值>` 或 `--hyp=<值>` 时，整条 deny 并给出先 `cairn hyp ...` 再 `cairn log --hyp ...`（或 `--hyp new:<标题>`）的提示；多段里任一段违规就 deny。`Bash` 里重定向（`>` / `>>` / `2>` / `&>`）或 `tee` / `sed -i` / `cp` / `mv` / `rm` 明显写到 `.cairn/nodes/` 也 deny；读节点、写别处、引号里的字面量不动。`Write` / `Edit` / `MultiEdit` 的 `file_path` 规范化后落在 `.cairn/nodes/` 下就 deny，提示不要手改、改用 cairn CLI。其它工具、坏 JSON、缺字段，以及解析不确定（`$()`、反引号、heredoc、子 shell、未闭合引号等）或非 cairn 命令，静默 exit 0（fail open）。
+- **两套开关独立**：装本 hook 即启用 Claude Code 侧拦截，hook 不读 `.cairn/config.json`，即使 `requireHypothesis` 关着，缺 `--hyp` 的 `cairn log` 仍会被拦；`requireHypothesis` 管的是 CLI 侧规则（没装 hook 时 `cairn log` 自己 exit 1）。两边可单开或同开。hook 是护栏不是安全边界：间接写（如脚本内部写文件）不在拦截范围。
 - `session-start`：以 hook 输入的 `cwd` / `project_dir` 为 cwd 跑 `cairn brief`，输出 `<hookSpecificOutput hookEventName="SessionStart" additionalContext="...">`。PATH 上没有 cairn、项目未初始化或 brief 失败都静默 exit 0，不自动 `init`。
-- 把 `cairn-hook print-settings` 的输出合并进**项目级** `.claude/settings.json`：
+- 把 `cairn-hook print-settings` 的输出合并进**项目级** `.claude/settings.json`；要与旧的「编辑前查重」示例 hook（[`docs/examples/claude-code-check-hook.md`](examples/claude-code-check-hook.md)，需先把 `cairn-check.ts` 复制到项目 `.claude/hooks/`）并列使用，就把两个 PreToolUse 条目并排写（不用旧示例时删掉第二个条目）：
 
 ```json
 {
@@ -330,6 +331,15 @@ cairn-hook print-settings   # 打印项目级 .claude/settings.json 片段，不
         "matcher": "Bash|Edit|Write|MultiEdit",
         "hooks": [
           { "type": "command", "command": "cairn-hook pre-tool-use" }
+        ]
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bun \"${CLAUDE_PROJECT_DIR}/.claude/hooks/cairn-check.ts\" cairn check"
+          }
         ]
       }
     ],

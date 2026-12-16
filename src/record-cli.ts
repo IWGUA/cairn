@@ -70,7 +70,7 @@ const VERSION: string = (() => {
   } catch {
     // 独立拷贝运行时没有仓库 package.json。
   }
-  return "0.3.0";
+  return "0.3.1";
 })();
 
 type FlagKind = "bool" | "value";

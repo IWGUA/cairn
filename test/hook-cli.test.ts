@@ -132,6 +132,63 @@ describe("cairn-hook pre-tool-use", () => {
     expect(parseShellCommand("cairn log $(x)").ok).toBe(false);
   });
 
+  test("Bash 里明显写 .cairn/nodes 被拒；读、写别处、引号里的字面量放行", async () => {
+    for (const command of [
+      "echo hi > .cairn/nodes/exp-1.md",
+      "echo hi >> .cairn/nodes/exp-1.md",
+      "echo hi >.cairn/nodes/exp-1.md",
+      "echo hi 2>.cairn/nodes/exp-1.md",
+      "echo hi &> .cairn/nodes/exp-1.md",
+      "cat foo | tee .cairn/nodes/exp-1.md",
+      "tee -a .cairn/nodes/exp-1.md",
+      "sed -i 's/a/b/' .cairn/nodes/exp-1.md",
+      "sed -i.bak 's/a/b/' .cairn/nodes/exp-1.md",
+      "sed --in-place=.bak 's/a/b/' .cairn/nodes/exp-1.md",
+      "cp /tmp/new.md .cairn/nodes/exp-1.md",
+      "cp -t .cairn/nodes /tmp/new.md",
+      "mv /tmp/new.md .cairn/nodes/exp-1.md",
+      "mv .cairn/nodes/exp-1.md /tmp/out.md",
+      "rm -f .cairn/nodes/exp-1.md",
+      "cd /tmp && echo hi > /proj/.cairn/nodes/exp-1.md",
+      "echo hi > ./.cairn/nodes/exp-1.md",
+      "echo hi > proj/../.cairn/nodes/exp-1.md",
+    ]) {
+      const result = await runHook(["pre-tool-use"], bashPayload(command));
+      expect(result.code, command).toBe(0);
+      expect(result.err, command).toBe("");
+      const parsed = JSON.parse(result.out) as {
+        hookSpecificOutput: { permissionDecision: string; permissionDecisionReason: string };
+      };
+      expect(parsed.hookSpecificOutput.permissionDecision, command).toBe("deny");
+      expect(parsed.hookSpecificOutput.permissionDecisionReason, command).toBe(CAIRN_NODES_REASON);
+    }
+
+    for (const command of [
+      "cat .cairn/nodes/exp-1.md",
+      "grep -n title .cairn/nodes/exp-1.md",
+      "sed 's/a/b/' .cairn/nodes/exp-1.md",
+      "cp .cairn/nodes/exp-1.md /tmp/backup.md",
+      'echo "> .cairn/nodes/exp-1.md"',
+      "echo hi > /tmp/out.txt",
+      "tee /tmp/out.txt",
+      "echo hi > .cairn/config.json",
+      "echo hi >> .cairn/nodes-other/x.md",
+      "mv /tmp/a.md /tmp/b.md",
+      'cairn log "x" --hyp hyp-1 > /tmp/origins.md',
+    ]) {
+      const result = await runHook(["pre-tool-use"], bashPayload(command));
+      expect(result.code, command).toBe(0);
+      expect(result.out, command).toBe("");
+    }
+
+    const parsed = parseShellCommand('echo hi > .cairn/nodes/x.md && cat a >> "b c.txt"');
+    expect(parsed.ok).toBe(true);
+    expect(parsed.segments[0]).toEqual(["echo", "hi"]);
+    expect(parsed.redirects[0]).toEqual([".cairn/nodes/x.md"]);
+    expect(parsed.redirects[1]).toEqual(["b c.txt"]);
+    expect(parseShellCommand('echo "> .cairn/nodes/x.md"').redirects).toEqual([[]]);
+  });
+
   test("Write/Edit/MultiEdit 手改 .cairn/nodes 被拒，其他路径静默", async () => {
     expect(isCairnNodesPath(".cairn/nodes/exp-1.md")).toBe(true);
     expect(isCairnNodesPath("./.cairn/nodes/exp-1.md")).toBe(true);
@@ -301,10 +358,13 @@ describe("cairn-hook settings 与 session-start", () => {
   test("版本号与帮助", async () => {
     const version = await runHook(["--version"]);
     expect(version.code).toBe(0);
-    expect(version.out).toContain("cairn-hook 0.3.0");
+    expect(version.out).toContain("cairn-hook 0.3.1");
     const help = await runHook(["--help"]);
     expect(help.code).toBe(0);
     expect(help.out).toContain("pre-tool-use");
     expect(help.out).toContain("print-settings");
+    expect(help.out).toContain("sed -i");
+    expect(help.out).toContain("requireHypothesis");
+    expect(help.out).toContain("cairn-check.ts");
   });
 });

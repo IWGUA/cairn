@@ -304,9 +304,10 @@ cairn-hook session-start    # stdin SessionStart JSON; runs cairn brief when ava
 cairn-hook print-settings   # prints the project-level .claude/settings.json snippet; writes no files
 ```
 
-- `pre-tool-use`: for `Bash`, any segment whose program basename is `cairn` / `cairn.exe` and whose first subcommand is `log` (supports full paths, `FOO=bar` prefixes, global flags such as `--root <value>`, multi-segment commands, and quotes) must carry a non-empty `--hyp <value>` or `--hyp=<value>`; otherwise the whole command is denied with a hint to run `cairn hyp ...` then `cairn log --hyp ...` (or `--hyp new:<title>`). Any violating segment denies. For `Write` / `Edit` / `MultiEdit`, a normalized `file_path` under `.cairn/nodes/` is denied with a hint to use the cairn CLI. Other tools, bad JSON, missing fields, and uncertain parses (`$()`, backticks, heredocs, subshells, unclosed quotes) or non-cairn commands are silent exit 0 (fail open).
+- `pre-tool-use`: for `Bash`, any segment whose program basename is `cairn` / `cairn.exe` and whose first subcommand is `log` (supports full paths, `FOO=bar` prefixes, global flags such as `--root <value>`, multi-segment commands, and quotes) must carry a non-empty `--hyp <value>` or `--hyp=<value>`; otherwise the whole command is denied with a hint to run `cairn hyp ...` then `cairn log --hyp ...` (or `--hyp new:<title>`). Any violating segment denies. Bash redirections (`>` / `>>` / `2>` / `&>`) or `tee` / `sed -i` / `cp` / `mv` / `rm` that clearly write under `.cairn/nodes/` are also denied; reading nodes, writing elsewhere, and quoted literals are left alone. For `Write` / `Edit` / `MultiEdit`, a normalized `file_path` under `.cairn/nodes/` is denied with a hint to use the cairn CLI. Other tools, bad JSON, missing fields, and uncertain parses (`$()`, backticks, heredocs, subshells, unclosed quotes) or non-cairn commands are silent exit 0 (fail open).
+- **Two independent switches**: installing this hook enables the Claude Code checks above. The hook does not read `.cairn/config.json`, so even with `requireHypothesis` off, `cairn log` without `--hyp` is still denied in Claude Code. `requireHypothesis` is the CLI-side rule: without the hook installed, `cairn log` exits 1 by itself. Either can be on alone or both together. The hook is a guardrail, not a security boundary: indirect writes (for example a script writing files internally) are out of scope.
 - `session-start`: runs `cairn brief` with the hook's `cwd` / `project_dir` and returns `<hookSpecificOutput hookEventName="SessionStart" additionalContext="...">`. When cairn is not on `PATH`, the project is uninitialized, or brief fails, it is silent exit 0 and never runs `init`.
-- Merge the output of `cairn-hook print-settings` into the **project-level** `.claude/settings.json`:
+- Merge the output of `cairn-hook print-settings` into the **project-level** `.claude/settings.json`; to run it alongside the older dedupe example hook ([`docs/examples/claude-code-check-hook.md`](examples/claude-code-check-hook.md); copy `cairn-check.ts` into the project's `.claude/hooks/` first), put both PreToolUse entries side by side (drop the second if unused):
 
 ```json
 {
@@ -316,6 +317,15 @@ cairn-hook print-settings   # prints the project-level .claude/settings.json sni
         "matcher": "Bash|Edit|Write|MultiEdit",
         "hooks": [
           { "type": "command", "command": "cairn-hook pre-tool-use" }
+        ]
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bun \"${CLAUDE_PROJECT_DIR}/.claude/hooks/cairn-check.ts\" cairn check"
+          }
         ]
       }
     ],

@@ -18,7 +18,7 @@ describe("cli", () => {
 
     const version = await runInProcess(["--version"]);
     expect(version.code).toBe(0);
-    expect(version.out).toContain("cairn 0.3.0");
+    expect(version.out).toContain("cairn 0.3.1");
   });
 
   test("未知命令 / 未知选项 / 缺少选项值都是 exit 1", async () => {

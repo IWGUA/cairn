@@ -19,11 +19,12 @@ Claude Code hook 的协议和 cairn 的退出码不是一套：
 
 - 新增同级 bin `cairn-hook`（入口 `src/hook-cli.ts`），和 `cairn`、`cairn-tree`、`cairn-record` 并列，不是 `cairn` 的子命令。不 import `Session` / `Store` / `Graph` / `model`，不写 `.cairn/`。
 - `cairn-hook pre-tool-use`：stdin 读 Claude Code PreToolUse JSON，恒 exit 0，stdout 只输出单个决定 JSON（放行时什么都不输出）。
-  - `Bash`：按换行、`;`、`&&`、`||`、`|` 拆段（处理单/双引号与反斜杠转义，跳过 `FOO=bar` 前缀），识别 basename 为 `cairn` / `cairn.exe` 且首个子命令为 `log` 的段（按 `src/cli.ts` 全局 flag 规则跳过 `--root <值>` 等）。段内没有非空 `--hyp <值>` 或 `--hyp=<值>` 就整条 deny。多段里任一段违规就 deny。解析不确定（`$()`、反引号、heredoc、子 shell 括号、未闭合引号等）或非 cairn 命令时静默放行（fail open）。
+  - `Bash`：按换行、`;`、`&&`、`||`、`|` 拆段（处理单/双引号与反斜杠转义，跳过 `FOO=bar` 前缀），识别 basename 为 `cairn` / `cairn.exe` 且首个子命令为 `log` 的段（按 `src/cli.ts` 全局 flag 规则跳过 `--root <值>` 等）。段内没有非空 `--hyp <值>` 或 `--hyp=<值>` 就整条 deny。多段里任一段违规就 deny。重定向（`>` / `>>` / `2>` / `&>`）或 `tee` / `sed -i` / `cp` / `mv` / `rm` 明显写到 `.cairn/nodes/` 也 deny；读节点、写别处、引号里的字面量不动。解析不确定（`$()`、反引号、heredoc、子 shell 括号、未闭合引号等）或非 cairn 命令时静默放行（fail open）。
   - `Write` / `Edit` / `MultiEdit`：`tool_input.file_path` 规范化后落在 `.cairn/nodes/` 下就 deny，理由指回 cairn CLI；其它路径、其它工具、坏 JSON、缺字段都静默 exit 0。
 - `cairn-hook session-start`：stdin 读 SessionStart JSON，若 PATH 上有 `cairn` 且项目已初始化，以 hook 输入的 `cwd` / `project_dir` 为 cwd 跑 `cairn brief`，把输出作为 `additionalContext`。找不到 cairn、未初始化或 brief 失败时静默 exit 0，不自动 `init`。
 - `cairn-hook print-settings`：只打印项目级 `.claude/settings.json` 片段：PreToolUse matcher `Bash|Edit|Write|MultiEdit` 调 `cairn-hook pre-tool-use`，SessionStart 调 `cairn-hook session-start`。不写文件。文档写明只放项目 `.claude/settings.json`，不要装到全局 `~/.claude/settings.json`。
-- hook 只是安全网：不替代 `cairn check` / `cairn log`；不因为解析不确定就猜着拦，也不替用户初始化图谱。
+- 安装 hook 本身就是这层约束的 opt-in：hook 不读 `.cairn/config.json`，所以它与 `requireHypothesis`（管 CLI 侧规则）相互独立，装 hook 时即使该配置关着也拦缺 `--hyp` 的 `cairn log`。可以和旧的 `cairn-check.ts` 查重示例并列挂在 PreToolUse，各自只做自己的检查。
+- hook 只是安全网：不替代 `cairn check` / `cairn log`；不因为解析不确定就猜着拦，也不替用户初始化图谱；间接写（如脚本内部写文件）不在 Bash 规则覆盖范围。
 
 ## 后果
 

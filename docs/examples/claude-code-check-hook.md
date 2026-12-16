@@ -4,6 +4,8 @@
 
 **这是示例，不会自动安装。** 只复制到目标研究项目自己的 `.claude/` 里，不要写进用户全局的 `~/.claude/settings.json`。
 
+若同时启用新的 `cairn-hook`（缺 `--hyp` 的 `cairn log` 与手改 `.cairn/nodes/` 拦截），两个 hook 可并列为 PreToolUse 的两个条目；合并配置见 [USAGE.zh-CN.md §5](../USAGE.zh-CN.md#5-claude-code--agent-集成) 与 README。
+
 ## 安装（项目级）
 
 1. 把 [`cairn-check.ts`](cairn-check.ts) 复制到目标项目的 `.claude/hooks/cairn-check.ts`。
