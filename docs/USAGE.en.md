@@ -98,6 +98,8 @@ cairn log "Disable sourcemaps to shorten build" \
 - `--artifact <label>|<pointer>` records a file this experiment produced. It is not `--evidence` and not `--ran`: the pointer is not what closed the verdict, and it does not change `check`'s exit code. Add one later with `edit --artifact`, drop the same line with `--artifact-remove`. A line missing the label or the pointer is rejected; a bad line already in the file makes the whole node unreadable.
 - New nodes and `import` reject impossible Gregorian dates such as `2026-13-01` and `2026-02-30`; leap day `2024-02-29` is accepted. A bad date already in a file is reported by `doctor` as `bad-date` and is not rewritten.
 
+A window note is not a node. `cairn-record` is a separate binary, not a `cairn` subcommand. It writes the note, one ledger row, and caller-named appends in the project tree. It does not read `.cairn/`, and its exit codes are only 0 and 1. The reading section is prose, not a verdict. Passing `experiment` in the JSON makes it call `cairn edit --artifact` afterward; that pointer is not evidence. See [0035](decisions/0035-a-record-is-not-a-node.md).
+
 Verdict on an existing open experiment:
 
 ```bash

@@ -5,7 +5,8 @@
   "type": "module",
   "bin": {
     "cairn": "./src/cli.ts",
-    "cairn-tree": "./src/tree-cli.ts"
+    "cairn-tree": "./src/tree-cli.ts",
+    "cairn-record": "./src/record-cli.ts"
   },
   "files": [
     "src",

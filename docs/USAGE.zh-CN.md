@@ -104,6 +104,8 @@ cairn log "关闭 sourcemap 能否缩短构建" \
 - 坏测量落在哪一段，用 `edit --poison-scope "<一句>"`，写进 `poisonScope`。这不是 `scope`：只能记在已经标成测量不可信的实验上，不改 `check` 的退出码；没写不等于坏测量到处都算数，写了也不把 exit 4 变回 3。搜到这句话只是正文命中。`--poison-scope ""` 只去掉这句，`--poison-clear` 连标记一起去掉。
 - 新建和 `import` 拒绝不存在的公历日，例如 `2026-13-01`、`2026-02-30`；闰年 `2024-02-29` 接受。已经写在文件里的坏日期，`doctor` 报 `bad-date`，不自动改。
 
+窗记录、账本和进度追加不进 `log`。用另一条命令 `cairn-record`（`bun link` 之后在 PATH 上）。它不读 `.cairn/`，退出码只有 0 和 1。`window` 从标准输入读一份 JSON，一次写下记录文件、账本一行和 `appends`。九个章节每次都写，空的也留标题。`判决段` 不是 `verdict`。要让图知道这份文件，JSON 里带 `experiment`，它会去调 `cairn edit --artifact`；那是产物指针，不是证据。没带就不碰图。取舍见 [0035](decisions/0035-a-record-is-not-a-node.md)。
+
 给**已有、未定案**实验定判：
 
 ```bash

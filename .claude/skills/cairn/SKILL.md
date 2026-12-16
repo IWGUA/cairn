@@ -132,6 +132,8 @@ cairn mcp
 cairn render --direction <方向> --out docs/trail.md
 ```
 
+窗记录不走上面的 `log`。`cairn-record` 是另一条命令：`window` 从标准输入读 JSON，一次写记录、账本一行和 `appends`。不读 `.cairn/`，不改判决，退出码只有 0 和 1。九个章节每次都留着，空的也写标题。`判决段` 不是 verdict。JSON 里的 `experiment` 才会去调 `cairn edit --artifact`，那是产物指针，不是证据。没写实验 id 就不碰图。
+
 ## 3. 数据模型与退出码
 
 见仓库 [README.md](../../../README.md)、[docs/USAGE.zh-CN.md](../../../docs/USAGE.zh-CN.md)。

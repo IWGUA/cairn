@@ -1,0 +1,729 @@
+#!/usr/bin/env bun
+/**
+ * cairn-record：在项目里写实验记录、账本一行、调用方点名的追加。
+ *
+ * 独立于 cairn。不读、不写 `.cairn/`，不改判决，也不改 check 的退出码。
+ * 要挂到实验上时，子进程调用本机 `cairn edit --artifact`。那不是证据。
+ */
+
+import { existsSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+
+import {
+  NOTE_SECTIONS,
+  NoteError,
+  SECTION_FLAGS,
+  appendBlock,
+  assertMarkdownFile,
+  assertOneLine,
+  assertSectionBody,
+  assertTime,
+  blankSections,
+  dateError,
+  defaultNotePath,
+  insertLedgerRow,
+  ledgerRow,
+  noteRelativePath,
+  nowTime,
+  parseWindow,
+  readProjectFile,
+  renderNote,
+  todayIso,
+  writeProjectFile,
+  type AppendFields,
+  type LedgerFields,
+  type NoteFields,
+  type NoteSection,
+  type WindowInput,
+} from "./note.ts";
+
+export interface IO {
+  out(text: string): void;
+  err(text: string): void;
+}
+
+function safeWrite(stream: { write(chunk: string): unknown }, text: string): void {
+  try {
+    stream.write(text);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "EPIPE") process.exit(0);
+    throw error;
+  }
+}
+
+export const defaultIO: IO = {
+  out: (text) => safeWrite(process.stdout, `${text}\n`),
+  err: (text) => safeWrite(process.stderr, `${text}\n`),
+};
+
+const VERSION: string = (() => {
+  try {
+    const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as {
+      version?: unknown;
+    };
+    if (typeof pkg.version === "string" && pkg.version.trim()) return pkg.version;
+  } catch {
+    // 独立拷贝运行时没有仓库 package.json。
+  }
+  return "0.2.1";
+})();
+
+type FlagKind = "bool" | "value";
+type FlagSpec = Record<string, FlagKind>;
+
+interface ParsedArgs {
+  positionals: string[];
+  values: Map<string, string[]>;
+  bools: Set<string>;
+}
+
+const OUTPUT_FLAGS: FlagSpec = {
+  root: "value",
+  "dry-run": "bool",
+  force: "bool",
+  json: "bool",
+  help: "bool",
+  version: "bool",
+  "no-color": "bool",
+};
+
+const WRITE_FLAGS: FlagSpec = {
+  ...OUTPUT_FLAGS,
+  date: "value",
+  time: "value",
+  branch: "value",
+  commit: "value",
+  strategy: "value",
+  result: "value",
+  file: "value",
+  label: "value",
+  experiment: "value",
+  setup: "value",
+  numbers: "value",
+  stages: "value",
+  log: "value",
+  progress: "value",
+  reading: "value",
+  stuck: "value",
+  outputs: "value",
+  checked: "value",
+};
+
+const LEDGER_FLAGS: FlagSpec = {
+  ...OUTPUT_FLAGS,
+  op: "value",
+  file: "value",
+  date: "value",
+  span: "value",
+  device: "value",
+  runner: "value",
+  pid: "value",
+  auth: "value",
+  status: "value",
+  note: "value",
+};
+
+function parseArgs(argv: readonly string[], spec: FlagSpec): ParsedArgs {
+  const positionals: string[] = [];
+  const values = new Map<string, string[]>();
+  const bools = new Set<string>();
+  let stopped = false;
+  for (let index = 0; index < argv.length; index++) {
+    const arg = argv[index]!;
+    if (stopped) {
+      positionals.push(arg);
+      continue;
+    }
+    if (arg === "--") {
+      stopped = true;
+      continue;
+    }
+    if (arg.startsWith("--")) {
+      const equals = arg.indexOf("=");
+      const name = equals >= 0 ? arg.slice(2, equals) : arg.slice(2);
+      const inline = equals >= 0 ? arg.slice(equals + 1) : undefined;
+      const kind = spec[name];
+      if (!kind) throw new NoteError("unknown-flag", `未知选项: --${name}`);
+      if (kind === "bool") {
+        if (inline !== undefined && inline !== "true") throw new NoteError("bad-flag", `--${name} 不接受值`);
+        bools.add(name);
+        continue;
+      }
+      let value = inline;
+      if (value === undefined) {
+        const next = argv[index + 1];
+        if (next === undefined || (next.startsWith("--") && next !== "--")) {
+          throw new NoteError("missing-value", `--${name} 需要一个值`);
+        }
+        value = next;
+        index++;
+      }
+      const list = values.get(name);
+      if (list) list.push(value);
+      else values.set(name, [value]);
+      continue;
+    }
+    if (arg.startsWith("-") && arg !== "-" && arg.length > 1) {
+      throw new NoteError("unknown-flag", `未知选项: ${arg}（只支持 --flag 形式）`);
+    }
+    positionals.push(arg);
+  }
+  return { positionals, values, bools };
+}
+
+function last(args: ParsedArgs, name: string): string | undefined {
+  return args.values.get(name)?.at(-1);
+}
+
+function helpText(): string {
+  const sectionLines = NOTE_SECTIONS.map((name) => `  --${SECTION_FLAGS[name].padEnd(12)}${name}`).join("\n");
+  return [
+    "cairn-record — 写实验记录（不是 cairn 的子命令）",
+    "",
+    "不读、不写 .cairn/。不改判决，也不改 check 的退出码。",
+    "判决段是人读的一段，不是 verdict。",
+    "带了实验 id 时，写完后调用本机 cairn edit <id> --artifact。那是产物指针，不是证据。",
+    "",
+    "用法:",
+    "  cairn-record window [--dry-run] [--force] [--json]     标准输入一份 JSON，记录、账本、追加一次做完",
+    "  cairn-record write \"<标题>\" [短字段] [--json -]       只写记录。长正文用 --json -，不要塞进参数",
+    "  cairn-record ledger --op start|end --file <路径>       只追加账本一行。也可以 --json -",
+    "",
+    "记录章节（缺的也会写出标题）:",
+    sectionLines,
+    "",
+    "选项:",
+    "  --root <项目根>     文件写到这里。不向上找 .cairn/",
+    "  --file <路径>       记录或账本的路径，必须在项目里",
+    "  --dry-run           只打印将写的路径和正文，不落盘，也不调 cairn",
+    "  --force             记录已存在且内容不同时覆盖。账本和追加只加不改",
+    "  --json              结果打到 stdout。write / ledger 的 --json - 是改从标准输入读那份 JSON",
+    "  --experiment <id>   write 时挂到哪次实验。不传就不碰图",
+    "  --label <名字>      产物名。缺省用标题。不能含竖线",
+    "",
+    "退出码: 0 成功 | 1 出错。不用 3 和 4。",
+  ].join("\n");
+}
+
+function report(error: unknown, json: boolean, io: IO): number {
+  const note =
+    error instanceof NoteError
+      ? error
+      : new NoteError("internal", error instanceof Error ? error.message : String(error));
+  if (json) {
+    io.out(JSON.stringify({ ok: false, error: { code: note.code, message: note.message } }, null, 2));
+  } else {
+    io.err(`✗ ${note.message}`);
+  }
+  return 1;
+}
+
+/** `--json -` 或 `--json <文件>` 是输入。单独的 `--json` 留给输出。 */
+function splitJsonInput(argv: readonly string[]): { rest: string[]; jsonIn?: string } {
+  const rest: string[] = [];
+  let jsonIn: string | undefined;
+  for (let index = 0; index < argv.length; index++) {
+    const arg = argv[index]!;
+    if (arg === "--json") {
+      const next = argv[index + 1];
+      if (next !== undefined && !next.startsWith("--")) {
+        if (jsonIn !== undefined) throw new NoteError("bad-json", "--json 只能指定一份输入");
+        jsonIn = next;
+        index++;
+        continue;
+      }
+    }
+    if (arg.startsWith("--json=")) {
+      const value = arg.slice("--json=".length);
+      if (value && value !== "true") {
+        if (jsonIn !== undefined) throw new NoteError("bad-json", "--json 只能指定一份输入");
+        jsonIn = value;
+        continue;
+      }
+    }
+    rest.push(arg);
+  }
+  return { rest, ...(jsonIn !== undefined ? { jsonIn } : {}) };
+}
+
+async function readJsonText(source: string, stdinText: string | undefined): Promise<string> {
+  if (source === "-") {
+    if (stdinText !== undefined) return stdinText;
+    return Bun.stdin.text();
+  }
+  try {
+    return readFileSync(source, "utf8");
+  } catch (error) {
+    throw new NoteError("bad-json", `读不到 JSON: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+
+function parseJson(text: string): unknown {
+  if (!text.trim()) throw new NoteError("bad-json", "没有读到 JSON");
+  try {
+    return JSON.parse(text) as unknown;
+  } catch (error) {
+    throw new NoteError("bad-json", `JSON 读不下来: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+
+interface FilePlan {
+  relative: string;
+  before: string | null;
+  after: string;
+  preview?: string;
+}
+
+function planRecord(root: string, input: WindowInput, force: boolean): { relative: string; markdown: string; plan: FilePlan } {
+  const relativePath = input.file ? noteRelativePath(root, input.file) : defaultNotePath(input.date, input.time, input.title);
+  assertMarkdownFile(relativePath);
+  const fields: NoteFields = {
+    title: input.title,
+    date: input.date,
+    branch: input.branch,
+    commit: input.commit,
+    strategy: input.strategy,
+    result: input.result,
+    sections: input.sections,
+  };
+  const markdown = renderNote(fields, relativePath);
+  const before = readProjectFile(root, relativePath);
+  if (before !== null && before !== markdown && !force) {
+    throw new NoteError("note-exists", `记录已存在: ${relativePath}。内容相同可以再写；要覆盖加 --force`);
+  }
+  return { relative: relativePath, markdown, plan: { relative: relativePath, before, after: markdown } };
+}
+
+function planLedger(root: string, fields: LedgerFields, recordPath: string): FilePlan {
+  const relativePath = noteRelativePath(root, fields.file);
+  if (!relativePath) throw new NoteError("bad-ledger", "账本要写文件路径");
+  if (relativePath === recordPath) throw new NoteError("bad-ledger", "账本不能写进记录文件本身");
+  const note = fields.note.trim() || recordPath || "";
+  const row = ledgerRow({ ...fields, note });
+  const before = readProjectFile(root, relativePath);
+  const inserted = insertLedgerRow(before ?? "", row);
+  return { relative: relativePath, before, after: inserted.text };
+}
+
+function planAppend(root: string, item: AppendFields, occupied: readonly string[], current: string | null): FilePlan {
+  const relativePath = noteRelativePath(root, item.file);
+  if (!relativePath) throw new NoteError("bad-append", "追加要写文件路径");
+  if (occupied.includes(relativePath)) throw new NoteError("bad-append", `追加不要写进 ${relativePath}`);
+  const before = current ?? readProjectFile(root, relativePath);
+  const appended = appendBlock(before ?? "", item.text);
+  return { relative: relativePath, before, after: appended.text, preview: item.text };
+}
+
+function changed(plan: FilePlan): boolean {
+  return (plan.before ?? "") !== plan.after;
+}
+
+function commit(root: string, plans: readonly FilePlan[], dryRun: boolean): void {
+  if (dryRun) return;
+  const seen = new Set<string>();
+  for (const plan of plans) {
+    if (seen.has(plan.relative)) continue;
+    seen.add(plan.relative);
+    const last = [...plans].reverse().find((item) => item.relative === plan.relative)!;
+    if ((last.before ?? "") === last.after) continue;
+    writeProjectFile(root, last.relative, last.after);
+  }
+}
+
+/** 按当前 PATH 找。不用 Bun.which：它记住进程启动时的 PATH。 */
+function findCairn(): string | null {
+  const override = process.env.CAIRN_BIN?.trim();
+  if (override) return override;
+  for (const dir of (process.env.PATH ?? "").split(":")) {
+    if (!dir) continue;
+    const candidate = join(dir, "cairn");
+    if (existsSync(candidate)) return candidate;
+  }
+  return null;
+}
+
+function linkArtifact(root: string, experiment: string, label: string, relativePath: string): void {
+  const bin = findCairn();
+  if (!bin) {
+    throw new NoteError("link-failed", `记录已写入 ${relativePath}，但挂到实验 ${experiment} 失败：PATH 上没有 cairn`);
+  }
+  const proc = Bun.spawnSync({
+    cmd: [bin, "edit", experiment, "--artifact", `${label}|${relativePath}`, "--root", root],
+    cwd: root,
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  if ((proc.exitCode ?? 1) !== 0) {
+    const detail = (proc.stderr.toString() || proc.stdout.toString()).trim().split("\n").filter(Boolean).at(-1) ?? "cairn edit 失败";
+    throw new NoteError("link-failed", `记录已写入 ${relativePath}，但挂到实验 ${experiment} 失败：${detail}`);
+  }
+}
+
+interface RunSummary {
+  ok: true;
+  command: "window" | "write" | "ledger";
+  dryRun: boolean;
+  record: { relative: string; created: boolean; markdown?: string } | null;
+  ledger: { relative: string; appended: boolean; row: string } | null;
+  appends: Array<{ relative: string; appended: boolean; text?: string }>;
+  link: { experiment: string; artifact: string; linked: boolean } | null;
+}
+
+function printSummary(io: IO, json: boolean, summary: RunSummary): void {
+  if (json) {
+    io.out(JSON.stringify(summary, null, 2));
+    return;
+  }
+  if (summary.record) {
+    const verb = summary.dryRun ? "将写" : summary.record.created ? "已写" : "未改";
+    io.out(`${verb} ${summary.record.relative}`);
+    if (summary.dryRun && summary.record.markdown) {
+      io.out(summary.record.markdown.trimEnd());
+    }
+  }
+  if (summary.ledger) {
+    const verb = summary.dryRun ? "将追加账本" : summary.ledger.appended ? "已追加账本" : "账本已有";
+    io.out(`${verb} ${summary.ledger.relative}`);
+    io.out(summary.ledger.row);
+  }
+  for (const item of summary.appends) {
+    const verb = summary.dryRun ? "将追加" : item.appended ? "已追加" : "追加已在";
+    io.out(`${verb} ${item.relative}`);
+    if (summary.dryRun && item.text) io.out(item.text.trimEnd());
+  }
+  if (summary.link) {
+    io.out(
+      summary.dryRun
+        ? `将挂 ${summary.link.experiment}：${summary.link.artifact}（产物，不是证据）`
+        : `已挂 ${summary.link.experiment}：${summary.link.artifact}（产物，不是证据，不改判决）`,
+    );
+  }
+}
+
+function finish(
+  root: string,
+  command: RunSummary["command"],
+  dryRun: boolean,
+  json: boolean,
+  io: IO,
+  record: { relative: string; markdown: string; plan: FilePlan } | null,
+  ledger: { plan: FilePlan; row: string } | null,
+  appends: FilePlan[],
+  link: { experiment: string; label: string } | null,
+): number {
+  const plans = [record?.plan, ledger?.plan, ...appends].filter((item): item is FilePlan => item !== undefined);
+  commit(root, plans, dryRun);
+  const summary: RunSummary = {
+    ok: true,
+    command,
+    dryRun,
+    record: record
+      ? {
+          relative: record.relative,
+          created: changed(record.plan),
+          ...(dryRun ? { markdown: record.markdown } : {}),
+        }
+      : null,
+    ledger: ledger
+      ? { relative: ledger.plan.relative, appended: changed(ledger.plan), row: ledger.row }
+      : null,
+    appends: appends.map((plan) => ({
+      relative: plan.relative,
+      appended: changed(plan),
+      ...(dryRun && plan.preview ? { text: plan.preview } : {}),
+    })),
+    link: link ? { experiment: link.experiment, artifact: `${link.label}|${record?.relative ?? ""}`, linked: !dryRun } : null,
+  };
+  if (!dryRun && link && record) linkArtifact(root, link.experiment, link.label, record.relative);
+  printSummary(io, json, summary);
+  return 0;
+}
+
+function rootOf(args: ParsedArgs): string {
+  return resolve(last(args, "root") ?? process.cwd());
+}
+
+function flagWindow(args: ParsedArgs, now: Date): WindowInput {
+  const title = assertOneLine(args.positionals.join(" ").trim(), "标题");
+  if (!title) throw new NoteError("usage", '用法: cairn-record write "<标题>"');
+  const dateText = last(args, "date");
+  const date = (dateText === undefined ? todayIso(now) : dateText).trim();
+  if (!date) throw new NoteError("bad-date", "日期不能为空");
+  const badDate = dateError(date);
+  if (badDate) throw new NoteError("bad-date", badDate);
+  const timeText = last(args, "time");
+  const time = assertTime(timeText === undefined ? nowTime(now) : timeText);
+  const sections = blankSections();
+  for (const name of NOTE_SECTIONS) {
+    const value = last(args, SECTION_FLAGS[name]);
+    if (value !== undefined) sections[name] = assertSectionBody(value);
+  }
+  const experiment = assertOneLine(last(args, "experiment") ?? "", "实验");
+  const label = assertOneLine(last(args, "label") ?? "", "产物名");
+  const linkName = label || title;
+  if (experiment && linkName.includes("|")) throw new NoteError("bad-note", "挂到实验上的产物名不能含竖线");
+  return {
+    title,
+    date,
+    time,
+    branch: assertOneLine(last(args, "branch") ?? "", "branch"),
+    commit: assertOneLine(last(args, "commit") ?? "", "commit"),
+    strategy: assertOneLine(last(args, "strategy") ?? "", "strategy"),
+    result: assertOneLine(last(args, "result") ?? "", "result"),
+    file: assertOneLine(last(args, "file") ?? "", "记录路径"),
+    experiment,
+    label,
+    sections,
+    ledger: null,
+    appends: [],
+  };
+}
+
+function flagLedger(args: ParsedArgs, now: Date): LedgerFields {
+  const op = (last(args, "op") ?? "").trim();
+  if (op !== "start" && op !== "end") throw new NoteError("usage", "用法: cairn-record ledger --op start|end --file <路径>");
+  const dateText = last(args, "date");
+  const date = (dateText === undefined ? todayIso(now) : dateText).trim();
+  return {
+    file: assertOneLine(last(args, "file") ?? "", "账本路径"),
+    op,
+    date,
+    span: last(args, "span") ?? "",
+    device: last(args, "device") ?? "",
+    runner: last(args, "runner") ?? "",
+    pid: last(args, "pid") ?? "",
+    auth: last(args, "auth") ?? "",
+    status: last(args, "status") ?? "",
+    note: last(args, "note") ?? "",
+  };
+}
+
+const WRITE_VALUE_FLAGS = [
+  "date",
+  "time",
+  "branch",
+  "commit",
+  "strategy",
+  "result",
+  "file",
+  "label",
+  "experiment",
+  "setup",
+  "numbers",
+  "stages",
+  "log",
+  "progress",
+  "reading",
+  "stuck",
+  "outputs",
+  "checked",
+];
+
+function assertNoWriteFlags(args: ParsedArgs): void {
+  const used = WRITE_VALUE_FLAGS.filter((name) => args.values.has(name));
+  if (used.length > 0) throw new NoteError("usage", `已经用 --json 读入了，不要再写 --${used[0]}`);
+}
+
+function runWindow(root: string, input: WindowInput, dryRun: boolean, force: boolean, json: boolean, io: IO): number {
+  const record = planRecord(root, input, force);
+  const ledgerFields = input.ledger
+    ? { ...input.ledger, note: input.ledger.note.trim() || record.relative }
+    : null;
+  const ledger = ledgerFields
+    ? { plan: planLedger(root, ledgerFields, record.relative), row: ledgerRow({ ...ledgerFields, note: ledgerFields.note }) }
+    : null;
+  const occupied = [record.relative, ledger?.plan.relative].filter((item): item is string => Boolean(item));
+  const appends: FilePlan[] = [];
+  const staged = new Map<string, string | null>();
+  for (const item of input.appends) {
+    const relativePath = noteRelativePath(root, item.file);
+    const current = staged.has(relativePath) ? staged.get(relativePath)! : null;
+    const plan = planAppend(root, item, occupied, staged.has(relativePath) ? current : null);
+    staged.set(plan.relative, plan.after);
+    const earlier = appends.find((have) => have.relative === plan.relative);
+    appends.push({ ...plan, before: earlier ? earlier.before : plan.before });
+  }
+  if (input.experiment && record.relative.includes("|")) {
+    throw new NoteError("bad-note", "记录路径含竖线，挂不到产物上");
+  }
+  const link = input.experiment ? { experiment: input.experiment, label: input.label || input.title } : null;
+  return finish(root, "window", dryRun, json, io, record, ledger, appends, link);
+}
+
+function ledgerOnly(root: string, fields: LedgerFields, dryRun: boolean, json: boolean, io: IO): number {
+  const plan = planLedger(root, fields, "");
+  const row = ledgerRow(fields);
+  return finish(root, "ledger", dryRun, json, io, null, { plan, row }, [], null);
+}
+
+const VALUE_FLAGS = new Set([
+  "root",
+  "date",
+  "time",
+  "branch",
+  "commit",
+  "strategy",
+  "result",
+  "file",
+  "label",
+  "experiment",
+  "setup",
+  "numbers",
+  "stages",
+  "log",
+  "progress",
+  "reading",
+  "stuck",
+  "outputs",
+  "checked",
+  "op",
+  "span",
+  "device",
+  "runner",
+  "pid",
+  "auth",
+  "status",
+  "note",
+]);
+
+/** 子命令可以写在全局选项后面，和 cairn 一样。`--json -` 仍是输入，不把后面的子命令吃掉。 */
+function splitCommand(argv: readonly string[]): { command?: string; rest: string[] } {
+  const rest: string[] = [];
+  let command: string | undefined;
+  for (let index = 0; index < argv.length; index++) {
+    const arg = argv[index]!;
+    if (arg === "--") {
+      rest.push(...argv.slice(index));
+      break;
+    }
+    if (arg.startsWith("--")) {
+      rest.push(arg);
+      const equals = arg.indexOf("=");
+      const name = equals >= 0 ? arg.slice(2, equals) : arg.slice(2);
+      if (equals >= 0 || !VALUE_FLAGS.has(name) && name !== "json") continue;
+      const next = argv[index + 1];
+      if (next === undefined) continue;
+      if (name === "json") {
+        if (next === "-" || next.endsWith(".json") || next.includes("/")) {
+          rest.push(next);
+          index++;
+        }
+        continue;
+      }
+      rest.push(next);
+      index++;
+      continue;
+    }
+    if (!command && !arg.startsWith("-")) {
+      command = arg;
+      continue;
+    }
+    rest.push(arg);
+  }
+  return { rest, ...(command !== undefined ? { command } : {}) };
+}
+
+export async function main(argv: readonly string[], io: IO = defaultIO, stdinText?: string): Promise<number> {
+  let json = argv.includes("--json") || argv.some((arg) => arg.startsWith("--json="));
+  try {
+    const split = splitCommand(argv);
+    const command = split.command;
+    const argsAfter = split.rest;
+    if (!command && (argsAfter.includes("--version") || argsAfter.includes("version"))) {
+      io.out(`cairn-record ${VERSION}`);
+      return 0;
+    }
+    if (!command || command === "help" || command === "--help" || command === "-h") {
+      io.out(helpText());
+      return 0;
+    }
+    if (command === "version" || command === "--version") {
+      io.out(`cairn-record ${VERSION}`);
+      return 0;
+    }
+    const now = new Date();
+    if (command === "window") {
+      const args = parseArgs(argsAfter, OUTPUT_FLAGS);
+      json = args.bools.has("json");
+      if (args.bools.has("help")) {
+        io.out(helpText());
+        return 0;
+      }
+      if (args.bools.has("version")) {
+        io.out(`cairn-record ${VERSION}`);
+        return 0;
+      }
+      if (args.positionals.length > 0) throw new NoteError("usage", "window 只从标准输入读 JSON，不收标题");
+      const text = stdinText !== undefined ? stdinText : await Bun.stdin.text();
+      const input = parseWindow(parseJson(text), now);
+      return runWindow(rootOf(args), input, args.bools.has("dry-run"), args.bools.has("force"), json, io);
+    }
+    if (command === "write") {
+      const inputSplit = splitJsonInput(argsAfter);
+      const args = parseArgs(inputSplit.rest, WRITE_FLAGS);
+      json = args.bools.has("json");
+      if (args.bools.has("help")) {
+        io.out(helpText());
+        return 0;
+      }
+      let input: WindowInput;
+      if (inputSplit.jsonIn !== undefined) {
+        assertNoWriteFlags(args);
+        input = parseWindow(parseJson(await readJsonText(inputSplit.jsonIn, stdinText)), now);
+        if (input.ledger || input.appends.length > 0) {
+          throw new NoteError("usage", "write 只写记录。账本和追加用 window");
+        }
+        const positional = assertOneLine(args.positionals.join(" ").trim(), "标题");
+        if (positional) input = { ...input, title: positional };
+      } else {
+        input = flagWindow(args, now);
+      }
+      return runWindow(rootOf(args), input, args.bools.has("dry-run"), args.bools.has("force"), json, io);
+    }
+    if (command === "ledger") {
+      const inputSplit = splitJsonInput(argsAfter);
+      const args = parseArgs(inputSplit.rest, LEDGER_FLAGS);
+      json = args.bools.has("json");
+      if (args.bools.has("help")) {
+        io.out(helpText());
+        return 0;
+      }
+      let fields: LedgerFields;
+      if (inputSplit.jsonIn !== undefined) {
+        const used = ["op", "file", "date", "span", "device", "runner", "pid", "auth", "status", "note"].filter((name) =>
+          args.values.has(name),
+        );
+        if (used.length > 0) throw new NoteError("usage", `已经用 --json 读入了，不要再写 --${used[0]}`);
+        const raw = parseJson(await readJsonText(inputSplit.jsonIn, stdinText));
+        if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new NoteError("bad-json", "账本必须是 JSON 对象");
+        const object = raw as Record<string, unknown>;
+        const wrapped = object.ledger && typeof object.ledger === "object" ? object.ledger : object;
+        const input = parseWindow(
+          {
+            title: "账本",
+            date: typeof (wrapped as { date?: unknown }).date === "string" ? (wrapped as { date: string }).date : todayIso(now),
+            ledger: wrapped,
+          },
+          now,
+        );
+        if (!input.ledger) throw new NoteError("bad-ledger", "账本要写文件路径");
+        fields = input.ledger;
+      } else {
+        fields = flagLedger(args, now);
+      }
+      return ledgerOnly(rootOf(args), fields, args.bools.has("dry-run"), json, io);
+    }
+    throw new NoteError("unknown-command", `未知命令: ${command}\n运行 cairn-record --help 查看命令`);
+  } catch (error) {
+    return report(error, json, io);
+  }
+}
+
+if (import.meta.main) {
+  const ignoreBrokenPipe = (error: NodeJS.ErrnoException) => {
+    if (error.code === "EPIPE") process.exit(0);
+  };
+  process.stdout.on("error", ignoreBrokenPipe);
+  process.stderr.on("error", ignoreBrokenPipe);
+  process.exitCode = await main(Bun.argv.slice(2));
+}
