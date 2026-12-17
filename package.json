@@ -10,12 +10,15 @@
   "bugs": {
     "url": "https://github.com/IWGUA/cairn/issues"
   },
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/"
+  },
   "type": "module",
   "bin": {
-    "cairn": "./src/cli.ts",
-    "cairn-tree": "./src/tree-cli.ts",
-    "cairn-record": "./src/record-cli.ts",
-    "cairn-hook": "./src/hook-cli.ts"
+    "cairn": "src/cli.ts",
+    "cairn-tree": "src/tree-cli.ts",
+    "cairn-record": "src/record-cli.ts",
+    "cairn-hook": "src/hook-cli.ts"
   },
   "files": [
     "src",
