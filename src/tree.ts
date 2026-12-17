@@ -1,7 +1,12 @@
 /**
  * cairn-tree：把 cairn 两层属性图投影成 thesis-tree（Research Notes Tree）兼容的单亲树。
  *
- * 插件契约（id: thesis-tree，main.js 已核对）：
+ * 上游：https://github.com/bangyou0912/obsidian-research-notes-tree
+ * （Obsidian 社区页：https://community.obsidian.md/plugins/thesis-tree 。格式依赖，不是代码依赖：
+ * 不 vendoring、不 import 上游代码，只生成与其 frontmatter 契约兼容的 Markdown；上游改名/删字段
+ * 或语义时须同步本文件。下游集成通知已发上游 Issue #2，请求把下述契约当兼容面维护。）
+ *
+ * 插件契约（id: thesis-tree，main.js 已核对，2026-12-17 对 v0.5.0）：
  * - TYPES = motivation → constraint → objective → method → experiment；
  *   childTypesOf: motivation→[constraint]，constraint→[objective]，
  *   objective→[method]，method→[method, experiment]，experiment→[]。

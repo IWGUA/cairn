@@ -19,6 +19,7 @@ cairn is not a ticket system, generic KG, ELN, or hosted auto-research platform.
 | Architecture case law | ADR / MADR / Log4brains | Tech decisions only |
 | Lab notebooks | ELNs | Compliance/samples; weak route+verdict CLI |
 | Linked notes | Obsidian, Roam | Narrative; no `cairn check` workflow |
+| Single-parent tree view (downstream) | [Research Notes Tree](https://github.com/bangyou0912/obsidian-research-notes-tree) (`thesis-tree`) | **cairn-tree projection target**: cairn stays source of truth; §3 |
 
 **Survey conclusion (Dec 2025)**: No mature SaaS matches cairn’s bundle (typed exploration graph + Git Markdown + lightweight CLI + check exit codes + blocker hub). Nearest: **Flywheel** and **MemoryGraph**.
 
@@ -44,6 +45,7 @@ cairn is not a ticket system, generic KG, ELN, or hosted auto-research platform.
 - **ADR** ([adr.github.io](https://adr.github.io/)): Git decision records — like precedent; unlike experiment chains.
 - **ELN**: provenance — like lab log; unlike verdict graph.
 - **Notes**: linking — like memory; unlike enforced verdict workflow.
+- **Single-parent tree views**: split by what happens to dead branches. Exploration trees keep them with a reason (Research Notes Tree `abandoned` requires one; GitHub `DarkPyonix/researchtree` tracks verdicts via PR state). Decomposition/WBS tools (Branchify, TreeProjectPlan, Obsidian Task Tree, …) roll progress percentages up and delete unfinished work — no place for “why it died”. Research Notes Tree is **downstream of cairn-tree**, not a competitor: format-only dependency (no package dependency, no vendoring/import; generated Markdown follows its frontmatter contract). Upstream was notified via [issue #2](https://github.com/bangyou0912/obsidian-research-notes-tree/issues/2) (2026-12-17) asking to treat that contract (types, required fields, four statuses, file-name sanitizing) as a compatibility surface; verified against v0.5.0. See zh-CN §3.8.
 - **Negative-results publishing** ([Nature overview](https://www.nature.com/articles/d41586-024-01389-7)): journal-scale, not `cairn log`.
 
 Full zh-CN detail: [related-systems.zh-CN.md](related-systems.zh-CN.md).
@@ -76,3 +78,4 @@ Landscape doc; product details belong in `docs/decisions/`. Update via PR when t
 - <https://github.com/alteavane/memory-graph>
 - <https://adr.github.io/adr-tooling/>
 - <https://github.com/gastownhall/beads>
+- <https://github.com/bangyou0912/obsidian-research-notes-tree> · downstream notice [issue #2](https://github.com/bangyou0912/obsidian-research-notes-tree/issues/2)

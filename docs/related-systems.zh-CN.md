@@ -21,6 +21,7 @@ cairn 不是工单系统、不是通用知识图谱、不是 ELN，也不是托�
 | 架构判例 | ADR / MADR / Log4brains | 只覆盖「技术决策」，不覆盖真机实验 |
 | 实验室台账 | ELN（SciNote、LabArchives 等） | 样品/合规/方法记录；少「路线判决 + CLI 查重」 |
 | 自由笔记 | Obsidian、Roam、Logseq | 链接与叙述；无 `verdict` / `cairn check` 工作流 |
+| 单亲树视图（下游） | [Research Notes Tree](https://github.com/bangyou0912/obsidian-research-notes-tree)（`thesis-tree`） | **cairn-tree 的投影目标**：cairn 是正本，插件只人看；见 §3.8 |
 
 **结论（2026-12 调研）**：未见与 cairn **同构**的成熟 SaaS（强类型探索图 + Git Markdown + 轻量 CLI + 查重退出码 + 卡点汇聚）。最接近的是 **Flywheel**（图 + 科学方法 + agent）与 **MemoryGraph**（死路一等公民 + git 味知识图）。
 
@@ -91,7 +92,16 @@ cairn 不是工单系统、不是通用知识图谱、不是 ELN，也不是托�
 - **像 cairn**：承认失败价值。
 - **不像**：论文/期刊级共享，不是 **仓库内 `cairn log --verdict dead`**。
 
-### 3.8 研究软件知识图
+### 3.8 单亲树视图：探索分叉型 vs 分解进度型（2026-12-17 调研）
+
+市面“项目进度 + 分叉 + 单亲树”分两类，**分水岭不在画树，在失败分支的命运**：
+
+- **探索分叉型**：分叉 = 备选路线，死枝保留并要求写原因（如 thesis-tree 的 abandoned 必填 reason）。
+  - [Research Notes Tree](https://github.com/bangyou0912/obsidian-research-notes-tree)（id `thesis-tree`，Obsidian ≥1.4 桌面端）：五型 `motivation → constraint → objective → method → experiment`、四态、每节点一个 `parent` 与 `next`；真相源是笔记 frontmatter。**这是 `cairn-tree` 的投影目标（下游，非竞品）**：格式依赖而非代码依赖（无包依赖、不 vendoring/不 import，只生成兼容 Markdown），两处有意偏离插件类型链（synthetic objective 直挂 motivation、blocker→constraint 为叶，插件 `collect()` 只按 `parent` 建树可渲染）。2026-12-17 已向的上游开 Issue [#2](https://github.com/bangyou0912/obsidian-research-notes-tree/issues/2) 通知下游集成、请求把 frontmatter 契约（类型/必填字段/四态/文件名清洗）当兼容面维护；契约与核对版本（v0.5.0）见 `src/tree.ts` 文件头与 README「cairn-tree」节。
+  - [DarkPyonix/researchtree](https://github.com/DarkPyonix/researchtree)：分支即实验、PR 状态即判决，真相源换 GitHub 分支/PR；与 cairn-tree 同类（探索语义、死枝保留），区别只在真相源。
+- **分解进度型**：分叉 = 任务拆解，进度/工时向上滚算（WBS 编号 1.1/1.2 + 甘特/看板同源视图），做不完就删/标失败，无“为什么死”的位置。如 Branchify、TreeProjectPlan、LoopGantt、Teamhood、开源 WorkBase/Plesfeda；Obsidian 内有 Task Tree、Task Project Tree（文件夹即项目、实时百分比）、Kanban Action Planner、Product Backlog。PerspecTask 反向卖**多父**，正说明单亲树在通用项目管理里是被改的局限。cairn 不进这一类：任务认领/优先级仍归 beads，进度视图不靠百分比汇总，而靠节点状态与判决派生。
+
+### 3.9 研究软件知识图
 
 - 示例：[SemRepo（ScaADS.AI）](https://scads.ai/semrepo-knowledge-graph-for-research-software)
 - **像 cairn**：图 + 研究资产。
@@ -173,6 +183,7 @@ beads 与 cairn 的关系已在 [README § 推荐搭配](../README.md#推荐搭�
 | **ADR** | Git 判例 | 实验链、假设前沿 |
 | **ELN** | 实验 provenance | 路线判决图 |
 | **Obsidian 等** | 知识沉淀 | 类型化判决工作流 |
+| **Research Notes Tree** | 单亲树画布、死枝留档（cairn-tree 投影目标） | 不是正本；无判决派生/查重语义 |
 | **beads** | 执行队列 | 不是判决库 |
 
 ---
@@ -194,3 +205,4 @@ beads 与 cairn 的关系已在 [README § 推荐搭配](../README.md#推荐搭�
 - MemoryGraph: <https://github.com/alteavane/memory-graph>
 - ADR tooling: <https://adr.github.io/adr-tooling/>
 - beads: <https://github.com/gastownhall/beads>
+- Research Notes Tree: <https://github.com/bangyou0912/obsidian-research-notes-tree> · 下游集成通知 Issue [#2](https://github.com/bangyou0912/obsidian-research-notes-tree/issues/2)
