@@ -1,7 +1,15 @@
 {
-  "name": "cairn",
+  "name": "cairn-trail",
   "version": "0.3.1",
   "description": "探索路线图 CLI：两层属性图，记录方向、假设、实验、卡点与结论",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/IWGUA/cairn.git"
+  },
+  "homepage": "https://github.com/IWGUA/cairn#readme",
+  "bugs": {
+    "url": "https://github.com/IWGUA/cairn/issues"
+  },
   "type": "module",
   "bin": {
     "cairn": "./src/cli.ts",
@@ -15,6 +23,7 @@
     "README.md"
   ],
   "scripts": {
+    "prepublishOnly": "bun test && bun run typecheck",
     "test": "bun test",
     "test:binary": "bun run scripts/test-binary.ts",
     "typecheck": "tsc --noEmit",

@@ -83,8 +83,12 @@ bun install                 # 只装 devDependencies（类型检查），运行�
 bun link                    # 推荐：全局 cairn、cairn-tree、cairn-record、cairn-hook
 cairn --help
 
+npm install -g cairn-trail  # npm 渠道（免 clone）：包名 cairn-trail，四个命令名不变；仍需 Bun ≥ 1.2
+
 # 未 link 时：bun src/cli.ts --help
 ```
+
+> 包名为什么不是 `cairn`：npm 上的 `cairn`（React Native 样式库）与 `cairn-cli` 均已被占用。npm 包是源码 tarball：bin 走 `#!/usr/bin/env bun` shebang、运行时只用 Bun 内置模块，所以装完仍需本机有 Bun；不需要 Bun 就用下面的自构建二进制。
 
 ### 构建单文件二进制（分发用，尚未发布）
 

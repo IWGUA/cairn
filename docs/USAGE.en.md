@@ -19,6 +19,8 @@ cairn --help
 # Without link: bun src/cli.ts --help
 ```
 
+**No clone?** `npm install -g cairn-trail` puts all four commands on PATH (package name `cairn-trail` because `cairn`/`cairn-cli` are taken on npm; command names unchanged; source tarball with `#!/usr/bin/env bun` shebangs, so Bun ≥ 1.2 is still required).
+
 **No Bun?** For distribution, `bun run build:binaries` produces single-file binaries (building needs Bun; running them does not; the Bun runtime is embedded, 61–85 MiB; only Linux x64 has been run-tested locally, other platforms are format-checked only). See [README](../README.md) for the size table.
 
 **Initialize in a research repo** (creates `.cairn/config.json` and `.cairn/nodes/`):
