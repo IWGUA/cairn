@@ -77,22 +77,29 @@ bd close bd-a1b2            # 或保留为后续任务
 
 要求 [Bun](https://bun.sh) ≥ 1.2。
 
+**直接安装：** 从 [GitHub Releases](https://github.com/IWGUA/cairn/releases/latest) 下载 `cairn-trail-0.3.1.tgz`，在下载目录执行：
+
+```bash
+npm install -g ./cairn-trail-0.3.1.tgz
+cairn --version
+```
+
+这是源码安装包，安装后可用 `cairn`、`cairn-tree`、`cairn-record`、`cairn-hook`，运行仍需 Bun，不需要 npm 账号。
+
+**从源码安装：**
+
 ```bash
 git clone https://github.com/IWGUA/cairn.git && cd cairn
 bun install                 # 只装 devDependencies（类型检查），运行时零依赖
 bun link                    # 推荐：全局 cairn、cairn-tree、cairn-record、cairn-hook
 cairn --help
 
-npm install -g cairn-trail  # npm 渠道（免 clone）：包名 cairn-trail，四个命令名不变；仍需 Bun ≥ 1.2
-
 # 未 link 时：bun src/cli.ts --help
 ```
 
-> 包名为什么不是 `cairn`：npm 上的 `cairn`（React Native 样式库）与 `cairn-cli` 均已被占用。npm 包是源码 tarball：bin 走 `#!/usr/bin/env bun` shebang、运行时只用 Bun 内置模块，所以装完仍需本机有 Bun；不需要 Bun 就用下面的自构建二进制。
-
 ### 构建单文件二进制（分发用，尚未发布）
 
-目前没有发布 Release。需要分发时，用 `bun run build:binaries` 自行构建五个平台的单文件二进制（构建本身仍需 Bun，拿到产物的人不需要）。它内嵌 Bun 运行时，**体积 61–85 MiB**，和「轻量 CLI」的观感有冲突——cairn 自身代码打包后约 1.1 MB（minify 后约 0.6 MB），其余都是运行时。介意体积就用上面的 `bun link` / 源码运行，二进制只作备选。
+当前 Release 未附带预编译二进制。需要分发时，用 `bun run build:binaries` 自行构建五个平台的 `cairn` 主命令单文件二进制（构建本身仍需 Bun，拿到产物的人不需要）。它内嵌 Bun 运行时，**体积 61–85 MiB**，和「轻量 CLI」的观感有冲突——cairn 自身代码打包后约 1.1 MB（minify 后约 0.6 MB），其余都是运行时。介意体积就用上面的 `bun link` / 源码运行，二进制只作备选。
 
 | 平台 | 文件 | 体积（bun 1.4.0 实测） |
 |---|---|---|
