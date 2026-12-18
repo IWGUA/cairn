@@ -356,6 +356,21 @@ describe("verdict 写入守卫", () => {
       if (node?.kind !== "experiment") throw new Error("unexpected");
       expect(node.verdict).toBe("support");
       expect(node.evidence).toEqual(["records/nope.md"]);
+
+      // --json 加法：verdict 既有键（含 derived）保留，warnings 仅新增。
+      const judgedJson = await runInProcess([
+        "--root", project.root, "--json", "verdict", "exp-verdict-ev", "support",
+        "--evidence-append", "records/nope2.md",
+      ]);
+      expect(judgedJson.code, judgedJson.err).toBe(0);
+      const parsed = JSON.parse(judgedJson.out) as Record<string, unknown>;
+      expect(Object.keys(parsed)).toEqual(expect.arrayContaining(["ok", "command", "node", "derived"]));
+      const warnings = parsed.warnings as Array<{ code: string; evidence: string }>;
+      expect(warnings[0]?.code).toBe("evidence-write-warn");
+      expect(warnings[0]?.evidence).toBe("records/nope2.md");
+      expect(Object.keys(parsed.derived as object)).toEqual(
+        expect.arrayContaining(["hypotheses", "reopen"]),
+      );
     } finally {
       project.cleanup();
     }

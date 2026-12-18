@@ -489,7 +489,7 @@ export function classifyEvidenceForWrite(
       return {
         pointer,
         status: "warn",
-        reason: `namespace ${namespace} 未配置 evidenceRoots，本条指针无法解析（doctor 将报 evidence-unmapped）；先配 ${namespace} 根，或改用项目内相对路径: ${raw}`,
+        reason: `namespace ${namespace} 未配置 evidenceRoots，本条指针无法解析（doctor 将报 evidence-unmapped）；先 cairn config set evidenceRoots.${namespace} <根路径>，或改用项目内相对路径: ${raw}`,
       };
     }
     const hitAtMapped = resolved.path !== undefined && existsSync(resolved.path);
