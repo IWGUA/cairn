@@ -4,12 +4,12 @@
  */
 
 import { describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
 import { CLI } from "./helpers.ts";
-import { classifyEvidenceForWrite } from "../src/evidence.ts";
+import { classifyEvidenceForWrite, guardEvidenceForWrite } from "../src/evidence.ts";
 import { Store, type TrailConfig } from "../src/store.ts";
 import { runInProcess, tempDir } from "./helpers.ts";
 
@@ -163,6 +163,8 @@ describe("log 写入守卫", () => {
         warnings?: Array<{ code: string; evidence: string; reason: string }>;
         node: { id: string };
       };
+      // 加法兼容：既有键集合不变。
+      expect(Object.keys(parsed)).toEqual(expect.arrayContaining(["ok", "command", "node", "derived"]));
       expect(parsed.node.id).toBe("exp-missing-ev2");
       expect(parsed.warnings).toHaveLength(1);
       expect(parsed.warnings?.[0]?.code).toBe("evidence-write-warn");
@@ -457,3 +459,247 @@ describe("MCP log 透出写入警告", () => {
     }
   });
 });
+
+describe("审查回归补充（斜杠命名空间 / tmpdir 归一 / 多根歧义 / 上限）", () => {
+  test("斜杠形态未配置命名空间警告与 doctor evidence-unmapped 同口径（含同批统计）", () => {
+    const project = tempDir("cairn-evns-");
+    try {
+      const config = configWith();
+      // 单条：首段在项目根下不存在 → unmapped 警告（与冒号形态一致）。
+      const slash = classifyEvidenceForWrite(project.root, config, "memory/note.md", new Set());
+      expect(slash.status).toBe("warn");
+      expect(slash.reason).toContain("namespace memory 未配置 evidenceRoots");
+      expect(slash.reason).toContain("evidence-unmapped");
+      expect(slash.reason).toContain("evidenceRoots.memory");
+
+      // 同批 ≥5 条缺失且零命中、目录存在时，统计分支同样落到 unmapped。
+      mkdirSync(join(project.root, "memdir"), { recursive: true });
+      const batch = ["memdir/a1.md", "memdir/a2.md", "memdir/a3.md", "memdir/a4.md", "memdir/a5.md"];
+      const warnings = guardEvidenceForWrite(project.root, config, batch, new Set());
+      expect(warnings).toHaveLength(5);
+      expect(warnings.every((item) => item.reason.includes("evidence-unmapped"))).toBe(true);
+      const single = classifyEvidenceForWrite(project.root, config, "memdir/a1.md", new Set());
+      expect(single.reason).not.toContain("evidence-unmapped");
+    } finally {
+      project.cleanup();
+    }
+  });
+
+  test("tmpdir 缺失绝对路径：symlink 祖先与尾斜杠都追加临时目录提示", () => {
+    const project = tempDir("cairn-evtmpsym-");
+    const realTmp = tempDir("cairn-evtmpreal-");
+    const home = mkdtempSync(join(homedir(), ".cairn-evtmplink-"));
+    try {
+      writeFileSync(join(realTmp.root, "real.md"), "x\n");
+      const link = join(home, "linktmp");
+      symlinkSync(realTmp.root, link);
+      const config = configWith();
+
+      const missingViaLink = classifyEvidenceForWrite(
+        project.root, config, join(link, "missing.md"), new Set(),
+      );
+      expect(missingViaLink.status).toBe("warn");
+      expect(missingViaLink.reason).toContain("临时目录");
+
+      const missingTrailingSlash = classifyEvidenceForWrite(
+        project.root, config, `${join(link, "missing.md")}/`, new Set(),
+      );
+      expect(missingTrailingSlash.status).toBe("warn");
+      expect(missingTrailingSlash.reason).toContain("临时目录");
+
+      const existingViaLink = classifyEvidenceForWrite(
+        project.root, config, join(link, "real.md"), new Set(),
+      );
+      expect(existingViaLink.status).toBe("warn");
+      expect(existingViaLink.reason).toContain("临时目录");
+      expect(existingViaLink.reason).not.toContain("证据目标不存在");
+    } finally {
+      project.cleanup();
+      realTmp.cleanup();
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+
+  test("多根同名在写入时警告 ambiguous（单候选仍放行）", () => {
+    const project = tempDir("cairn-evamb-");
+    const extA = tempDir("cairn-evamb-a-");
+    const extB = tempDir("cairn-evamb-b-");
+    try {
+      writeFileSync(join(extA.root, "shared.md"), "a\n");
+      writeFileSync(join(extB.root, "shared.md"), "b\n");
+      writeFileSync(join(extB.root, "only-b.md"), "b\n");
+      const config = configWith({ aroot: extA.root, broot: extB.root });
+
+      const ambiguous = classifyEvidenceForWrite(project.root, config, "shared.md", new Set());
+      expect(ambiguous.status).toBe("warn");
+      expect(ambiguous.reason).toContain("多个已注册根");
+      expect(ambiguous.reason).toContain("evidence-ambiguous");
+
+      const single = classifyEvidenceForWrite(project.root, config, "only-b.md", new Set());
+      expect(single.status).toBe("ok");
+    } finally {
+      project.cleanup();
+      extA.cleanup();
+      extB.cleanup();
+    }
+  });
+
+  test("结论 --evidence 替换警告与占位硬拒、fnd 新建占位硬拒、verdict --evidence-append 同守卫；--json 既有键保留", async () => {
+    const project = await initProject("reviewfix");
+    try {
+      const created = await runInProcess([
+        "--root", project.root, "fnd", "结论一", "--id", "fnd-rx",
+        "--evidence", "runs://seed",
+      ]);
+      expect(created.code, created.err).toBe(0);
+
+      const replaced = await runInProcess([
+        "--root", project.root, "edit", "fnd-rx", "--evidence", "records/fnd-replace-nope.md",
+      ]);
+      expect(replaced.code, replaced.err).toBe(0);
+      expect(replaced.out).toContain("[evidence-write-warn]");
+
+      const placeholder = await runInProcess([
+        "--root", project.root, "edit", "fnd-rx", "--force", "--evidence", "records/<待填>.md",
+      ]);
+      expect(placeholder.code).toBe(1);
+      expect(placeholder.err).toContain("占位");
+      let finding = Store.open(project.root).nodes.get("fnd-rx");
+      if (finding?.kind !== "finding") throw new Error("unexpected");
+      expect(finding.evidence).toEqual(["records/fnd-replace-nope.md"]);
+
+      const badCreate = await runInProcess([
+        "--root", project.root, "fnd", "坏结论", "--id", "fnd-bad",
+        "--evidence", "records/<本次记录>.md",
+      ]);
+      expect(badCreate.code).toBe(1);
+      expect(Store.open(project.root).nodes.has("fnd-bad")).toBe(false);
+
+      const logged = await runInProcess([
+        "--root", project.root, "log", "待判实验", "--id", "exp-rx",
+        "--dir", "dir-one", "--verdict", "open",
+      ]);
+      expect(logged.code, logged.err).toBe(0);
+
+      const appended = await runInProcess([
+        "--root", project.root, "verdict", "exp-rx", "inconclusive",
+        "--result", "追加证据", "--evidence-append", "records/verdict-nope.md",
+      ]);
+      expect(appended.code, appended.err).toBe(0);
+      expect(appended.out).toContain("[evidence-write-warn]");
+
+      const rejected = await runInProcess([
+        "--root", project.root, "verdict", "exp-rx", "support",
+        "--evidence-append", "records/<待填>.md",
+      ]);
+      expect(rejected.code).toBe(1);
+      const experiment = Store.open(project.root).nodes.get("exp-rx");
+      if (experiment?.kind !== "experiment") throw new Error("unexpected");
+      expect(experiment.verdict).toBe("inconclusive");
+      expect(experiment.evidence).toEqual(["records/verdict-nope.md"]);
+
+      // --json 加法：edit/verdict/fnd(new) 既有键保留。
+      const editJson = await runInProcess([
+        "--root", project.root, "--json", "edit", "fnd-rx", "--evidence-append", "records/fnd-json-nope.md",
+      ]);
+      expect(editJson.code, editJson.err).toBe(0);
+      const editParsed = JSON.parse(editJson.out) as Record<string, unknown>;
+      expect(Object.keys(editParsed)).toEqual(expect.arrayContaining(["ok", "command", "node"]));
+      expect(editParsed.warnings).toHaveLength(1);
+
+      const fndJson = await runInProcess([
+        "--root", project.root, "--json", "fnd", "结论JSON", "--id", "fnd-json",
+        "--evidence", "records/fnd-json-nope.md",
+      ]);
+      expect(fndJson.code, fndJson.err).toBe(0);
+      const fndParsed = JSON.parse(fndJson.out) as Record<string, unknown>;
+      expect(Object.keys(fndParsed)).toEqual(expect.arrayContaining(["ok", "command", "kind", "node"]));
+      expect(fndParsed.warnings).toHaveLength(1);
+    } finally {
+      project.cleanup();
+    }
+  });
+
+  test("doctor 近邻：已配置根按真实目录扫描并格式化 ns: 路径；不可读目录静默；ambiguous 不受近邻影响", async () => {
+    const project = await initProject("doctornear2");
+    const external = tempDir("cairn-near-ext-");
+    const extA = tempDir("cairn-near-amb-a-");
+    const extB = tempDir("cairn-near-amb-b-");
+    try {
+      writeEvidenceFile(external.root, "records/note-2026.md");
+      writeEvidenceFile(extA.root, "shared.md");
+      writeEvidenceFile(extB.root, "shared.md");
+      // 父路径 components 中有一段是普通文件 → readdir 必失败（不可读）确定性复现。
+      writeFileSync(join(project.root, "blocked"), "not a dir\n");
+      writeConfigEv(project.root, { ext: external.root, aroot: extA.root, broot: extB.root });
+
+      const logged = await runInProcess([
+        "--root", project.root, "log", "近邻实验二", "--id", "exp-near2",
+        "--dir", "dir-one", "--verdict", "open",
+        "--evidence", "ext/records/note-2025.md",
+        "--evidence", "blocked/sub/note.md",
+        "--evidence", "shared.md",
+      ]);
+      expect(logged.code, logged.err).toBe(0);
+
+      const doctor = await runInProcess(["--root", project.root, "doctor", "--json"]);
+      expect(doctor.code).toBe(1);
+      const parsed = JSON.parse(doctor.out) as {
+        errors: Array<{ code: string; evidence: string; message: string; candidates?: string[] }>;
+      };
+
+      const configured = parsed.errors.find((item) => item.evidence === "ext/records/note-2025.md");
+      expect(configured?.code).toBe("evidence-missing");
+      expect(configured?.message).toContain("疑似实文件");
+      expect(configured?.candidates).toContain("ext:records/note-2026.md");
+
+      const unreadable = parsed.errors.find((item) => item.evidence === "blocked/sub/note.md");
+      expect(unreadable?.code).toBe("evidence-missing");
+      expect(unreadable?.message).not.toContain("疑似实文件");
+      expect(unreadable?.candidates).toBeUndefined();
+
+      const ambiguous = parsed.errors.find((item) => item.code === "evidence-ambiguous");
+      expect(ambiguous?.evidence).toBe("shared.md");
+      expect(ambiguous?.message).not.toContain("疑似实文件");
+    } finally {
+      project.cleanup();
+      external.cleanup();
+      extA.cleanup();
+      extB.cleanup();
+    }
+  });
+
+  test("doctor 近邻上限：超大目录跳过近邻提示（性能约束回归）", async () => {
+    const project = await initProject("doctorbig");
+    try {
+      mkdirSync(join(project.root, "records-big"), { recursive: true });
+      for (let index = 0; index <= 1000; index++) {
+        writeFileSync(join(project.root, "records-big", `f-${String(index).padStart(4, "0")}.md`), "x\n");
+      }
+      const logged = await runInProcess([
+        "--root", project.root, "log", "大目录实验", "--id", "exp-bigdir",
+        "--dir", "dir-one", "--verdict", "open", "--evidence", "records-big/zzz-target.md",
+      ]);
+      expect(logged.code, logged.err).toBe(0);
+
+      const doctor = await runInProcess(["--root", project.root, "doctor", "--json"]);
+      expect(doctor.code).toBe(1);
+      const parsed = JSON.parse(doctor.out) as {
+        errors: Array<{ code: string; evidence: string; message: string; candidates?: string[] }>;
+      };
+      const missing = parsed.errors.find((item) => item.evidence === "records-big/zzz-target.md");
+      expect(missing?.code).toBe("evidence-missing");
+      expect(missing?.message).not.toContain("疑似实文件");
+      expect(missing?.candidates).toBeUndefined();
+    } finally {
+      project.cleanup();
+    }
+  });
+});
+
+function writeConfigEv(root: string, evidenceRoots: Record<string, string>): void {
+  writeFileSync(
+    join(root, ".cairn", "config.json"),
+    `${JSON.stringify({ version: 1, name: "evwrite", conditions: {}, evidenceRoots }, null, 2)}\n`,
+  );
+}

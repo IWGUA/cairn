@@ -421,21 +421,33 @@ function hasPlaceholderSegment(pointer: string): boolean {
   return pointer.split(/[\\/]/).some((segment) => PLACEHOLDER_SEGMENT.test(segment));
 }
 
+/** 归一路径：真实存在的最近祖先做 realpath，再拼回其余路径段（缺失文件、尾斜杠、symlink 祖先都覆盖）。 */
+function normalizedAbsolutePath(path: string): string {
+  let current = resolve(path);
+  const rest: string[] = [];
+  for (;;) {
+    try {
+      const real = realpathSync(current);
+      return rest.length > 0 ? join(real, ...rest.reverse()) : real;
+    } catch {
+      const parent = dirname(current);
+      if (parent === current) return resolve(path);
+      rest.push(basename(current));
+      current = parent;
+    }
+  }
+}
+
 function isUnderTmpdir(absolutePath: string): boolean {
-  let tmp: string;
-  try {
-    tmp = realpathSync(tmpdir());
-  } catch {
-    tmp = resolve(tmpdir());
-  }
-  let target: string;
-  try {
-    target = realpathSync(absolutePath);
-  } catch {
-    target = resolve(absolutePath);
-  }
+  const tmp = normalizedAbsolutePath(tmpdir());
+  const target = normalizedAbsolutePath(absolutePath);
   const rel = relative(tmp, target);
   return rel === "" || (!rel.startsWith(`..${sep}`) && rel !== ".." && !isAbsolute(rel));
+}
+
+export interface EvidenceWriteOptions {
+  /** 同批写入指针统计出的未映射 namespace 前缀（与 doctor 的前缀统计同一判据）。 */
+  batchUnmappedNamespaces?: ReadonlySet<string>;
 }
 
 /** 分类一条准备写入的 evidence 指针。knownNodeIds 给出时，整串等于已存在节点 id 的按误填硬拒。 */
@@ -444,6 +456,7 @@ export function classifyEvidenceForWrite(
   config: TrailConfig,
   pointer: string,
   knownNodeIds?: ReadonlySet<string>,
+  options?: EvidenceWriteOptions,
 ): EvidenceWriteCheck {
   const raw = pointer.trim();
   if (!raw) return { pointer, status: "ok" };
@@ -479,10 +492,23 @@ export function classifyEvidenceForWrite(
         reason: `namespace ${namespace} 未配置 evidenceRoots，本条指针无法解析（doctor 将报 evidence-unmapped）；先配 ${namespace} 根，或改用项目内相对路径: ${raw}`,
       };
     }
-    const hit =
-      (resolved.path !== undefined && existsSync(resolved.path)) ||
-      (resolved.relativePath !== undefined && evidenceCandidateRoots(config, resolved.relativePath).length > 0);
-    if (hit) return { pointer, status: "ok" };
+    const hitAtMapped = resolved.path !== undefined && existsSync(resolved.path);
+    if (hitAtMapped) return { pointer, status: "ok" };
+    const candidates =
+      resolved.relativePath !== undefined
+        ? evidenceCandidateRoots(config, resolved.relativePath)
+        : [];
+    // 单个跨根候选放行（doctor 报 relocated warning，不在写入时重复）；多个候选与 doctor 一致警告 ambiguous。
+    if (candidates.length === 1) return { pointer, status: "ok" };
+    if (candidates.length > 1) {
+      return {
+        pointer,
+        status: "warn",
+        reason:
+          `证据在多个已注册根下同名存在（${candidates.map((item) => item.namespace).join(", ")}），` +
+          `不要任选一根，请改写为唯一的 <ns>:<相对路径> 形式: ${raw}（doctor 将报 evidence-ambiguous）`,
+      };
+    }
     return {
       pointer,
       status: "warn",
@@ -490,29 +516,55 @@ export function classifyEvidenceForWrite(
     };
   }
 
-  // 本地相对/绝对路径：项目根、已注册根命中即放行。
+  // 本地相对/绝对路径：项目根、已注册根命中即放行；多根同名警告 ambiguous（与 doctor 同口径）。
   const hitAtResolved = resolved.path !== undefined && existsSync(resolved.path);
-  let hitInRoots = false;
-  if (!hitAtResolved && resolved.relativePath) {
-    hitInRoots = evidenceCandidateRoots(config, resolved.relativePath).length > 0;
-    if (!hitInRoots) {
-      const first = firstSegment(resolved.relativePath);
-      const rest =
-        first && resolved.relativePath.length > first.length + 1
-          ? resolved.relativePath.slice(first.length + 1)
-          : null;
-      if (rest) hitInRoots = evidenceCandidateRoots(config, rest).length > 0;
-    }
-  }
+  const first = resolved.relativePath ? firstSegment(resolved.relativePath) : null;
+  const slashRest =
+    first && resolved.relativePath && resolved.relativePath.length > first.length + 1
+      ? resolved.relativePath.slice(first.length + 1)
+      : null;
+  const searchRelative =
+    first && config.evidenceRoots?.[first] && slashRest ? slashRest : resolved.relativePath;
+  const candidates =
+    !hitAtResolved && searchRelative ? evidenceCandidateRoots(config, searchRelative) : [];
   // tmpdir 提示只对绝对路径指针生效（相对路径解析后落在临时目录不算，项目本身可能就在临时区）。
   const underTmp =
     resolved.relativePath === undefined &&
     resolved.path !== undefined &&
     isUnderTmpdir(resolved.path);
-  if (hitAtResolved || hitInRoots) {
+  if (hitAtResolved || candidates.length === 1) {
     return underTmp
       ? { pointer, status: "warn", reason: TMPDIR_HINT }
       : { pointer, status: "ok" };
+  }
+  if (candidates.length > 1) {
+    return {
+      pointer,
+      status: "warn",
+      reason:
+        `证据在多个已注册根下同名存在（${candidates.map((item) => item.namespace).join(", ")}），` +
+        `不要任选一根，请改写为唯一的 <ns>:<相对路径> 形式: ${raw}（doctor 将报 evidence-ambiguous）` +
+        (underTmp ? `；${TMPDIR_HINT}` : ""),
+    };
+  }
+  // 斜杠形态未映射 namespace 与 doctor 的 evidence-unmapped 同判据（unmappedNamespace）：
+  // 首段不像项目目录、项目根下无同名路径，或同批统计缺失 ≥5 且无命中。
+  if (
+    resolved.relativePath &&
+    first &&
+    /[\\/]/.test(resolved.relativePath) &&
+    !PROJECT_DIR_HINTS.has(first) &&
+    !config.evidenceRoots?.[first] &&
+    (!existsSync(resolve(projectRoot, first)) || options?.batchUnmappedNamespaces?.has(first))
+  ) {
+    return {
+      pointer,
+      status: "warn",
+      reason:
+        `namespace ${first} 未配置 evidenceRoots，本条指针无法解析（doctor 将报 evidence-unmapped）；` +
+        `先 cairn config set evidenceRoots.${first} <根路径>，或改用项目内相对路径: ${raw}` +
+        (underTmp ? `；${TMPDIR_HINT}` : ""),
+    };
   }
   return {
     pointer,
@@ -533,7 +585,38 @@ export function guardEvidenceForWrite(
   pointers: readonly string[],
   knownNodeIds?: ReadonlySet<string>,
 ): EvidenceWriteWarning[] {
-  const checks = pointers.map((pointer) => classifyEvidenceForWrite(projectRoot, config, pointer, knownNodeIds));
+  // 同批前缀统计（与 doctor 的 unmappedNamespace 同判据）：同首段缺失 ≥5 且零命中、且项目根下无同名目录时，
+  // 斜杠形态按未映射 namespace 警告，补上单条指针覆盖不到的统计分支。
+  const batchUnmapped = new Set<string>();
+  {
+    const stats = new Map<string, { missing: number; existing: number }>();
+    for (const pointer of pointers) {
+      const resolved = resolveEvidencePointer(projectRoot, config, pointer.trim());
+      if (resolved.scope !== "project" || !resolved.relativePath) continue;
+      const first = firstSegment(resolved.relativePath);
+      if (!first) continue;
+      const counts = stats.get(first) ?? { missing: 0, existing: 0 };
+      if (resolved.path && existsSync(resolved.path)) counts.existing++;
+      else counts.missing++;
+      stats.set(first, counts);
+    }
+    for (const [first, counts] of stats) {
+      if (
+        !PROJECT_DIR_HINTS.has(first) &&
+        !config.evidenceRoots?.[first] &&
+        counts.missing >= 5 &&
+        counts.existing === 0 &&
+        existsSync(resolve(projectRoot, first))
+      ) {
+        batchUnmapped.add(first);
+      }
+    }
+  }
+  const checks = pointers.map((pointer) =>
+    classifyEvidenceForWrite(projectRoot, config, pointer, knownNodeIds, {
+      batchUnmappedNamespaces: batchUnmapped,
+    }),
+  );
   const rejections = checks.filter((item) => item.status === "reject");
   if (rejections.length > 0) {
     throw new CairnError("validation", rejections.map((item) => item.reason ?? item.pointer).join("；"));
@@ -604,22 +687,56 @@ const NEAR_THRESHOLD = 0.6;
  * 打分 = max(编辑相似度, 最长公共前缀占比, 最长公共子序列 Dice, 一方包含另一方时的包含分)；
  * 低于 0.6 或目录不可读时返回空。
  */
-export function evidenceNearCandidates(projectRoot: string, relativePath: string, limit = 3): string[] {
-  const dirRelative = dirname(relativePath);
-  const absoluteDir = resolve(projectRoot, dirRelative);
-  let entries;
+/**
+ * 单次 doctor 审计内的近邻扫描上下文：目录文件名单缓存 + 打分缓存 + 上限，
+ * 避免逐指针重复全目录 readdir/DP。超限（目录文件数或本轮已打分指针数）时静默跳过近邻提示。
+ */
+export interface EvidenceNearContext {
+  dirs: Map<string, string[] | null>;
+  scored: Map<string, string[]>;
+  scoredPointers: number;
+}
+
+export function createEvidenceNearContext(): EvidenceNearContext {
+  return { dirs: new Map(), scored: new Map(), scoredPointers: 0 };
+}
+
+const NEAR_MAX_DIR_FILES = 1000;
+const NEAR_MAX_SCORED_POINTERS = 200;
+
+function nearDirNames(absoluteDir: string, ctx?: EvidenceNearContext): string[] | null {
+  if (ctx?.dirs.has(absoluteDir)) return ctx.dirs.get(absoluteDir) ?? null;
+  let names: string[] | null = null;
   try {
-    entries = readdirSync(absoluteDir, { withFileTypes: true });
+    const entries = readdirSync(absoluteDir, { withFileTypes: true });
+    const files = entries.filter((entry) => entry.isFile()).map((entry) => entry.name);
+    names = files.length > NEAR_MAX_DIR_FILES ? null : files;
   } catch {
-    return [];
+    names = null;
   }
-  const targetName = basename(relativePath);
+  ctx?.dirs.set(absoluteDir, names);
+  return names;
+}
+
+/** 在已给定绝对目录内按 target basename 打分，返回按分数降序的名字（≤limit）。 */
+export function evidenceNearNames(
+  absoluteDir: string,
+  targetName: string,
+  ctx?: EvidenceNearContext,
+  limit = 3,
+): string[] {
+  const cacheKey = `${absoluteDir}\0${targetName}`;
+  const cached = ctx?.scored.get(cacheKey);
+  if (cached) return cached.slice(0, limit);
+  const names = nearDirNames(absoluteDir, ctx);
+  if (!names) return [];
+  if (ctx && ctx.scoredPointers >= NEAR_MAX_SCORED_POINTERS) return [];
+  if (ctx) ctx.scoredPointers++;
+
   const targetChars = [...targetName];
   const targetStem = stripExtension(targetName);
   const scored: Array<{ name: string; score: number }> = [];
-  for (const entry of entries) {
-    if (!entry.isFile()) continue;
-    const name = entry.name;
+  for (const name of names) {
     const nameChars = [...name];
     const maxLength = Math.max(targetChars.length, nameChars.length) || 1;
     const minLength = Math.min(targetChars.length, nameChars.length) || 1;
@@ -638,9 +755,23 @@ export function evidenceNearCandidates(projectRoot: string, relativePath: string
     if (score >= NEAR_THRESHOLD) scored.push({ name, score });
   }
   scored.sort((left, right) => right.score - left.score || left.name.localeCompare(right.name));
-  return scored
-    .slice(0, limit)
-    .map((item) => (dirRelative === "." ? item.name : `${dirRelative.split(sep).join("/")}/${item.name}`));
+  const result = scored.map((item) => item.name);
+  ctx?.scored.set(cacheKey, result);
+  return result.slice(0, limit);
+}
+
+/** 项目根相对路径缺失时的近邻提示（相对路径形式返回）。 */
+export function evidenceNearCandidates(
+  projectRoot: string,
+  relativePath: string,
+  ctx?: EvidenceNearContext,
+  limit = 3,
+): string[] {
+  const dirRelative = dirname(relativePath);
+  const names = evidenceNearNames(resolve(projectRoot, dirRelative), basename(relativePath), ctx, limit);
+  return names.map((name) =>
+    dirRelative === "." ? name : `${dirRelative.split(sep).join("/")}/${name}`,
+  );
 }
 
 function issue(
@@ -664,6 +795,7 @@ function issue(
 export function evidenceIssues(nodes: Iterable<AnyNode>, options: EvidenceCheckOptions): LoadIssue[] {
   const issues: LoadIssue[] = [];
   const { projectRoot, config, skipGit } = options;
+  const nearCtx = createEvidenceNearContext();
   const entries: Array<{ node: AnyNode; pointer: string; resolved: EvidenceResolution }> = [];
 
   for (const node of nodes) {
@@ -816,11 +948,24 @@ export function evidenceIssues(nodes: Iterable<AnyNode>, options: EvidenceCheckO
         );
         continue;
       }
-      // 同目录近邻提示（加法）：本地相对路径缺失时找形近实文件，严重度与退出码不变。
-      const nearCandidates =
-        resolved.kind === "path" && resolved.relativePath
-          ? evidenceNearCandidates(projectRoot, resolved.relativePath)
-          : [];
+      // 同目录近邻提示（加法）：按解析后的真实父目录找形近实文件，严重度与退出码不变。
+      // 项目内相对路径用项目相对形式；已配置根用 <ns>:<相对该根路径>；绝对指针给绝对候选路径。
+      let nearCandidates: string[] = [];
+      if (resolved.scope === "project" && resolved.relativePath) {
+        nearCandidates = evidenceNearCandidates(projectRoot, resolved.relativePath, nearCtx);
+      } else if (resolved.scope === "configured-external" && resolved.path && resolved.namespace) {
+        const dir = dirname(resolved.path);
+        const names = evidenceNearNames(dir, basename(resolved.path), nearCtx);
+        const root = resolved.mappedRoot ?? resolve(config.evidenceRoots?.[resolved.namespace] ?? "");
+        nearCandidates = names.map(
+          (name) => `${resolved.namespace}:${relative(root, join(dir, name)).split(sep).join("/")}`,
+        );
+      } else if (resolved.path && isAbsolute(resolved.path)) {
+        const dir = dirname(resolved.path);
+        nearCandidates = evidenceNearNames(dir, basename(resolved.path), nearCtx).map((name) =>
+          join(dir, name),
+        );
+      }
       const nearHint =
         nearCandidates.length > 0 ? ` 疑似实文件：${nearCandidates.join("、")}。` : "";
       issues.push(

@@ -286,7 +286,7 @@ cairn log "实验" --hyp "new:解释标题"    # 同命令建假设并挂上（�
 
 `log`/`import` 时对「本项目根下不存在、但在已注册根下存在」的裸路径会打一行提示建议加 ns 前缀。`evidenceRoots` 的值允许手写 `~` / `~/…`，读取与 `config set` 写时都会展开。常用命名空间示例：`memory`（`memory:笔记.md` / `memory/笔记.md`）、`log`（`log:20261215.log`，根写 `~/logs`）、`doc`（`doc:报告.md`）。
 
-写入时（`log`/`edit`/`verdict`/`fnd` 的 `--evidence`/`--evidence-append`）有同一套守卫：路径段含 `<…>` 占位、或整串等于图内已存在节点 id 的裸 id 当场硬拒（`validation` 错误，exit 1，不落盘，姊妹关系请用 `--replicates`/`--continues`/`--against`/`--inspired-by` 等关系字段或正文链接）；目标不存在（已查项目根与已注册根）只在成功行前警告 `⚠ [evidence-write-warn] <id>: <指针> — <原因>`，`--json` 加 `warnings` 数组，退出码不变；`commit:` 与 `scheme://` URI 证据不在写入时警告。绝对路径指针落在系统临时目录时追加一句归档提示（相对路径不触发）。`doctor` 的 `evidence-missing`（本地相对路径）还会在同目录按通用相似度找至多 3 个近邻实文件，消息尾部给「疑似实文件：…」并置 `details.candidates`，仍是 error；产物的真实路径只建议抄写，`artifacts` 不自动写入 `evidence`。
+写入时（`log`/`edit`/`verdict`/`fnd` 的 `--evidence`/`--evidence-append`）有同一套守卫：路径段含 `<…>` 占位（占位符须在同一路径段内）、或整串等于图内已存在节点 id 的裸 id 当场硬拒（`validation` 错误，exit 1，不落盘，姊妹关系请用 `--replicates`/`--continues`/`--against`/`--inspired-by` 等关系字段或正文链接）；目标不存在（已查项目根与已注册根）只在成功行前警告 `⚠ [evidence-write-warn] <id>: <指针> — <原因>`，`--json` 加 `warnings` 数组，退出码不变；斜杠形态未配置 namespace 与冒号形态同口径警告 `evidence-unmapped`，多根同名警告改写为唯一 `ns:path`；`commit:` 与 `scheme://` URI 证据不在写入时警告。绝对路径指针落在系统临时目录时追加一句归档提示（相对路径不触发，symlink 指向临时目录的缺失路径同样归一识别）。`doctor` 的 `evidence-missing`（本地相对路径）还会在同目录按通用相似度找至多 3 个近邻实文件（已配置根按真实目录扫描并格式化 `ns:path`；单次审计缓存目录与打分，目录文件 >1000 或已打分指针 >200 时跳过），消息尾部给「疑似实文件：…」并置 `details.candidates`，仍是 error；产物的真实路径只建议抄写，`artifacts` 不自动写入 `evidence`。
 
 ### 证据 namespace
 
