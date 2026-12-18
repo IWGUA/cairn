@@ -1,8 +1,10 @@
 /** evidence 指针解析与可达性检查。 */
 
 import { existsSync, readdirSync, realpathSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
+import { CairnError } from "./errors.ts";
 import type { AnyNode } from "./model.ts";
 import { evidencePointers } from "./model.ts";
 import type { LoadIssue, TrailConfig } from "./store.ts";
@@ -393,6 +395,254 @@ function repoForPath(path: string, fallbackRoot: string): string {
   return gitTopLevel(path) ?? gitTopLevel(fallbackRoot) ?? fallbackRoot;
 }
 
+// ---------------------------------------------------------------------------
+// 写入时证据分类：log/edit/verdict/fnd 共用，doctor 审计仍以 resolveEvidencePointer 为准。
+// 硬拒只收「模板占位」与「裸节点 id」两类零误伤形态；目标不存在只警告、命令照常成功。
+// ---------------------------------------------------------------------------
+
+export type EvidenceWriteStatus = "ok" | "warn" | "reject";
+
+export interface EvidenceWriteCheck {
+  pointer: string;
+  status: EvidenceWriteStatus;
+  reason?: string;
+}
+
+export interface EvidenceWriteWarning {
+  code: "evidence-write-warn";
+  evidence: string;
+  reason: string;
+}
+
+const PLACEHOLDER_SEGMENT = /<[^<>]+>/;
+const TMPDIR_HINT = "该路径位于临时目录，重启可能丢失，建议归档到项目内或 ~/logs";
+
+function hasPlaceholderSegment(pointer: string): boolean {
+  return pointer.split(/[\\/]/).some((segment) => PLACEHOLDER_SEGMENT.test(segment));
+}
+
+function isUnderTmpdir(absolutePath: string): boolean {
+  let tmp: string;
+  try {
+    tmp = realpathSync(tmpdir());
+  } catch {
+    tmp = resolve(tmpdir());
+  }
+  let target: string;
+  try {
+    target = realpathSync(absolutePath);
+  } catch {
+    target = resolve(absolutePath);
+  }
+  const rel = relative(tmp, target);
+  return rel === "" || (!rel.startsWith(`..${sep}`) && rel !== ".." && !isAbsolute(rel));
+}
+
+/** 分类一条准备写入的 evidence 指针。knownNodeIds 给出时，整串等于已存在节点 id 的按误填硬拒。 */
+export function classifyEvidenceForWrite(
+  projectRoot: string,
+  config: TrailConfig,
+  pointer: string,
+  knownNodeIds?: ReadonlySet<string>,
+): EvidenceWriteCheck {
+  const raw = pointer.trim();
+  if (!raw) return { pointer, status: "ok" };
+
+  if (hasPlaceholderSegment(raw)) {
+    return {
+      pointer,
+      status: "reject",
+      reason: `证据 "${raw}" 疑似模板占位未替换（路径段含 <...>），请填入真实落盘文件路径`,
+    };
+  }
+  if (knownNodeIds?.has(raw)) {
+    return {
+      pointer,
+      status: "reject",
+      reason:
+        `证据 "${raw}" 是已存在的节点 id，不是文件证据；节点间关系请用关系字段` +
+        `（实验: --replicates/--continues/--against/--inspired-by；结论: --gathers/--objects/--generalizes/--narrows/--withstands/--rules-out）` +
+        `或正文链接表达，不要填进 evidence`,
+    };
+  }
+
+  const resolved = resolveEvidencePointer(projectRoot, config, raw);
+  // commit: 与 scheme URI 不在写入时判断存在性（commit 仍由 doctor 做 warning 级审计）。
+  if (resolved.kind === "uri" || resolved.kind === "commit") return { pointer, status: "ok" };
+
+  if (resolved.kind === "namespace") {
+    if (resolved.scope === "unmapped") {
+      const namespace = resolved.namespace ?? "namespace";
+      return {
+        pointer,
+        status: "warn",
+        reason: `namespace ${namespace} 未配置 evidenceRoots，本条指针无法解析（doctor 将报 evidence-unmapped）；先配 ${namespace} 根，或改用项目内相对路径: ${raw}`,
+      };
+    }
+    const hit =
+      (resolved.path !== undefined && existsSync(resolved.path)) ||
+      (resolved.relativePath !== undefined && evidenceCandidateRoots(config, resolved.relativePath).length > 0);
+    if (hit) return { pointer, status: "ok" };
+    return {
+      pointer,
+      status: "warn",
+      reason: `证据目标不存在（已查项目根与 evidenceRoots 配置根）: ${raw}；建议先落盘该文件，或改用 artifacts 栏的真实路径`,
+    };
+  }
+
+  // 本地相对/绝对路径：项目根、已注册根命中即放行。
+  const hitAtResolved = resolved.path !== undefined && existsSync(resolved.path);
+  let hitInRoots = false;
+  if (!hitAtResolved && resolved.relativePath) {
+    hitInRoots = evidenceCandidateRoots(config, resolved.relativePath).length > 0;
+    if (!hitInRoots) {
+      const first = firstSegment(resolved.relativePath);
+      const rest =
+        first && resolved.relativePath.length > first.length + 1
+          ? resolved.relativePath.slice(first.length + 1)
+          : null;
+      if (rest) hitInRoots = evidenceCandidateRoots(config, rest).length > 0;
+    }
+  }
+  // tmpdir 提示只对绝对路径指针生效（相对路径解析后落在临时目录不算，项目本身可能就在临时区）。
+  const underTmp =
+    resolved.relativePath === undefined &&
+    resolved.path !== undefined &&
+    isUnderTmpdir(resolved.path);
+  if (hitAtResolved || hitInRoots) {
+    return underTmp
+      ? { pointer, status: "warn", reason: TMPDIR_HINT }
+      : { pointer, status: "ok" };
+  }
+  return {
+    pointer,
+    status: "warn",
+    reason:
+      `证据目标不存在（已查项目根与 evidenceRoots 配置根）: ${raw}；建议核对落盘文件名后重填，或先落盘该文件` +
+      (underTmp ? `；${TMPDIR_HINT}` : ""),
+  };
+}
+
+/**
+ * 写入前守卫：任一指针命中硬拒形态就抛 validation（调用方须在创建任何引用节点之前调用），
+ * 其余警告原样返回，由调用方在成功行之前打印。
+ */
+export function guardEvidenceForWrite(
+  projectRoot: string,
+  config: TrailConfig,
+  pointers: readonly string[],
+  knownNodeIds?: ReadonlySet<string>,
+): EvidenceWriteWarning[] {
+  const checks = pointers.map((pointer) => classifyEvidenceForWrite(projectRoot, config, pointer, knownNodeIds));
+  const rejections = checks.filter((item) => item.status === "reject");
+  if (rejections.length > 0) {
+    throw new CairnError("validation", rejections.map((item) => item.reason ?? item.pointer).join("；"));
+  }
+  return checks
+    .filter((item) => item.status === "warn")
+    .map((item) => ({ code: "evidence-write-warn" as const, evidence: item.pointer, reason: item.reason ?? "" }));
+}
+
+export function formatEvidenceWriteWarning(nodeId: string, warning: EvidenceWriteWarning): string {
+  return `⚠ [evidence-write-warn] ${nodeId}: ${warning.evidence} — ${warning.reason}`;
+}
+
+// ---------------------------------------------------------------------------
+// doctor 近邻提示：本地相对路径缺失时在同目录找形近实文件（通用算法，无专有词匹配）。
+// ---------------------------------------------------------------------------
+
+function commonPrefixLength(left: readonly string[], right: readonly string[]): number {
+  const limit = Math.min(left.length, right.length);
+  let index = 0;
+  while (index < limit && left[index] === right[index]) index++;
+  return index;
+}
+
+function editDistance(left: readonly string[], right: readonly string[]): number {
+  let previous = Array.from({ length: right.length + 1 }, (_, index) => index);
+  for (let i = 1; i <= left.length; i++) {
+    const current = [i];
+    for (let j = 1; j <= right.length; j++) {
+      current.push(
+        Math.min(
+          previous[j]! + 1,
+          current[j - 1]! + 1,
+          previous[j - 1]! + (left[i - 1] === right[j - 1] ? 0 : 1),
+        ),
+      );
+    }
+    previous = current;
+  }
+  return previous[right.length]!;
+}
+
+/** 最长公共子序列长度（文件名都很短，直接 DP）。 */
+function commonSubsequenceLength(left: readonly string[], right: readonly string[]): number {
+  let previous = new Array<number>(right.length + 1).fill(0);
+  for (let i = 1; i <= left.length; i++) {
+    const current = new Array<number>(right.length + 1).fill(0);
+    for (let j = 1; j <= right.length; j++) {
+      current[j] =
+        left[i - 1] === right[j - 1]
+          ? previous[j - 1]! + 1
+          : Math.max(previous[j]!, current[j - 1]!);
+    }
+    previous = current;
+  }
+  return previous[right.length]!;
+}
+
+function stripExtension(name: string): string {
+  const dot = name.lastIndexOf(".");
+  return dot > 0 ? name.slice(0, dot) : name;
+}
+
+const NEAR_THRESHOLD = 0.6;
+
+/**
+ * 在目标父目录内找与缺失 basename 形近的实文件，返回相对项目根的路径（最多 3 个）。
+ * 打分 = max(编辑相似度, 最长公共前缀占比, 最长公共子序列 Dice, 一方包含另一方时的包含分)；
+ * 低于 0.6 或目录不可读时返回空。
+ */
+export function evidenceNearCandidates(projectRoot: string, relativePath: string, limit = 3): string[] {
+  const dirRelative = dirname(relativePath);
+  const absoluteDir = resolve(projectRoot, dirRelative);
+  let entries;
+  try {
+    entries = readdirSync(absoluteDir, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+  const targetName = basename(relativePath);
+  const targetChars = [...targetName];
+  const targetStem = stripExtension(targetName);
+  const scored: Array<{ name: string; score: number }> = [];
+  for (const entry of entries) {
+    if (!entry.isFile()) continue;
+    const name = entry.name;
+    const nameChars = [...name];
+    const maxLength = Math.max(targetChars.length, nameChars.length) || 1;
+    const minLength = Math.min(targetChars.length, nameChars.length) || 1;
+    const editSimilarity = 1 - editDistance(targetChars, nameChars) / maxLength;
+    const prefixRatio = commonPrefixLength(targetChars, nameChars) / minLength;
+    const dice =
+      (2 * commonSubsequenceLength(targetChars, nameChars)) / (targetChars.length + nameChars.length || 1);
+    const stem = stripExtension(name);
+    const contains =
+      targetStem !== "" &&
+      stem !== "" &&
+      (stem.includes(targetStem) || targetStem.includes(stem))
+        ? 0.75 + 0.2 * (Math.min(targetStem.length, stem.length) / Math.max(targetStem.length, stem.length))
+        : 0;
+    const score = Math.max(editSimilarity, prefixRatio, dice, contains);
+    if (score >= NEAR_THRESHOLD) scored.push({ name, score });
+  }
+  scored.sort((left, right) => right.score - left.score || left.name.localeCompare(right.name));
+  return scored
+    .slice(0, limit)
+    .map((item) => (dirRelative === "." ? item.name : `${dirRelative.split(sep).join("/")}/${item.name}`));
+}
+
 function issue(
   node: AnyNode,
   severity: LoadIssue["severity"],
@@ -566,11 +816,19 @@ export function evidenceIssues(nodes: Iterable<AnyNode>, options: EvidenceCheckO
         );
         continue;
       }
+      // 同目录近邻提示（加法）：本地相对路径缺失时找形近实文件，严重度与退出码不变。
+      const nearCandidates =
+        resolved.kind === "path" && resolved.relativePath
+          ? evidenceNearCandidates(projectRoot, resolved.relativePath)
+          : [];
+      const nearHint =
+        nearCandidates.length > 0 ? ` 疑似实文件：${nearCandidates.join("、")}。` : "";
       issues.push(
-        issue(node, "error", "evidence-missing", pointer, "target-missing", `目标不存在，也不在已注册 evidenceRoots 中找到同名文件。指针名不改，只核对目标；${slashHint ? slashHint + "；" : ""}fix 用 --evidence-append 追加正确路径，不会删既有证据（删坏指针须 --force 整体替换）。`, {
+        issue(node, "error", "evidence-missing", pointer, "target-missing", `目标不存在，也不在已注册 evidenceRoots 中找到同名文件。指针名不改，只核对目标；${slashHint ? slashHint + "；" : ""}fix 用 --evidence-append 追加正确路径，不会删既有证据（删坏指针须 --force 整体替换）。${nearHint}`, {
           resolvedPath: resolved.path,
           repo: repoForPath(resolved.path ?? projectRoot, projectRoot),
           suggestedCommand: appendEvidenceCommand(node),
+          ...(nearCandidates.length > 0 ? { candidates: nearCandidates } : {}),
         }),
       );
       continue;

@@ -49,6 +49,11 @@ import {
   type Ctx,
 } from "./context.ts";
 import { confidenceArg, exitCriteriaArg, scopeArg, takeArtifacts, takeRuns } from "./record.ts";
+import {
+  formatEvidenceWriteWarning,
+  guardEvidenceForWrite,
+  type EvidenceWriteWarning,
+} from "../evidence.ts";
 
 function readBody(ctx: Ctx): string | undefined {
   const flag = getValue(ctx.args, "body");
@@ -370,6 +375,21 @@ export function cmdEdit(ctx: Ctx): number {
   }
 
   const force = hasFlag(ctx.args, "force");
+
+  // 证据写入守卫（定案守卫已在上面通过；本条只管这一次新写的 evidence 指针）。
+  let evidenceWarnings: EvidenceWriteWarning[] = [];
+  if (
+    (node.kind === "experiment" || node.kind === "finding") &&
+    (hasValue(ctx.args, "evidence") || hasValue(ctx.args, "evidence-append"))
+  ) {
+    evidenceWarnings = guardEvidenceForWrite(
+      ctx.session.store.root,
+      ctx.session.store.config,
+      [...getValues(ctx.args, "evidence"), ...getValues(ctx.args, "evidence-append")],
+      new Set(ctx.session.store.nodes.keys()),
+    );
+  }
+
   const title = getValue(ctx.args, "title");
   if (title !== undefined) node.title = title.trim();
 
@@ -674,6 +694,7 @@ export function cmdEdit(ctx: Ctx): number {
   const fresh = ctx.session.graph.node(node.id)!;
   const state = nodeState(ctx.session.graph, fresh);
   if (!ctx.json) {
+    for (const warning of evidenceWarnings) ctx.out(formatEvidenceWriteWarning(fresh.id, warning));
     ctx.out(`✓ 已更新 ${fresh.id}  ${ctx.session.store.label(fresh.kind)} · ${state.label}`);
     ctx.out(`   ${fresh.title}`);
   }
@@ -682,6 +703,7 @@ export function cmdEdit(ctx: Ctx): number {
     printJson(ctx, {
       ok: true,
       command: "edit",
+      ...(evidenceWarnings.length > 0 ? { warnings: evidenceWarnings } : {}),
       node: nodeView(fresh, ctx.session.store),
     });
   }

@@ -35,6 +35,11 @@ import {
 } from "../model.ts";
 import { Store, todayIso } from "../store.ts";
 import {
+  formatEvidenceWriteWarning,
+  guardEvidenceForWrite,
+  type EvidenceWriteWarning,
+} from "../evidence.ts";
+import {
   assertComparisonLink,
   assertContinuationLink,
   assertExplanationLink,
@@ -321,6 +326,13 @@ export function cmdLog(ctx: Ctx): number {
   // 先校验原始输入，避免新建了引用节点后才发现主记录非法。
   const rawErrors = validateExperiment(node);
   if (rawErrors.length > 0) throw new CairnError("validation", rawErrors.join("；"));
+  // 证据写入守卫：占位符/裸节点 id 在创建任何引用节点之前硬拒；不存在只警告。
+  const evidenceWarnings = guardEvidenceForWrite(
+    ctx.session.store.root,
+    ctx.session.store.config,
+    node.evidence,
+    new Set(ctx.session.store.nodes.keys()),
+  );
   applyCommon(node, ctx);
 
   node.direction = resolveRefs(ctx, getValues(ctx.args, "dir"), {
@@ -418,12 +430,17 @@ export function cmdLog(ctx: Ctx): number {
 
   ctx.session.store.create(node);
   ctx.session.reload();
+  if (!ctx.json) {
+    const freshForWarnings = ctx.session.graph.node(node.id) ?? node;
+    for (const warning of evidenceWarnings) ctx.out(formatEvidenceWriteWarning(freshForWarnings.id, warning));
+  }
   const fresh = emitCreated(ctx, node);
 
   if (ctx.json) {
     printJson(ctx, {
       ok: true,
       command: "log",
+      ...(evidenceWarnings.length > 0 ? { warnings: evidenceWarnings } : {}),
       node: nodeView(fresh, ctx.session.store),
       derived: {
         hypotheses: Object.fromEntries(
@@ -487,6 +504,17 @@ export function cmdVerdict(ctx: Ctx): number {
   if (reopen !== undefined) draft.reopen = reopen;
   if (bead !== undefined) draft.bead = bead;
 
+  // 证据写入守卫：解析 hits/yields 等引用（可能新建卡点/结论）之前先分类本条证据。
+  let evidenceWarnings: EvidenceWriteWarning[] = [];
+  if (hasValue(ctx.args, "evidence") || hasValue(ctx.args, "evidence-append")) {
+    evidenceWarnings = guardEvidenceForWrite(
+      ctx.session.store.root,
+      ctx.session.store.config,
+      [...getValues(ctx.args, "evidence"), ...getValues(ctx.args, "evidence-append")],
+      new Set(ctx.session.store.nodes.keys()),
+    );
+  }
+
   const mergeField = (current: readonly string[], name: "conditions" | "evidence" | "hits" | "yields" | "assumes") => {
     const merged = mergeStringList(current, {
       ...(getValues(ctx.args, `${name}-append`).length > 0 ? { append: getValues(ctx.args, `${name}-append`) } : {}),
@@ -544,12 +572,16 @@ export function cmdVerdict(ctx: Ctx): number {
 
   ctx.session.store.save(experiment);
   ctx.session.reload();
+  if (!ctx.json) {
+    for (const warning of evidenceWarnings) ctx.out(formatEvidenceWriteWarning(experiment.id, warning));
+  }
   const fresh = emitCreated(ctx, experiment);
 
   if (ctx.json) {
     printJson(ctx, {
       ok: true,
       command: "verdict",
+      ...(evidenceWarnings.length > 0 ? { warnings: evidenceWarnings } : {}),
       node: nodeView(fresh, ctx.session.store),
       derived: {
         hypotheses: Object.fromEntries(
@@ -569,6 +601,7 @@ export function cmdCreate(ctx: Ctx, kind: Kind): number {
   const title = titleArg(ctx, command);
   const node = blankNode(kind, title);
   applyCommon(node, ctx);
+  let evidenceWarnings: EvidenceWriteWarning[] = [];
 
   switch (node.kind) {
     case "direction": {
@@ -635,6 +668,12 @@ export function cmdCreate(ctx: Ctx, kind: Kind): number {
       node.evidence = getValues(ctx.args, "evidence");
       const commit = getValue(ctx.args, "commit");
       if (commit) node.evidence.push(commit.startsWith("commit:") ? commit : `commit:${commit}`);
+      evidenceWarnings = guardEvidenceForWrite(
+        ctx.session.store.root,
+        ctx.session.store.config,
+        node.evidence,
+        new Set(ctx.session.store.nodes.keys()),
+      );
       node.supersedes = resolveRefs(ctx, getValues(ctx.args, "supersedes"), {
         field: "--supersedes",
         expect: ["finding"],
@@ -686,6 +725,10 @@ export function cmdCreate(ctx: Ctx, kind: Kind): number {
 
   ctx.session.store.create(node);
   ctx.session.reload();
+  if (!ctx.json) {
+    const freshForWarnings = ctx.session.graph.node(node.id) ?? node;
+    for (const warning of evidenceWarnings) ctx.out(formatEvidenceWriteWarning(freshForWarnings.id, warning));
+  }
   const fresh = emitCreated(ctx, node);
 
   if (ctx.json) {
@@ -693,6 +736,7 @@ export function cmdCreate(ctx: Ctx, kind: Kind): number {
       ok: true,
       command: "new",
       kind,
+      ...(evidenceWarnings.length > 0 ? { warnings: evidenceWarnings } : {}),
       node: nodeView(fresh, ctx.session.store),
     });
   }

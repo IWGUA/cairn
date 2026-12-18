@@ -165,6 +165,9 @@ cairn config set requireHypothesis true
 - `requireHypothesis` 默认关闭（`config get` 未设置时读 `false`）；开启后的规则见 §2.2。
 - `doctor --json` 每条 issue 带 `id/code/evidence/reason/field/repo/suggestedCommand`；`--fix-hints` 在文本输出里附 `fix:` 命令。
 - 未入库的 `test_records` 建议 `git -C <repo> add -f <path>`；缺 method 建议 `cairn edit <id> --method ...`；孤立假设建议 `cairn log ... --hyp <id>`。CLI 不会自动执行这些命令。
+- **写入守卫**（`log`/`edit`/`verdict`/`fnd` 的 `--evidence`/`--evidence-append` 共用）：路径段含 `<…>` 占位、或整串等于图内已存在节点 id 的裸 id → 硬拒（`validation` 错误，exit 1，不落盘、不新建任何引用节点；姊妹关系用 `--replicates`/`--continues`/`--against`/`--inspired-by` 等关系字段或正文链接表达）。目标不存在（已查项目根与已注册根）只警告：成功行前打印 `⚠ [evidence-write-warn] <id>: <指针> — <原因>`，`--json` 输出加 `warnings` 数组，退出码不变；`commit:` 与 `scheme://` URI 证据不在写入时警告（commit 存在性仍由 doctor 做 warning 级审计）。拿不准的形态降级为警告，不硬拒。
+- 绝对路径指针若落在系统临时目录，会追加一句通用提示（建议归档到项目内或 `~/logs`），不拦截；相对路径不触发这一句。
+- `doctor` 的 `evidence-missing` 对本地相对路径缺失，会在**同目录**按通用相似度（最长公共前缀、basename 编辑距离、公共子序列，阈值 0.6）找至多 3 个近邻实文件，消息尾部追加「疑似实文件：<相对路径>」，JSON 里置于 `details.candidates`；无候选或目录不可读时无提示，严重度与退出码不变。产物的真实路径只在警告文案里建议抄写，`artifacts` 不会被自动写入 `evidence`。
 
 ---
 
